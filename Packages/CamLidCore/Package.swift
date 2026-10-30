@@ -10,7 +10,10 @@ let package = Package(
         .library(name: "CamLidApp", targets: ["CamLidApp"]),
         .executable(name: "camlid", targets: ["camlid"]),
     ],
-    dependencies: [.package(url: "[link removed]", exact: "2.10.0")],
+    dependencies: [
+        .package(url: "[link removed]", exact: "2.10.0"),
+        .package(path: "../CamLidPowerWire"),
+    ],
     targets: [
         .target(
             name: "CamLidCore",
@@ -23,7 +26,8 @@ let package = Package(
         ),
         .target(
             name: "CamLidApp",
-            dependencies: ["CamLidCore", "CamLidCLI", .product(name: "UpdateFramework", package: "UpdateFramework")],
+            dependencies: ["CamLidCore", "CamLidCLI", .product(name: "UpdateFramework", package: "UpdateFramework"),
+                           .product(name: "CamLidPowerWire", package: "CamLidPowerWire")],
             path: "Sources/CamLidApp",
             resources: [.process("Resources")]
         ),
