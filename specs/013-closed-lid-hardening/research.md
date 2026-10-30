@@ -13,7 +13,7 @@ helper command, no power action, no install and no app integration.
 - `LidSpecificMechanism.swift`, `LeasePowerMechanism.swift`, `PowerLeaseService.swift`,
   `NativeHelperEnvironment.swift`.
 - `BestEffortProductModel.swift` and its fake tests.
-- [other app] report in `[other project]` (external reference, not vendored
+- [other app] report in `<local>/[other project]` (external reference, not vendored
   and not copied into CamLid).
 - R0 attempts #1–#3 and the T001 clear-path audit.
 
