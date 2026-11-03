@@ -6,9 +6,6 @@ options:
 packages:
   CamLidCore:
     path: Packages/CamLidCore
-  UpdateFramework:
-    url: [link removed]
-    exactVersion: 2.10.0
 targets:
   CamLid:
     type: application
@@ -20,8 +17,6 @@ targets:
     dependencies:
       - package: CamLidCore
         product: CamLidApp
-      - package: UpdateFramework
-        product: UpdateFramework
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.camlid.CamLid
       INFOPLIST_FILE: CamLidApp/Info.plist
