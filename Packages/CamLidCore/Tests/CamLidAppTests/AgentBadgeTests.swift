@@ -76,7 +76,7 @@ struct AgentBadgeTests {
         #expect(DashboardData(mode: .off, state: .off, reasonText: "").workingAgents.isEmpty)
     }
     @Test func settingsAvailabilityReflectsDetectionSupport() {
-        let soon = AgentBadgeState(provider: "vscode-copilot", enabled: false, tasks: [])
+        let soon = AgentBadgeState(provider: "not-in-the-catalog", enabled: false, tasks: [])
         #expect(!soon.supportsDetection && soon.settingsUnavailableReason == "Support soon")
         let absent = AgentBadgeState(provider: "cursor", enabled: false, tasks: [])
         #expect(absent.supportsDetection && absent.settingsUnavailableReason == "Not detected")

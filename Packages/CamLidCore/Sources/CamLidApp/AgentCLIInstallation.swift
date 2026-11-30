@@ -21,10 +21,21 @@ enum AgentCLIInstallation {
     static func searchDirectories(home: String, environmentPath: String) -> [String] {
         Array(Set(environmentPath.split(separator: ":").map(String.init) + [
             "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin", home + "/.opencode/bin",
-            home + "/.bun/bin", home + "/.npm-global/bin",
+            home + "/.bun/bin", home + "/.npm-global/bin", home + "/.cargo/bin", home + "/go/bin",
+            home + "/.volta/bin", home + "/.yarn/bin", home + "/.local/share/pnpm",
+            home + "/.local/share/mise/shims", home + "/.asdf/shims",
             // freebuff's native build; its npm shim (under nvm) runs it, but only a shell has that bin on PATH
             home + "/.config/manicode",
-        ]))
+        ] + versionedBins(home: home)))
+    }
+
+    /// Node version managers keep one bin per installed Node, and `npm install -g` agents (Gemini, Qwen, Copilot…) land
+    /// there. Only a shell has the active one on PATH, so every installed version is searched.
+    private static func versionedBins(home: String) -> [String] {
+        [(home + "/.nvm/versions/node", "/bin"), (home + "/Library/Application Support/fnm/node-versions", "/installation/bin")]
+            .flatMap { root, tail in
+                ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).map { root + "/" + $0 + tail }
+            }
     }
 
     static func snapshot(directories: [String]? = nil,

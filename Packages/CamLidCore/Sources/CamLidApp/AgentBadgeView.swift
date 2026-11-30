@@ -17,7 +17,7 @@ struct AgentMarkView: View {
         return image
     }
     /// Marks that are a bare glyph rather than a tile; they sit centred on a neutral tile.
-    static let glyphMarks: Set<String> = ["opencode", "antigravity", "cline", "vscode-copilot", "copilot-cli", "goose"]
+    static let glyphMarks: Set<String> = ["opencode", "antigravity", "cline", "vscode", "copilot-cli", "goose"]
     /// App-icon artwork that ships with its own transparent margin, enlarged so it fills the tile like the others.
     static let marginScale: [String: CGFloat] = ["orca": 1.08, "codex": 1.05]
 

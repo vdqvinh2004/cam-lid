@@ -5,7 +5,10 @@ import Foundation
 public enum PolicyLimits {
     public static let maxIDLength = 128
     public static let maxStringLength = 256
+    /// Tasks that may hold the Mac awake at once. A policy bound; it is not the number of agents a user may select.
     public static let maxEnrolledTasks = 20
+    /// Agents (providers) a user may select in Settings. Larger than the catalog, which holds more than 20 products.
+    public static let maxEnrolledAgents = 64
     public static let maxEventBytes = 64 * 1024
 }
 

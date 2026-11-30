@@ -32,13 +32,40 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
 - **Agents are observed from outside only** ([ADR 0002](docs/adr/0002-observer-only-agent-activity.md)). CamLid
   installs no hooks, plugins or wrappers and never edits an agent's configuration.
   - Orca: read-only `orca` CLI status of its panes.
-  - Terminal agents (Claude Code, Codex, OpenCode, Freebuff, Pi, Copilot CLI, Gemini CLI, Aider, Amp, Goose and
-    Antigravity's `agy` CLI): working or idle is estimated from the CPU activity of the agent and its child
+  - Terminal agents: Claude Code, Codex, OpenCode, Freebuff, Codebuff, Pi, Copilot CLI, Gemini CLI, Qwen Code, Cursor
+    CLI, Kiro CLI, Droid, Crush, Auggie, Continue CLI, Kilo Code CLI, Cline CLI, OpenHands, Mistral Vibe, Aider, Amp,
+    Goose and Antigravity's `agy`. Working or idle is estimated from the CPU activity of the agent and its child
     processes, shown as "(estimated)" ([spec 015](specs/015-agent-activity-observer/spec.md)). The threshold was
     measured for Claude Code, Codex and OpenCode; the others use the same threshold, unmeasured. CPU in an agent's
     first 25 seconds after launch is not counted as work. Only agents you select in Settings › Agents can keep the
-    Mac awake. IDE apps such as Cursor and the Antigravity app are detected but never read for activity. An agent
-    started inside Orca's terminal is counted as Orca's, not under its own name, so run it outside Orca to see it
+    Mac awake.
+  - An agent run in an IDE's integrated terminal (VS Code, Cursor, JetBrains, Zed…) is a terminal agent and counts under
+    its own name.
+  - An IDE's own agent shows as a chip of that IDE (VS Code, Cursor, Windsurf, Antigravity). The Claude Code and Codex
+    extensions start their CLI with no terminal under the editor's helper process, and VS Code's built-in Copilot runs as
+    `copilot-runtime`; CamLid counts such a process, and its CPU, for the IDE
+    ([ADR 0002](docs/adr/0002-observer-only-agent-activity.md), amendment 2026-11-28). It was checked on a real VS Code
+    1.148 with the Claude Code extension, idle only; Cursor, Windsurf and Antigravity use the same rule on their helper
+    names and were not checked on a real install.
+  - Agent panels that run inside the editor's own process (Copilot Chat, Cursor's agent, Windsurf Cascade, Cline and Roo
+    in the editor) have no process of their own. For VS Code, Cursor, Devin (Windsurf), Kiro and Zed, CamLid samples the CPU
+    of the editor's application and its helpers (not of what runs under them) as that editor's activity. It is an
+    estimate that also rises while the editor does other work, and each editor has its own threshold (0.10 for VS Code
+    and Kiro, 0.15 for Cursor, Devin and Zed). Seen end to end on real installs: a VS Code Copilot Chat answer took the
+    editor from 0.00 to 0.35–0.47 of a core and the chip read "working" about 6 seconds later, then "idle" about 45
+    seconds after the answer ended; a Cursor agent answer 0.25–0.6; a Devin local-agent answer 0.35–0.79 (its own
+    `devin acp` processes stayed near 0); a Zed agent answer with a ChatGPT subscription 0.28–0.39, with no other
+    process. Kiro's answer showed only a few seconds at 0.07–0.29, close to its threshold, so a short answer there can
+    be missed. Like every agent, an editor holds the Mac awake only if you select it in Settings › Agents.
+  - **VS Code can also be read more exactly, with the Accessibility permission.** While Copilot writes an answer, the
+    chat shows a Cancel button (seen on VS Code 1.148, English); when CamLid sees it, VS Code counts as working at once,
+    before its CPU shows it. In tests the button appeared as the prompt was sent and went when the answer ended; a wait
+    on the network with low CPU was not seen. CamLid asks for Accessibility only while VS Code is selected in
+    Settings › Agents, never at launch, and says what it is for there. It reads the role and description of buttons in
+    VS Code's window, no text, titles or values, and clicks nothing. To let it, CamLid switches on VS Code's accessibility
+    tree (as a screen reader does; it stays on until VS Code restarts), which cost VS Code about 0.01 of a core in a
+    test. Without the permission, or in another language, the CPU estimate above is used.
+  - An agent started inside Orca's terminal is counted as Orca's, not under its own name; run it outside Orca to see it
     under its own name.
   - Watched programs: optional rules that keep the Mac awake while a given program runs.
 - **Music and audio.** Music sources you turn on in Settings › Agents keep Auto awake while they play. **Any audio** (off by
@@ -159,7 +186,8 @@ History stays on the Mac (14 days or 20 MiB). It records mode changes, safety st
 code or transcripts. Exports replace session IDs with salted pseudonyms and keep only the provider kind. The network use is the update check: one request to GitHub's public releases API, with no account, cookies or system
 profile, when you click *Check for Updates…* or, if you turn on the daily check (off by default), once a day. From 0.3 on, the download of a release from GitHub happens only when you click *Update to <version>*. The agent
 skill writes a file on your Mac and sends nothing. The music and audio holds read only whether an app is producing
-sound, never its content, and need no new permission.
+sound, never its content, and need no new permission. Only if you select VS Code in Settings › Agents does CamLid ask for
+Accessibility, to find the Cancel button of its chat; it reads button labels, never text.
 
 ## Project documents
 
@@ -176,7 +204,11 @@ sound, never its content, and need no new permission.
 ## Limits
 
 - Qualified on one Mac model and macOS build; other combinations are untested.
-- Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle.
+- Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle. Claude
+  Code, Codex, OpenCode, Antigravity, Pi, Copilot CLI and Kiro CLI were measured while working on 2026-11-28 (Copilot has its own,
+  lower threshold because it waits on the network); for the others only an idle agent was measured (signed out) and
+  Codebuff read above the threshold, so a Codebuff left open may hold the Mac awake: deselect it in Settings › Agents
+  if it does. A long answer from a network-bound agent such as Pi can show almost no CPU and look idle.
 - Not notarized: macOS asks you to approve the first launch. From 0.3 on, an in-app update is checked against CamLid's own release certificate, not against Apple.
 - Apple silicon only.
 - No fan or charging control.

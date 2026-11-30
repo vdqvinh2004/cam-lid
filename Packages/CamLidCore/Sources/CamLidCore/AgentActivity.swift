@@ -22,6 +22,9 @@ public struct AgentActivityMemory: Sendable, Equatable {
     var lastActiveAt: Double?
     var busyStreak = 0
     public init() {}
+
+    /// Direct evidence of work at `at` (not CPU): the usual quiet window then holds the working state after it ends.
+    public mutating func noteWork(at: Double) { lastActiveAt = at }
 }
 
 /// Working / idle / unknown from outside signals. A signal that cannot be read never counts as quiet.
@@ -33,7 +36,10 @@ public enum AgentActivityClassifier {
     public static let busyCPUFraction = 0.03
     /// Agents whose levels sit elsewhere (measured 2026-11-01). Codex streams from the server with very little local
     /// work: 0.012–0.033 of a core while answering, 0–0.008 idle, so the shared 0.03 would miss its answers.
-    public static let busyCPUFractionByProvider: [String: Double] = ["codex": 0.01]
+    /// Copilot CLI (measured 2026-11-28, 96 s task): waits on the network, 0.024 of a core on average, only 17 of 52
+    /// five-second windows reached 0.03 but 38 of 52 reached 0.01, and it idles at 0.001; at 0.03 the working state
+    /// lapsed mid-task. Pi behaves alike (0.06 when it answers) but its idle range overlaps (0.002–0.020), so it keeps 0.03.
+    public static let busyCPUFractionByProvider: [String: Double] = ["codex": 0.01, "copilot-cli": 0.01]
     public static func busyThreshold(for provider: String) -> Double {
         busyCPUFractionByProvider[provider] ?? busyCPUFraction
     }

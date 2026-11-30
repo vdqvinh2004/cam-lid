@@ -88,8 +88,9 @@ public struct Configuration: Sendable, Codable, Equatable {
         }
         try checkRange("runCapMinutes", runCapMinutes, 5...480)
         if let timerMinutes, timerMinutes != 0 { try checkRange("timerMinutes", timerMinutes, 5...480) }
-        guard adapterEnrollment.count <= PolicyLimits.maxEnrolledTasks else {
-            throw ConfigError.outOfRange(field: "adapterEnrollment", value: adapterEnrollment.count, allowed: "0...20")
+        guard adapterEnrollment.count <= PolicyLimits.maxEnrolledAgents else {
+            throw ConfigError.outOfRange(field: "adapterEnrollment", value: adapterEnrollment.count,
+                                         allowed: "0...\(PolicyLimits.maxEnrolledAgents)")
         }
         if let categories = notificationCategories,
            categories.count > 4 || Set(categories).count != categories.count {
