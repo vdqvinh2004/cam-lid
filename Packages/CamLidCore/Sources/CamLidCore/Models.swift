@@ -224,11 +224,14 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
     public var latchedSafetyStop: Bool
     public var stopReasons: [String]
     public var stateRevision: Int
+    /// Since when every reading has been back after a latch that only missing readings caused; the engine ends the latch
+    /// itself once this is old enough. Nil otherwise.
+    public var unknownClearSinceMonotonic: Double?
 
     private enum CodingKeys: String, CodingKey {
         case id, requestedMode, effectiveState, armedClosedLid, taskIDs,
             startedAtMonotonic, capDeadlineMonotonic, graceDeadlineMonotonic,
-            latchedSafetyStop, stopReasons, stateRevision
+            latchedSafetyStop, stopReasons, stateRevision, unknownClearSinceMonotonic
     }
 
     /// Decoding validates the session/run IDs exactly like the throwing
@@ -247,6 +250,7 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
         let latchedSafetyStop = try container.decode(Bool.self, forKey: .latchedSafetyStop)
         let stopReasons = try container.decode([String].self, forKey: .stopReasons)
         let stateRevision = try container.decode(Int.self, forKey: .stateRevision)
+        let unknownClearSince = try container.decodeIfPresent(Double.self, forKey: .unknownClearSinceMonotonic)
         do {
             try validateID(id)
             for taskID in taskIDs { try validateID(taskID) }
@@ -275,6 +279,7 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
         self.latchedSafetyStop = latchedSafetyStop
         self.stopReasons = stopReasons
         self.stateRevision = stateRevision
+        self.unknownClearSinceMonotonic = unknownClearSince
     }
 
     public init(
@@ -294,6 +299,7 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
         self.latchedSafetyStop = false
         self.stopReasons = []
         self.stateRevision = 0
+        self.unknownClearSinceMonotonic = nil
     }
 
     private static func validateTimes(start: Double, cap: Double?, grace: Double?, mode: RequestedMode) throws(ValidationError) {

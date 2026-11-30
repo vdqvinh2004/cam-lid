@@ -10,6 +10,11 @@ public struct PolicyDecision: Sendable, Equatable {
 }
 
 public enum PolicyEngine {
+    /// A latch that only missing readings caused ends by itself once every reading has been back this long. A sensor pass
+    /// that stalls for a moment (2026-11-30: the lid read stale for half a second) must not need a hand re-arm; a latch
+    /// with a real cause (heat, battery, CPU) never ends this way.
+    public static let unknownRecoverySeconds = 15.0
+
     /// Protected commands may join only an existing Auto session. Persisted
     /// defaults never count as an active session, and every safety/backend
     /// uncertainty fails closed.
@@ -67,9 +72,16 @@ public enum PolicyEngine {
         }
         if !safety.reasons.isEmpty {
             updated.latchedSafetyStop = true
-            updated.stopReasons = safety.reasons
+            updated.unknownClearSinceMonotonic = nil
+            // Causes accumulate, so a missing reading arriving later cannot hide a real one.
+            updated.stopReasons += safety.reasons.filter { !updated.stopReasons.contains($0) }
             updated.graceDeadlineMonotonic = nil
             return transition(.safetyStopped, reasons: safety.reasons)
+        }
+        if updated.latchedSafetyStop, !updated.stopReasons.isEmpty, updated.stopReasons.allSatisfy({ $0.hasSuffix("Unknown") }) {
+            let since = updated.unknownClearSinceMonotonic ?? nowMonotonic
+            updated.unknownClearSinceMonotonic = since
+            if nowMonotonic - since >= unknownRecoverySeconds { updated = rearm(updated) }
         }
         if updated.latchedSafetyStop {
             return transition(.safetyStopped, reasons: ["safetyLatched"] + updated.stopReasons)
@@ -189,6 +201,7 @@ public enum PolicyEngine {
         var updated = session
         updated.latchedSafetyStop = false
         updated.stopReasons = []
+        updated.unknownClearSinceMonotonic = nil
         updated.graceDeadlineMonotonic = nil
         if updated.effectiveState == .safetyStopped {
             updated.effectiveState = .ready
