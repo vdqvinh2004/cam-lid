@@ -37,7 +37,7 @@ struct UISimplicityTests {
         let app = fixture.makeCoordinator()
         let menu = MenuBarController(); menu.actions = app
         #expect(menu.buildMenu().items.first { $0.tag == 1 }?.title == "Auto")
-        #expect(menu.buildMenu().items.first { $0.tag == 2 }?.isHidden == true)
+        #expect(menu.buildMenu().items.first { $0.tag == 2 } == nil)   // no Stop item; the running mode is the stop control
         var patch = ConfigPatch(); patch.timerMinutes = 0
         guard case .saved = await app.applySettingsPatchAsync(patch, expectedRevision: 1) else { Issue.record("Could not save Infinite"); return }
         await app.activateDashboardMode(.auto, expectedRevision: 2)
@@ -49,7 +49,11 @@ struct UISimplicityTests {
         }
         let infinite = try #require(status()["session"] as? [String: Any])
         #expect(infinite["capDeadlineMonotonic"] == nil)
-        #expect(menu.buildMenu().items.first { $0.tag == 2 }?.isHidden == false)
+        // The running mode's item stays enabled and checked: choosing it stops the session.
+        let timedItem = try #require(menu.buildMenu().items.first { $0.tag == 3 })
+        #expect(timedItem.isEnabled && timedItem.state == .on)
+        _ = timedItem.target?.perform(timedItem.action, with: timedItem)
+        #expect(app.session == nil)
         await app.activateDashboardMode(.auto, expectedRevision: 4)
         // A switch replaces the running session with one of the new mode, which starts its own cap (spec 031 D4).
         let bounded = try #require(status()["session"] as? [String: Any])

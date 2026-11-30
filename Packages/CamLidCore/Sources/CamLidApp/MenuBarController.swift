@@ -184,11 +184,9 @@ public final class MenuBarController: NSObject {
         lastStatus = status
         guard let button = statusItem?.button else { return }
         if let menu = NSApp.mainMenu?.items.first?.submenu {
-            menu.item(withTag: 1)?.isEnabled = (actions?.menuBarCanStart ?? false) && (actions?.menuBarAutoAvailable ?? false)
+            menu.item(withTag: 1)?.isEnabled = modeItemsEnabled().auto
             menu.item(withTag: 1)?.state = actions?.menuBarActiveMode == .auto ? .on : .off
-            menu.item(withTag: 2)?.isEnabled = actions?.menuBarCanStop ?? false
-            menu.item(withTag: 2)?.isHidden = actions?.menuBarCanStop != true
-            menu.item(withTag: 3)?.isEnabled = actions?.menuBarCanStart ?? false
+            menu.item(withTag: 3)?.isEnabled = modeItemsEnabled().timed
             menu.item(withTag: 3)?.state = Self.isTimedActive(actions?.menuBarActiveMode) ? .on : .off
         }
         let activeMode = actions?.menuBarActiveMode
@@ -371,6 +369,14 @@ public final class MenuBarController: NSObject {
         NSApp.mainMenu = root
     }
 
+    /// There is no Stop item: choosing the mode that is running stops it, so that item stays enabled while it runs.
+    private func modeItemsEnabled() -> (auto: Bool, timed: Bool) {
+        guard let actions else { return (false, false) }
+        let mode = actions.menuBarActiveMode
+        return (mode == .auto ? actions.menuBarCanStop : actions.menuBarCanStart && actions.menuBarAutoAvailable,
+                Self.isTimedActive(mode) ? actions.menuBarCanStop : actions.menuBarCanStart)
+    }
+
     func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -381,7 +387,7 @@ public final class MenuBarController: NSObject {
         )
         start.tag = 1
         start.target = self
-        start.isEnabled = (actions?.menuBarCanStart ?? false) && (actions?.menuBarAutoAvailable ?? false)
+        start.isEnabled = modeItemsEnabled().auto
         start.state = actions?.menuBarActiveMode == .auto ? .on : .off
         start.setAccessibilityIdentifier(CamLidAccessibility.IDs.startMenuItem)
         menu.addItem(start)
@@ -390,20 +396,9 @@ public final class MenuBarController: NSObject {
         let timed = NSMenuItem(title: tr("Timed"), action: #selector(didSelectStartTimed), keyEquivalent: "")
         timed.tag = 3
         timed.target = self
-        timed.isEnabled = actions?.menuBarCanStart ?? false
+        timed.isEnabled = modeItemsEnabled().timed
         timed.state = Self.isTimedActive(actions?.menuBarActiveMode) ? .on : .off
         menu.addItem(timed)
-
-        let stop = NSMenuItem(
-            title: tr("Stop"), action: #selector(didSelectStop),
-            keyEquivalent: "."
-        )
-        stop.tag = 2
-        stop.target = self
-        stop.isEnabled = actions?.menuBarCanStop ?? false
-        stop.isHidden = actions?.menuBarCanStop != true
-        stop.setAccessibilityIdentifier(CamLidAccessibility.IDs.stopMenuItem)
-        menu.addItem(stop)
 
         menu.addItem(.separator())
 
@@ -453,9 +448,12 @@ public final class MenuBarController: NSObject {
     @objc private func didSelectUpdates() { actions?.menuBarOpenUpdates() }
     @objc private func didSelectAbout() { AboutPanel.show() }
     @objc private func didSelectWelcome() { actions?.menuBarShowWelcome() }
-    @objc private func didSelectStart() { actions?.menuBarStartProtection() }
-    @objc private func didSelectStartTimed() { actions?.menuBarStartTimedProtection() }
-    @objc private func didSelectStop() { actions?.menuBarStopProtection() }
+    @objc private func didSelectStart() {
+        if actions?.menuBarActiveMode == .auto { actions?.menuBarStopProtection() } else { actions?.menuBarStartProtection() }
+    }
+    @objc private func didSelectStartTimed() {
+        if Self.isTimedActive(actions?.menuBarActiveMode) { actions?.menuBarStopProtection() } else { actions?.menuBarStartTimedProtection() }
+    }
     @objc private func didSelectSettings() { actions?.menuBarOpenSettings() }
     @objc private func didSelectActivityLog() { actions?.menuBarOpenActivityLog() }
     @objc private func didSelectQuit() { actions?.menuBarQuit() }

@@ -165,7 +165,7 @@ struct LocalizationTests {
         let english = ["Show Dashboard", "Auto", "Stop", "Settings…", "Activity Log…", "Why is my Mac awake?…",
                        "Welcome & Safety…", "Check for Updates…", "About CamLid", "Quit CamLid"]
         #expect(english.allSatisfy { !titles.contains($0) }, "English items left: \(titles.filter { english.contains($0) })")
-        #expect(titles.contains("Tự động") && titles.contains("Dừng"))
+        #expect(titles.contains("Tự động") && !titles.contains("Dừng"))   // no Stop item any more
     }
 
     /// Every catalogue entry keeps its placeholders in the same order in both languages, so a stored message can be carried over.
