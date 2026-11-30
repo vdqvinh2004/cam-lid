@@ -222,6 +222,45 @@ struct PolicyTests {
         #expect(decision.state == .safetyStopped && decision.session.latchedSafetyStop)
     }
 
+    @Test("a latch caused only by missing readings ends by itself after they have been back for 15 s")
+    func missingReadingsLatchRecovers() throws {
+        func step(_ session: ProtectionSession, _ safety: SafetySignal, at t: Double) throws -> PolicyDecision {
+            try PolicyEngine.evaluate(session: session, tasks: [makeTask()], health: healthy(), config: config(), armed: true,
+                                      safety: safety, recoveryConflict: false, nowMonotonic: t)
+        }
+        var decision = try step(makeSession(), .clear, at: 10)
+        #expect(decision.state == .protected)
+        decision = try step(decision.session, SafetySignal(reasons: ["lidUnknown"]), at: 20)   // 2026-11-30, 18:02:19
+        #expect(decision.state == .safetyStopped)
+        decision = try step(decision.session, .clear, at: 21)
+        #expect(decision.state == .safetyStopped)   // readings are back, but not yet for 15 s
+        decision = try step(decision.session, .clear, at: 35)
+        #expect(decision.state == .safetyStopped)
+        decision = try step(decision.session, .clear, at: 36)
+        #expect(decision.state == .protected && !decision.session.latchedSafetyStop && decision.session.stopReasons.isEmpty)
+        // A new gap starts the count again.
+        decision = try step(decision.session, SafetySignal(reasons: ["batteryUnknown"]), at: 40)
+        decision = try step(decision.session, .clear, at: 45)
+        decision = try step(decision.session, SafetySignal(reasons: ["batteryUnknown"]), at: 50)
+        decision = try step(decision.session, .clear, at: 55)
+        #expect(decision.state == .safetyStopped)
+    }
+
+    @Test("a real cause is never hidden by a later missing reading and never ends by itself")
+    func realLatchStaysLatched() throws {
+        func step(_ session: ProtectionSession, _ safety: SafetySignal, at t: Double) throws -> PolicyDecision {
+            try PolicyEngine.evaluate(session: session, tasks: [makeTask()], health: healthy(), config: config(), armed: true,
+                                      safety: safety, recoveryConflict: false, nowMonotonic: t)
+        }
+        var decision = try step(makeSession(), .clear, at: 10)
+        decision = try step(decision.session, SafetySignal(reasons: ["thermalCritical"]), at: 20)
+        decision = try step(decision.session, SafetySignal(reasons: ["lidUnknown"]), at: 21)
+        #expect(Set(decision.session.stopReasons) == ["thermalCritical", "lidUnknown"])
+        decision = try step(decision.session, .clear, at: 22)
+        decision = try step(decision.session, .clear, at: 500)
+        #expect(decision.state == .safetyStopped && decision.session.latchedSafetyStop)
+    }
+
     @Test("with the lid closed and nothing held, new work waits instead of asking for a hold")
     func lidClosedWhileReadyDoesNotStartAHold() throws {
         let closed = try HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .closed)
