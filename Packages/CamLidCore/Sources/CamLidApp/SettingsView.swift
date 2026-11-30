@@ -363,6 +363,36 @@ private struct PermissionStatusLabel: View {
     }
 }
 
+/// Shown while an editor that reads its chat through Accessibility is selected: what the permission is for, whether it is
+/// allowed, and the two ways to allow it. Without it CamLid still estimates from the editor's CPU.
+private struct EditorAccessibilityRow: View {
+    @ObservedObject var editor: SettingsEditor
+    private var allowed: Bool { editor.accessibilityPermission == "authorized" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("Accessibility")).font(.callout)
+                PermissionStatusLabel(status: allowed ? "authorized" : "denied")
+                    .accessibilityIdentifier("camlid.permissions.accessibility.status")
+                Spacer()
+                if !allowed {
+                    Button(tr("Allow Accessibility…")) { editor.onAuthorizeAccessibility?() }
+                        .accessibilityIdentifier("camlid.permissions.accessibility.request")
+                    Button(tr("Open System Settings…")) { editor.onOpenAccessibilitySettings?() }
+                        .accessibilityLabel(tr("Open Accessibility in System Settings"))
+                        .accessibilityIdentifier("camlid.permissions.accessibility.settings")
+                }
+            }
+            Text(tr("With Accessibility, CamLid sees the Stop button in VS Code’s chat while an answer is written. Without it, CamLid estimates from CPU use."))
+                .font(.caption).foregroundStyle(.secondary)
+            if let error = editor.permissionSettingsError {
+                CamLidStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
+            }
+        }
+    }
+}
+
 private struct SettingsAgentsPane: View {
     @ObservedObject var editor: SettingsEditor
     @State private var showsOthers = false
@@ -383,6 +413,9 @@ private struct SettingsAgentsPane: View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 badges(supported)
+                if editor.draft.parsedAdapters().contains(where: AgentProviderCatalog.stopButtonProviderIDs.contains) {
+                    EditorAccessibilityRow(editor: editor)
+                }
                 // The all-or-none action shares the "Other agents" row; the expanded list keeps the full width below it.
                 if !others.isEmpty {
                     DisclosureGroup(trf("Other agents (%lld)", others.count), isExpanded: $showsOthers) { badges(others) }

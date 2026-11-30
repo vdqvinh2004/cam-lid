@@ -147,6 +147,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var processCandidates: [ProcessCandidate] = []
     /// Agent processes found running inside Orca, whatever their provider: their presence counts under Orca.
     private var orcaRunAgentCount = 0
+    /// Agent processes that belong to an editor (no terminal, under its helper), per editor provider.
+    private var ideRunAgentCounts: [String: Int] = [:]
+    /// Editors whose own CPU is sampled (VS Code, Cursor, Zed…): the editor itself is the running process to show.
+    private var editorProcessCounts: [String: Int] = [:]
     /// Spec 015: outside-observed working/idle tasks for directly run agents, by provider.
     private var activityTasks: [String: [AgentTask]] = [:]
     private var activityMemory: [String: AgentActivityMemory] = [:]
@@ -903,6 +907,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
 
     func refresh() {
         guard !terminationConfirmed else { return }
+        permissions.accessibilityNeeded = { [weak self] in !(self?.editorChatProviders.isEmpty ?? true) }
         permissions.refresh()
         agents.configure(waitRetentionSeconds: Double(config.waitRetentionMinutes) * 60)
         pollProcesses()
@@ -1042,7 +1047,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     func badgeStates() -> [AgentBadgeState] {
         AgentBadgeState.providers.map { provider in
             AgentBadgeState(provider: provider, enabled: config.adapterEnrollment.contains(provider), tasks: observedTasks(provider: provider, now: uptime()), evidenceAgeSeconds: agents.lastReceipt(provider: provider).map { max(0, uptime() - $0) },
-                processCount: uptime() - lastProcessObservation <= 15 ? AppCoordinator.processCount(for: provider, candidateProviders: processCandidates.map(\.provider), orcaRunAgents: orcaRunAgentCount) : 0,
+                processCount: uptime() - lastProcessObservation <= 15 ? AppCoordinator.processCount(for: provider, candidateProviders: processCandidates.map(\.provider), orcaRunAgents: orcaRunAgentCount, ideRunAgents: ideRunAgentCounts.merging(editorProcessCounts, uniquingKeysWith: +)) : 0,
                 cliDetected: installationSnapshot?.cliDetected.contains(provider),
                 appDetected: installationSnapshot?.appDetected.contains(provider) ?? false,
                 observationKnown: uptime() - lastProcessSuccess <= 15
@@ -1067,13 +1072,16 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         badges.contains {
             guard $0.provider != "orca", $0.detectionEnabled, ($0.processCount ?? 1) > 0 else { return false }
             return $0.observedState == "Unknown"
-                || (activityProviders.contains($0.provider) && !activityClassified($0.provider))
+                || ((activityProviders.contains($0.provider) || AgentProviderCatalog.ideHostProviderIDs.contains($0.provider))
+                    && !activityClassified($0.provider))
         }
     }
 
     /// Processes shown for one provider. Anything running under Orca counts under "orca" only, never under its own provider.
-    nonisolated static func processCount(for provider: String, candidateProviders: [String], orcaRunAgents: Int) -> Int {
+    nonisolated static func processCount(for provider: String, candidateProviders: [String], orcaRunAgents: Int,
+                                         ideRunAgents: [String: Int] = [:]) -> Int {
         candidateProviders.filter { $0 == provider }.count + (provider == "orca" ? orcaRunAgents : 0)
+            + (ideRunAgents[provider] ?? 0)
     }
 
     /// External observations stay visible independently of sleep selection.
@@ -1549,6 +1557,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         refresh(); return true
     }
 
+    /// Selected editors that read their chat through Accessibility. The permission is asked for only while one is selected.
+    private var editorChatProviders: Set<String> {
+        Set(config.adapterEnrollment).intersection(AgentProviderCatalog.stopButtonProviderIDs)
+    }
+
     private func pollProcesses() {
         guard !processPolling, uptime() - lastProcessPoll >= 5 else { return }
         processPolling = true
@@ -1558,9 +1571,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let lifetimeNames = NativeProcessList.kernelNames(of: config.lifetimeRules ?? [])
         let sampleActivity = sampleActivityNow
         let reportedOrcaProviders = orcaReportedProviders()
+        // Selected editors whose chat is read through Accessibility, once the user has allowed it.
+        let editorChat = permissions.accessibilityGranted ? editorChatProviders : []
         let checkInstallation = started - installationCheckedAt >= 300
         Task { [weak self] in
-            let (candidates, complete, installation, lifetime, activity, orcaRunning) = await Task.detached(priority: .utility) {
+            let (candidates, complete, installation, lifetime, activity, orcaRunning, ideRunning) = await Task.detached(priority: .utility) {
                 let installation = checkInstallation ? AgentCLIInstallation.snapshot() : nil
                 let processList = NativeProcessList()
                 let snapshot = processList.agentSnapshot()
@@ -1569,7 +1584,16 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 let lifetime = scanLifetimeRules ? processList.lifetimeSnapshot(ruleNames: lifetimeNames) : nil
                 // Anything running inside Orca is Orca's, whichever agent it is, so its presence is not its own provider's.
                 let orcaRunning = candidates.filter { $0.provider != "orca" && NativeProcessList.runsUnderOrca($0.identity.pid) }
-                return (candidates, snapshot.complete, installation, lifetime, sampleActivity(reportedOrcaProviders), orcaRunning)
+                // An editor's own agent (no terminal, under its helper) is the editor's, not its own provider's: the chip of the
+                // agent would otherwise read "Unknown" for as long as the editor is open, and Auto could not complete.
+                let orcaPIDs = Set(orcaRunning.map { $0.identity.pid })
+                let ideRunning: [(pid: Int32, editor: String)] = candidates.compactMap { candidate in
+                    guard !orcaPIDs.contains(candidate.identity.pid),
+                          let editor = NativeProcessList.ideHostedProvider(candidate.identity.pid) else { return nil }
+                    return (candidate.identity.pid, editor)
+                }
+                let activity = NativeProcessList.readingEditorChat(sampleActivity(reportedOrcaProviders), providers: editorChat)
+                return (candidates, snapshot.complete, installation, lifetime, activity, orcaRunning, ideRunning)
             }.value
             guard let self else { return }
             self.processPolling = false
@@ -1580,7 +1604,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             self.lifetimeProcessSnapshot = lifetime
             let orcaRunPIDs = Set(orcaRunning.map { $0.identity.pid })
             self.orcaRunAgentCount = orcaRunning.count
-            self.receiveProcessSnapshot(candidates.filter { !orcaRunPIDs.contains($0.identity.pid) }, complete: complete, observedAt: started)
+            let ideRunPIDs = Set(ideRunning.map(\.pid))
+            self.ideRunAgentCounts = Dictionary(ideRunning.map { ($0.editor, 1) }, uniquingKeysWith: +)
+            self.receiveProcessSnapshot(candidates.filter { !orcaRunPIDs.contains($0.identity.pid) && !ideRunPIDs.contains($0.identity.pid) },
+                                        complete: complete, observedAt: started)
             self.receiveActivity(activity.processes, at: activity.at)
             // Presence never fabricates working/idle/completion or an Auto hold.
         }
@@ -1672,9 +1699,17 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// `agy` CLI process, which is the only process it counts.
     /// Idle levels measured 2026-11-01, all under the 0.03-core threshold: Claude Code 0.004–0.020, Codex 0–0.003,
     /// OpenCode 0.006–0.018, Freebuff 0.004–0.024, Pi 0.002–0.020.
-    /// shortcut: Antigravity's agy idle level is not measured and uses the shared 0.03-core threshold; measure it on a live session.
-    nonisolated static let activityProviders: Set<String> = ["claude", "codex", "opencode", "freebuff", "pi",
-                                                             "copilot-cli", "aider", "gemini-cli", "amp", "goose", "antigravity"]
+    /// Working levels measured on 2026-11-28 with real tasks (read-only prompt, 15–110 s): Claude Code 0.10 (6 of 8
+    /// five-second windows over 0.03), Antigravity agy 0.07 (37 of 40), Pi 0.06 on a short run (a long run stalled on its
+    /// API), Codex 0.27 (all over 0.01), OpenCode 0.15 in the process of the open session, Copilot CLI 0.024 (own threshold),
+    /// Kiro CLI 0.038 (37 of 41 windows over 0.03, 90 s task, `kiro-cli` seen under that name), Freebuff 0.08 while it
+    /// answered (6 of 14 windows over 0.03; the terminal text could not be read to confirm the answer).
+    /// shortcut: the working level of the others is not measured (Qwen, Droid, Crush, Cursor CLI…); they use
+    /// the shared 0.03-core threshold, to be measured on a live session. Idle levels of the
+    /// npm agents were measured on 2026-11-28 at their login screens (not signed in): Auggie, Continue, Copilot, Gemini
+    /// and Qwen 0–0.001, Kilo 0.006–0.034, Cline 0.014–0.025, Codebuff 0.07–0.09 (over the threshold: an idle,
+    /// signed-out Codebuff may read as work; Freebuff, the same program, measured 0.004–0.024 signed in).
+    nonisolated static let activityProviders: Set<String> = AgentProviderCatalog.activityProviderIDs
 
     nonisolated static func sampleActivity(_ list: NativeProcessList, reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double) {
         let observed = activityProviders
@@ -1682,7 +1717,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         for info in AgentProviderCatalog.providers where observed.contains(info.id) {
             for name in info.processNames { byName[name] = info.id }
         }
-        return (list.activityProcesses(providerByName: byName).applyingOrcaReports(reportedProviders: reportedOrcaProviders), ContinuousTime.now)
+        return (list.activityProcesses(providerByName: byName, ideHosts: AgentProviderCatalog.ideHosts,
+                                       editors: AgentProviderCatalog.editorCPUHosts)
+                    .applyingOrcaReports(reportedProviders: reportedOrcaProviders), ContinuousTime.now)
     }
 
     /// Classifies each observed agent process and keeps the result as `activity` tasks. A process that is gone has
@@ -1694,9 +1731,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         for process in processes where !process.orcaHosted {
             let key = "activity-\(process.reportedProvider)-\(process.pid)-\(String(process.startTime.bitPattern, radix: 16))"
             var state = activityMemory[key] ?? AgentActivityMemory()
-            let result = AgentActivityClassifier.step(&state, AgentActivitySample(at: at, alive: true, cpuSeconds: process.cpuSeconds,
+            var result = AgentActivityClassifier.step(&state, AgentActivitySample(at: at, alive: true, cpuSeconds: process.cpuSeconds,
                 processAgeSeconds: Date().timeIntervalSince1970 - process.startTime),
-                threshold: AgentActivityClassifier.busyThreshold(for: process.provider))
+                threshold: process.threshold ?? AgentActivityClassifier.busyThreshold(for: process.provider))
+            // The editor's chat shows its Cancel button: an answer is being written, whatever the CPU says (it can be waiting
+            // on the network). The usual quiet window then keeps the state after the button goes.
+            if process.uiBusy { state.noteWork(at: at); result = (.working, "ui") }
             memory[key] = state
             guard let task = try? AgentTask(id: key, sessionID: "activity-\(process.reportedProvider)", runID: key,
                 state: result.state, evidenceKind: .activity, confidence: .inferred,
@@ -1710,6 +1750,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
         activityMemory = memory
         activityTasks = tasks
+        editorProcessCounts = Dictionary(processes.filter { $0.threshold != nil }.map { ($0.reportedProvider, 1) }, uniquingKeysWith: +)
     }
 
     /// Reported tasks plus outside-observed activity tasks for one provider.

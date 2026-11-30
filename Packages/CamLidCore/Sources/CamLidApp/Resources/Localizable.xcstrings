@@ -642,12 +642,42 @@
         }
       }
     },
-    "Accessibility observation was removed; CamLid does not need this permission.": {
+    "Allow Accessibility…": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đã bỏ quyền quan sát trợ năng; CamLid không cần quyền này."
+            "value": "Cho phép Trợ năng…"
+          }
+        }
+      }
+    },
+    "Open Accessibility in System Settings": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở Trợ năng trong Cài đặt hệ thống"
+          }
+        }
+      }
+    },
+    "With Accessibility, CamLid sees the Stop button in VS Code’s chat while an answer is written. Without it, CamLid estimates from CPU use.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Có Trợ năng, CamLid thấy nút Dừng trong khung chat của VS Code khi câu trả lời đang được viết. Không có, CamLid ước lượng theo mức dùng CPU."
+          }
+        }
+      }
+    },
+    "Couldn’t open System Settings. Open Privacy & Security › Accessibility.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không mở được Cài đặt hệ thống. Hãy mở Quyền riêng tư & Bảo mật › Trợ năng."
           }
         }
       }

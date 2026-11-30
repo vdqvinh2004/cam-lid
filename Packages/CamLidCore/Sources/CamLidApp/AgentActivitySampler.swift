@@ -12,8 +12,14 @@ struct AgentActivityProcess: Sendable, Equatable {
     var underOrca = false
     /// Left to Orca's report by `applyingOrcaReports`: neither sampled nor counted here.
     var orcaHosted = false
-    /// Anything running under Orca is counted as Orca, under no other provider.
-    var reportedProvider: String { underOrca ? "orca" : provider }
+    /// An agent with no terminal under an editor's helper process (an extension's own agent): the editor's provider.
+    var underIDE: String?
+    /// A threshold of its own (CPU-time growth per second, in cores) for a sample that is not one agent's: an editor's own CPU.
+    var threshold: Double?
+    /// The editor's chat shows its Cancel button, so an answer is being written whatever the CPU says (read through Accessibility).
+    var uiBusy = false
+    /// Anything running under Orca is counted as Orca, then an editor's own agent as that editor, under no other provider.
+    var reportedProvider: String { underOrca ? "orca" : (underIDE ?? provider) }
 }
 
 extension Array where Element == AgentActivityProcess {
@@ -34,12 +40,24 @@ extension NativeProcessList {
     /// Process name used for agent matching. Claude Code's installer runs a binary named after its version
     /// (`~/.local/share/claude/versions/2.1.314`), so a version-like name is resolved from the executable path.
     static func agentName(pid: Int32, processName: String) -> String {
-        if isInterpreter(processName) { return scriptName(pid) ?? processName }
+        if isInterpreter(processName) { return scriptName(pid) ?? bundledAgentName(pid: pid) ?? processName }
         guard !processName.isEmpty, processName.allSatisfy({ $0.isNumber || $0 == "." }) else { return processName }
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return processName }
         let path = String(cString: buffer)
         return path.contains("/claude/versions/") ? "claude" : processName
+    }
+
+    /// Agents that ship their own `node` inside a versions folder and start it with argv[0] set to a generic launcher
+    /// name: Cursor CLI runs `…/cursor-agent/versions/<version>/node` as `agent`, so only the path names it.
+    static func bundledAgentName(path: String) -> String? {
+        path.contains("/cursor-agent/versions/") ? "cursor-agent" : nil
+    }
+
+    private static func bundledAgentName(pid: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return bundledAgentName(path: String(cString: buffer))
     }
 
     /// Script CLIs run under an interpreter, so the kernel names them `node` (Pi, Freebuff, Gemini, Copilot, Amp) or
@@ -95,6 +113,40 @@ extension NativeProcessList {
         return names.contains { $0.hasPrefix("orca") }
     }
 
+    /// Marks the sample of each selected editor with whether its chat shows the Cancel button. Needs the Accessibility
+    /// permission; without it every mark stays false and the CPU estimate decides alone.
+    static func readingEditorChat(_ sample: (processes: [AgentActivityProcess], at: Double),
+                                  providers: Set<String>) -> (processes: [AgentActivityProcess], at: Double) {
+        guard !providers.isEmpty else { return sample }
+        let marked = sample.processes.map { process -> AgentActivityProcess in
+            guard process.threshold != nil, providers.contains(process.provider),
+                  let prefixes = AgentProviderCatalog.info(for: process.provider)?.editorCancelLabelPrefixes else { return process }
+            var result = process
+            result.uiBusy = EditorChatReader.chatBusy(pid: process.pid, labelPrefixes: prefixes)
+            return result
+        }
+        return (marked, sample.at)
+    }
+
+    /// Whether a process is an application's main executable (`…/X.app/Contents/MacOS/X`), not a command that shares its name.
+    static func isApplicationProcess(_ pid: Int32) -> Bool {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return false }
+        return String(cString: buffer).contains(".app/Contents/MacOS/")
+    }
+
+    /// The editor an agent process belongs to when it has no terminal and a helper of that editor is above it, read from
+    /// the kernel's table like `runsUnderOrca`. An agent in an editor's integrated terminal has a terminal and stays its own.
+    static func ideHostedProvider(_ pid: Int32,
+                                  hosts: [(prefix: String, provider: String)] = AgentProviderCatalog.ideHosts) -> String? {
+        var info = proc_bsdinfo()
+        let size = MemoryLayout<proc_bsdinfo>.size
+        guard withUnsafeMutablePointer(to: &info, { proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, $0, Int32(size)) }) == size,
+              info.e_tdev == UInt32.max else { return nil }
+        let names = ancestorNames(of: pid) { current in kernelEntry(current).map { (parent: $0.parent, name: $0.name) } }
+        return AgentProviderCatalog.ideProvider(forAncestors: names, hosts: hosts)
+    }
+
     private static let secondsPerTick: Double = {
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
@@ -103,7 +155,9 @@ extension NativeProcessList {
 
     /// Outermost process of each agent (by process name), with the CPU time of it and every descendant. Agents under an
     /// Orca process are marked `underOrca`; `applyingOrcaReports` decides whether Orca's report covers them.
-    func activityProcesses(providerByName: [String: String]) -> [AgentActivityProcess] {
+    func activityProcesses(providerByName: [String: String],
+                           ideHosts: [(prefix: String, provider: String)] = [],
+                           editors: [EditorCPUHost] = []) -> [AgentActivityProcess] {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [] }
         let capacity = min(Self.maximumProcesses, Int(count) + 32)
@@ -134,18 +188,20 @@ extension NativeProcessList {
                 return Self.kernelEntry(current).map { (parent: $0.parent, name: $0.name) }
             }
         }
+        func ownCPU(_ pid: Int32) -> Double? {
+            var usage = rusage_info_v2()
+            let ok = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+            } == 0
+            return ok ? Double(usage.ri_user_time + usage.ri_system_time) * Self.secondsPerTick : nil
+        }
         func subtreeCPU(_ root: Int32) -> Double? {
             var total = 0.0
             var stack = [root]
             var visited = 0
             while let pid = stack.popLast(), visited < 512 {
                 visited += 1
-                var usage = rusage_info_v2()
-                let ok = withUnsafeMutablePointer(to: &usage) {
-                    $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
-                } == 0
-                if ok { total += Double(usage.ri_user_time + usage.ri_system_time) * Self.secondsPerTick }
-                else if pid == root { return nil }
+                if let own = ownCPU(pid) { total += own } else if pid == root { return nil }
                 stack.append(contentsOf: children[pid] ?? [])
             }
             return total
@@ -154,12 +210,32 @@ extension NativeProcessList {
         for (pid, entry) in entries {
             // Agents someone opened run in a terminal; a headless agent started by a daemon or plugin (a memory
             // plugin's `claude --output-format stream-json`, 2026-11-03) is not the owner's work and holds nothing.
-            guard let provider = providerByName[entry.name], entry.hasTerminal else { continue }
+            // The exception is an editor's own agent: the Claude Code or Codex extension starts its CLI with no terminal,
+            // under the editor's helper process, and the chat panel is the owner's work.
+            guard let provider = providerByName[entry.name] else { continue }
             let above = ancestors(pid)
+            let editor = entry.hasTerminal ? nil : AgentProviderCatalog.ideProvider(forAncestors: above, hosts: ideHosts)
+            guard entry.hasTerminal || editor != nil else { continue }
             guard !above.contains(where: { providerByName[$0] == provider }) else { continue }
             result.append(AgentActivityProcess(provider: provider, pid: pid, startTime: entry.start,
-                cpuSeconds: subtreeCPU(pid), underOrca: above.contains(where: { $0.hasPrefix("orca") })))
+                cpuSeconds: subtreeCPU(pid), underOrca: above.contains(where: { $0.hasPrefix("orca") }), underIDE: editor))
             if result.count >= 64 { break }
+        }
+        // An editor's own work, for the agent panels that have no process of their own (Copilot Chat, Cursor's agent…):
+        // the CPU of the application and its direct helpers (renderer, GPU, extension host), not of what runs under them,
+        // which has its own chip. One sample per running editor, judged against the editor's own threshold.
+        for host in editors {
+            // A child of the same name is the editor's own helper (Zed's `--crash-handler`), not a second editor.
+            for (pid, entry) in entries where entry.name == host.root && entries[entry.parent]?.name != host.root
+                && Self.isApplicationProcess(pid) {
+                var total = ownCPU(pid) ?? 0
+                for child in children[pid] ?? [] {
+                    guard let name = entries[child]?.name, host.helperPrefixes.contains(where: { name.hasPrefix($0) }) else { continue }
+                    total += ownCPU(child) ?? 0
+                }
+                result.append(AgentActivityProcess(provider: host.provider, pid: pid, startTime: entry.start,
+                    cpuSeconds: total, threshold: host.threshold))
+            }
         }
         return result.sorted { ($0.provider, $0.pid) < ($1.provider, $1.pid) }
     }

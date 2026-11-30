@@ -7,13 +7,32 @@ import CamLidCLI
 @testable import CamLidApp
 
 @Suite("Native app permissions") @MainActor struct AppPermissionsTests {
-    @Test func startupCannotRequestRetiredAccessibility() {
+    /// Accessibility is asked for only while a selected editor reads its chat through it, and never at launch.
+    @Test func accessibilityIsNeverAskedAtStartupOrWithoutAnEditorThatNeedsIt() {
+        var reads = 0, prompts = 0
         let permissions = AppPermissions(supported: true,
-            checkAccessibility: { Issue.record("No AX trust reads"); return false },
-            promptAccessibility: { Issue.record("No AX prompts") })
+            checkAccessibility: { reads += 1; return false }, promptAccessibility: { prompts += 1 })
         permissions.requestAtStartup(); permissions.requestAtStartup()
         permissions.refresh(); permissions.requestAccessibility()
-        #expect(permissions.accessibility == "notRequired" && !permissions.promptRequested)
+        #expect(permissions.accessibility == "notRequired" && reads == 0 && prompts == 0 && !permissions.promptRequested)
+        permissions.accessibilityNeeded = { true }
+        permissions.requestAtStartup(); permissions.refresh()
+        #expect(permissions.accessibility == "denied" && prompts == 0 && !permissions.accessibilityGranted)
+        permissions.requestAccessibility()
+        #expect(prompts == 1 && permissions.promptRequested)
+    }
+
+    @Test func accessibilityReadsAuthorizedOnlyWhenNeededAndTrusted() {
+        let permissions = AppPermissions(supported: true, checkAccessibility: { true }, promptAccessibility: {})
+        permissions.refresh()
+        #expect(permissions.accessibility == "notRequired" && !permissions.accessibilityGranted)
+        permissions.accessibilityNeeded = { true }
+        permissions.refresh()
+        #expect(permissions.accessibility == "authorized" && permissions.accessibilityGranted)
+        let unsupported = AppPermissions(supported: false, checkAccessibility: { Issue.record("A test host never reads trust"); return true })
+        unsupported.accessibilityNeeded = { true }
+        unsupported.refresh()
+        #expect(unsupported.accessibility == "notRequired")
     }
 
     @Test func unsupportedHostNeverOpensSettings() {
@@ -23,36 +42,47 @@ import CamLidCLI
         #expect(permissions.settingsError != nil && !permissions.promptRequested)
     }
 
-    @Test func notificationsDestinationAndRetiredRouteRefusal() {
+    @Test func settingsDestinationsAndTheirFailureMessages() {
         var urls: [URL] = []
+        let fallback = URL(fileURLWithPath: "/System/Applications/System Settings.app")
         let permissions = AppPermissions(supported: true, openSettings: { urls.append($0); return false })
         permissions.open(.accessibility)
-        #expect(urls.isEmpty && permissions.settingsError != nil)
+        #expect(urls == [AppPermission.accessibility.settingsURL, fallback] && permissions.settingsError != nil)
+        let accessibilityError = permissions.settingsError
+        urls.removeAll()
         permissions.open(.notifications)
-        #expect(urls == [AppPermission.notifications.settingsURL, URL(fileURLWithPath: "/System/Applications/System Settings.app")])
-        #expect(permissions.settingsError != nil)
+        #expect(urls == [AppPermission.notifications.settingsURL, fallback])
+        #expect(permissions.settingsError != nil && permissions.settingsError != accessibilityError)
         let success = AppPermissions(supported: true, openSettings: { _ in true })
         success.open(.notifications)
         #expect(success.settingsError == nil)
     }
 
-    @Test func oldUtilityAccessibilityIntentCannotPromptOrOpen() throws {
-        let permissions = AppPermissions(supported: true,
-            checkAccessibility: { Issue.record("No AX reads"); return false },
-            promptAccessibility: { Issue.record("No AX prompts") },
-            openSettings: { _ in Issue.record("No retired Settings route"); return false })
+    /// A request from Settings prompts only while a selected editor needs Accessibility; selecting VS Code is what makes it so.
+    @Test func anAuthorizeRequestPromptsOnlyWhileASelectedEditorNeedsAccessibility() throws {
+        var prompts = 0
+        let permissions = AppPermissions(supported: true, checkAccessibility: { false }, promptAccessibility: { prompts += 1 },
+            openSettings: { _ in true })
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
         let app = fixture.makeCoordinator(permissions: permissions)
+        func status() throws -> [String: Any] {
+            let reply = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.status, payload: Data()))
+            let object = try #require(JSONSerialization.jsonObject(with: Data(reply.json.utf8)) as? [String: Any])
+            return try #require(object["permissions"] as? [String: Any])
+        }
         app.receiveUtilityEvent(.authorizeAccessibility)
         app.receiveUtilityEvent(.visibility(dashboard: false, settings: true))
         app.receiveUtilityEvent(.refreshPermissions)
+        #expect(prompts == 0 && !permissions.promptRequested)
+        #expect(try status()["accessibility"] as? String == "notRequired")
+        var patch = ConfigPatch(); patch.adapterEnrollment = ["vscode"]
+        guard case .saved = app.applySettingsPatch(patch, expectedRevision: 1) else { Issue.record("Could not select VS Code"); return }
+        app.receiveUtilityEvent(.refreshPermissions)
+        #expect(try status()["accessibility"] as? String == "denied")
+        app.receiveUtilityEvent(.authorizeAccessibility)
+        #expect(prompts == 1 && permissions.promptRequested)
         app.receiveUtilityEvent(.openPermissionSettings(.accessibility))
-        #expect(!permissions.promptRequested && permissions.settingsError != nil)
-        let reply = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.status, payload: Data()))
-        let object = try #require(JSONSerialization.jsonObject(with: Data(reply.json.utf8)) as? [String: Any])
-        let status = try #require(object["permissions"] as? [String: Any])
-        #expect(status["accessibility"] as? String == "notRequired")
-        #expect(object["powerActuation"] as? Bool == false && object["activeSessionMode"] is NSNull)
+        #expect(permissions.settingsError == nil)
     }
 
     @Test func optionalNotificationRequestDoesNotEnableAlertCategories() async throws {

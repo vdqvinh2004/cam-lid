@@ -101,8 +101,8 @@ struct TelemetryMetadataTests {
         let intAsBool = try JSONSerialization.jsonObject(with: Data(#"{"chargingOnly":1}"#.utf8)) as! [String: Any]
         #expect(throws: ConfigError.self) { try ConfigPatch(jsonDictionary: boolAsInt) }
         #expect(throws: ConfigError.self) { try ConfigPatch(jsonDictionary: intAsBool) }
-        #expect(throws: ConfigError.self) { try Configuration(adapterEnrollment: (0..<21).map { "provider-\($0)" }) }
-    }
+        #expect(throws: ConfigError.self) { try Configuration(adapterEnrollment: (0...PolicyLimits.maxEnrolledAgents).map { "provider-\($0)" }) }
+        #expect(throws: Never.self) { try Configuration(adapterEnrollment: (0..<PolicyLimits.maxEnrolledAgents).map { "provider-\($0)" }) }    }
 
     @Test func unavailableLidCanNeverProjectKnownState() {
         for availability in ["error", "stale", "unsupported", "permissionRequired", "invalid"] {

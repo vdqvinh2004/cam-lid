@@ -19,6 +19,11 @@ within about a week.
 - A way to leave the sleep setting changed after a session, an app crash, a helper crash or a restart.
 - The installer or uninstaller doing more than its fixed operations, or touching files it should not.
 - The music and audio holds reading anything but CoreAudio's per-process output flag (no audio content, no new permission).
+- The VS Code chat reader doing more than it says. With the Accessibility permission, which CamLid asks for only while VS
+  Code is selected in Settings › Agents and never at launch, it reads the role and description of buttons in VS Code's
+  window to find the chat's Cancel button. It must read no text, title or value, take no screenshot and act on nothing.
+  To read Chromium's tree it sets `AXManualAccessibility` on VS Code, a change to that app's state that lasts until VS Code
+  restarts. Without the permission nothing of this runs.
 - Anything that makes the app send data off the Mac (it should not; the requests are the update check, which you click or, if you turn it on, once a day, and from 0.3 on the release download that you start with *Update to <version>*).
 
 ## What the helper is meant to guarantee

@@ -98,6 +98,7 @@ import Testing
     @Test func codexHasItsOwnThreshold() {
         let threshold = C.busyThreshold(for: "codex")
         #expect(threshold == 0.01 && C.busyThreshold(for: "claude") == C.busyCPUFraction)
+        #expect(C.busyThreshold(for: "copilot-cli") == 0.01 && C.busyThreshold(for: "pi") == C.busyCPUFraction)
         var m = AgentActivityMemory()
         _ = C.step(&m, sample(0, cpu: 1), threshold: threshold)
         _ = C.step(&m, sample(5, cpu: 1 + 0.015 * 5), threshold: threshold)
