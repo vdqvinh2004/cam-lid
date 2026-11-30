@@ -58,7 +58,6 @@ public enum CamLidAccessibility {
         public static let viewLogButton = "camlid.actions.viewLog"
         public static let closeButton = "camlid.actions.close"
         public static let startMenuItem = "camlid.menu.start"
-        public static let stopMenuItem = "camlid.menu.stop"
         public static let settingsMenuItem = "camlid.menu.settings"
         public static let quitMenuItem = "camlid.menu.quit"
         public static let settingsTabs = "camlid.settings.tabs"

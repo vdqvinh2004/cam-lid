@@ -106,7 +106,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         if updatesWindow?.isVisible == true { showUpdates(show: false) }
         if let menu = NSApp.mainMenu?.items.first?.submenu {
             menu.item(withTag: 1)?.state = state.dashboard.stopEnabled && state.dashboard.mode == .auto ? .on : .off
-            menu.item(withTag: 2)?.isHidden = !state.dashboard.stopEnabled
         }
         NSApp.mainMenu?.update()
     }
@@ -446,7 +445,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         let dashboard = NSMenuItem(title: tr("Show Dashboard"), action: #selector(openDashboard), keyEquivalent: "d"); dashboard.target = self; app.addItem(dashboard)
         let settings = NSMenuItem(title: tr("Settings…"), action: #selector(openSettings), keyEquivalent: ","); settings.target = self; app.addItem(settings)
         let start = NSMenuItem(title: tr("Auto"), action: #selector(startPreview), keyEquivalent: ""); start.tag = 1; start.target = self; app.addItem(start)
-        let stop = NSMenuItem(title: tr("Stop"), action: #selector(stopPreview), keyEquivalent: "."); stop.tag = 2; stop.target = self; stop.isHidden = true; app.addItem(stop)
         let activity = NSMenuItem(title: tr("Activity Log…"), action: #selector(openActivity), keyEquivalent: "l"); activity.target = self; app.addItem(activity)
         let diagnostics = NSMenuItem(title: tr("Why is my Mac awake?…"), action: #selector(openSleepDiagnostics), keyEquivalent: ""); diagnostics.target = self; app.addItem(diagnostics)
         let welcome = NSMenuItem(title: tr("Welcome & Safety…"), action: #selector(openWelcome), keyEquivalent: ""); welcome.target = self; app.addItem(welcome)
@@ -481,7 +479,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     @objc private func openAbout() { AboutPanel.show() }
     @objc private func openDashboard() { dashboard(show: true) }
     @objc private func startPreview() { activateMode(.auto) }
-    @objc private func stopPreview() { send(.stop) }
     @objc private func openSleepDiagnostics() { send(.sleepDiagnostics) }
     @objc private func openActivity() { send(.activity) }
     @objc private func openWelcome() { send(.onboarding) }
