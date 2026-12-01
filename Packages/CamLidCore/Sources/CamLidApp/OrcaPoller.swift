@@ -9,6 +9,9 @@ struct OrcaMetadataSnapshot: Sendable {
     let receivedAt: Double
     /// CamLid provider ids of the agents this report names: its state decides for those providers only.
     var reportedProviders: Set<String> = []
+    /// The `status` reply this snapshot was checked against, and whether it was read for this snapshot (not reused).
+    var status = Data()
+    var statusRead = true
 }
 
 public enum OrcaPollError: Error, Sendable {
@@ -39,8 +42,12 @@ public struct OrcaPoller: Sendable {
         let bytes = try readBytes(consent: consent)
         return try Self.decode(status: bytes.status, worktrees: bytes.worktrees)
     }
-    private func readBytes(consent: Bool) throws -> (status: Data, worktrees: Data) {
+    private func readBytes(consent: Bool, reusing cached: Data? = nil) throws -> (status: Data, worktrees: Data) {
         guard consent else { throw IPCError.policyDenied("orcaMetadataConsentRequired") }
+        // A recent `status` reply already proved a reachable local runtime; its id is checked against this reply's below.
+        if let cached {
+            return (cached, try Self.run(executable: executable, arguments: ["worktree", "ps", "--limit", "20", "--json"]))
+        }
         // No version pin: a missing or reshaped CLI fails below as unavailable/invalid.
         let status = try Self.run(executable: executable, arguments: ["status", "--json"])
         // A closed Orca lists no worktrees and its reply is rejected as unavailable: skip the second process.
@@ -51,11 +58,20 @@ public struct OrcaPoller: Sendable {
         let worktrees = try Self.run(executable: executable, arguments: ["worktree", "ps", "--limit", "20", "--json"])
         return (status, worktrees)
     }
-    func snapshot(consent: Bool, clock: () -> Double = { ContinuousTime.now }) throws -> OrcaMetadataSnapshot {
+    /// `reusingStatus`: a `status` reply from an earlier poll (the coordinator keeps one for a minute). Each `status` call
+    /// costs about 0.12 s of CPU (measured 2026-12-01), so it is not repeated every 15 s. If Orca restarted, the runtime
+    /// ids differ and `status` is read again at once.
+    func snapshot(consent: Bool, reusingStatus: Data? = nil, clock: () -> Double = { ContinuousTime.now }) throws -> OrcaMetadataSnapshot {
         let started = clock()
         guard started.isFinite else { throw OrcaPollError.invalid }
-        let bytes = try readBytes(consent: consent)
-        let decoded = try Self.decodeReporting(status: bytes.status, worktrees: bytes.worktrees)
+        var bytes = try readBytes(consent: consent, reusing: reusingStatus)
+        var statusRead = reusingStatus == nil
+        let decoded: (rows: [OrcaWorktreeRow], providers: Set<String>)
+        do { decoded = try Self.decodeReporting(status: bytes.status, worktrees: bytes.worktrees) }
+        catch where !statusRead {
+            bytes = try readBytes(consent: consent); statusRead = true
+            decoded = try Self.decodeReporting(status: bytes.status, worktrees: bytes.worktrees)
+        }
         let rows = decoded.rows
         let runtime = try JSONDecoder().decode(StatusEnvelope.self, from: bytes.status).result.runtime.runtimeId
         let statuses = rows.map { row in
@@ -77,7 +93,7 @@ public struct OrcaPoller: Sendable {
         let received = clock()
         guard received.isFinite, received >= started, received - started <= 4.5 else { throw OrcaPollError.timeout }
         return OrcaMetadataSnapshot(statuses: statuses, queryStartedAt: started, receivedAt: received,
-                                    reportedProviders: decoded.providers)
+                                    reportedProviders: decoded.providers, status: bytes.status, statusRead: statusRead)
     }
     public static func decode(status: Data, worktrees: Data) throws -> [OrcaWorktreeRow] {
         try decodeReporting(status: status, worktrees: worktrees).rows

@@ -73,7 +73,6 @@ verify() {
     echo "$info" | grep -q 'flags=.*adhoc' && fail "signed ad hoc although CAMLID_SIGN_IDENTITY is set"
     [ -n "$(leaf "$1")" ] || fail "no signing certificate found on $1"
     [ "$(leaf "$1")" = "$(leaf "$1/Contents/Library/LaunchServices/camlid-power-helper")" ] || fail "app and helper use different certificates"
-    [ "$(leaf "$1")" = "$(leaf "$1/Contents/Helpers/camlid")" ] || fail "app and command-line tool use different certificates"
   else
     echo "$info" | grep -q 'flags=.*adhoc' || fail "app is not ad-hoc signed"
   fi
@@ -81,10 +80,8 @@ verify() {
   [ -z "$(codesign -d --entitlements - "$1" 2>/dev/null | grep -i 'key' || true)" ] || fail "the app carries entitlements"
   [ ! -d "$1/Contents/Frameworks" ] || fail "unexpected nested frameworks"
   [ -x "$1/Contents/Library/LaunchServices/camlid-power-helper" ] || fail "helper missing"
-  [ -x "$1/Contents/Helpers/camlid" ] || fail "command-line tool missing"
+  [ "$(readlink "$1/Contents/Helpers/camlid")" = "../MacOS/CamLid" ] || fail "command-line tool is not the link to the app"
   cmp -s "$1/Contents/Resources/SKILL.md" .agents/skills/camlid/SKILL.md || fail "bundled agent skill differs from .agents/skills/camlid/SKILL.md"
-  [ "$(lipo -archs "$1/Contents/Helpers/camlid")" = "arm64" ] || fail "command-line tool is not arm64 only"
-  codesign -dvvv "$1/Contents/Helpers/camlid" 2>&1 | grep -q 'Identifier=com.camlid.cli' || fail "command-line tool identifier"
   [ "$(lipo -archs "$1/Contents/MacOS/CamLid")" = "arm64" ] || fail "not arm64 only"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist")" = "$VERSION" ] || fail "bundle version"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$1/Contents/Info.plist")" = "14.0" ] || fail "minimum macOS"
@@ -93,8 +90,6 @@ verify "$APP"
 APP_CDHASH="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CDHash=//p')"
 HELPER_CDHASH="$(codesign -dvvv "$HELPER" 2>&1 | sed -n 's/^CDHash=//p')"
 [ -n "$APP_CDHASH" ] && [ -n "$HELPER_CDHASH" ] && [ "$APP_CDHASH" != "$HELPER_CDHASH" ] || fail "code hashes"
-CLI_CDHASH="$(codesign -dvvv "$APP/Contents/Helpers/camlid" 2>&1 | sed -n 's/^CDHash=//p')"
-[ -n "$CLI_CDHASH" ] || fail "command-line tool code hash"
 HELPER_VERSION="$(sed -n 's/^    public static let current = \([0-9][0-9]*\)$/\1/p' Packages/CamLidPowerWire/Sources/CamLidPowerWire/LocalIdentityPins.swift | head -1)"
 [ -n "$HELPER_VERSION" ] || fail "helper version not found"
 
@@ -174,7 +169,6 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 | Helper version | $HELPER_VERSION |
 | App CDHash | \`$APP_CDHASH\` |
 | Helper CDHash | \`$HELPER_CDHASH\` |
-| Command-line tool CDHash | \`$CLI_CDHASH\` |
 | Zip SHA-256 | \`$SHA\` |
 
 ### Install

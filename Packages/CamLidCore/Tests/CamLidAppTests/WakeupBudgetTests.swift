@@ -21,6 +21,21 @@ struct WakeupBudgetTests {
                               MusicOutput.Process(bundleID: nil, isOutputting: false)])
     }
 
+    /// Idle (no session, no window, helper settled): one refresh in five ticks. Busy: every tick.
+    @Test @MainActor func idleRefreshesEveryFifthTickAndBusyEveryTick() {
+        #expect((1...10).filter { AppCoordinator.refreshDue(busy: false, idleTicks: $0) } == [5, 10])
+        #expect((1...10).allSatisfy { AppCoordinator.refreshDue(busy: true, idleTicks: $0) })
+    }
+
+    /// The temperature pauses while nothing is shown; its going stale then is not a sensor change for the history.
+    @Test @MainActor func aPausedTemperatureIsNotRecordedAsAChange() {
+        #expect(!AppCoordinator.recordsTemperatureAvailability(wantedSince: nil, availability: "stale", sampledAt: 5))
+        #expect(!AppCoordinator.recordsTemperatureAvailability(wantedSince: 100, availability: "stale", sampledAt: 40))
+        #expect(AppCoordinator.recordsTemperatureAvailability(wantedSince: 100, availability: "stale", sampledAt: 101))
+        #expect(AppCoordinator.recordsTemperatureAvailability(wantedSince: 100, availability: "available", sampledAt: 101))
+        #expect(AppCoordinator.recordsTemperatureAvailability(wantedSince: 100, availability: "unsupported", sampledAt: nil))
+    }
+
     /// The poll runs only while Orca is open, once per poll interval. A stale state needs three polls without a good reply,
     /// and the snapshot resolver shares that window, so the Dashboard never drops an Orca row between two normal replies.
     @Test @MainActor func orcaPollsOnlyWhileOrcaRunsAndSharesOneStaleWindow() {

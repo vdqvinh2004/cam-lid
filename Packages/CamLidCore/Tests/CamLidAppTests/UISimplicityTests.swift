@@ -249,4 +249,12 @@ struct UISimplicityTests {
         // A finite timer ends at its own deadline and says nothing here.
         #expect(try banner(startedSecondsAgo: limit + 600, deadline: 600, timer: 30)?.contains("longer than the session time limit") != true)
     }
+
+    /// `Contents/Helpers/camlid` links to the app's executable, which is the command only under that exact name.
+    @Test func theAppExecutableIsTheCommandOnlyWhenStartedAsCamlid() {
+        #expect(CommandLineDispatch.isToolName("/Applications/CamLid.app/Contents/Helpers/camlid"))
+        #expect(CommandLineDispatch.isToolName("/usr/local/bin/camlid") && CommandLineDispatch.isToolName("camlid"))
+        #expect(!CommandLineDispatch.isToolName("/Applications/CamLid.app/Contents/MacOS/CamLid"))
+        #expect(!CommandLineDispatch.isToolName("/tmp/camlid-copy") && !CommandLineDispatch.isToolName(nil))
+    }
 }

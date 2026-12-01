@@ -68,7 +68,9 @@ public struct HelperInstaller: Sendable {
     /// The app a command acts on when `--app` is not given: the bundle this tool is shipped inside (the release puts
     /// `camlid` in `CamLid.app/Contents/Helpers`), otherwise `/Applications/CamLid.app`.
     public static var defaultAppBundle: URL {
-        appBundle(containingExecutable: CommandLine.arguments.first.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
+        // In a release the tool is the app's own executable (`Helpers/camlid` links to it), so the app is this bundle.
+        if Bundle.main.bundleURL.pathExtension == "app" { return Bundle.main.bundleURL }
+        return appBundle(containingExecutable: CommandLine.arguments.first.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
             ?? URL(fileURLWithPath: "/Applications/CamLid.app")
     }
     public static func appBundle(containingExecutable path: String?) -> URL? {

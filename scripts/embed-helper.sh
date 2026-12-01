@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the closed-lid helper and the camlid command-line tool, embeds both in the app bundle and signs app, helper and tool with distinct
+# Builds the closed-lid helper, embeds it and the camlid link in the app bundle, and signs app and helper with distinct
 # identifiers. Hardened runtime is required: the helper identity check rejects a signature without it.
 # Signing is ad hoc by default, and then the installer pins each exact CDHash, so any rebuild needs a new install.
 # With CAMLID_SIGN_IDENTITY set (a keychain identity name or SHA-1, see scripts/make-signing-identity.sh) all three
@@ -30,17 +30,16 @@ build_swift() {
   fi
 }
 build_swift "${SRCROOT}/Packages/CamLidPowerHelper" --product camlid-power-helper --scratch-path "$SCRATCH"
-CLI_SCRATCH="${DERIVED_FILE_DIR}/cli-build"
-build_swift "${SRCROOT}/Packages/CamLidCore" --product camlid --scratch-path "$CLI_SCRATCH"
 DEST="${APP}/Contents/Library/LaunchServices"
 mkdir -p "$DEST"
 cp "$SCRATCH/$CONFIG/camlid-power-helper" "$DEST/camlid-power-helper"
 sign --options runtime --identifier com.camlid.power-helper "$DEST/camlid-power-helper"
-# The command-line tool ships inside the app, sealed by the app's signature. Not in Contents/MacOS: the filesystem is
-# case-insensitive, so `camlid` there would overwrite the app's own `CamLid` executable.
+# The command-line tool ships inside the app as a link to the app's own executable, which runs as the command when started
+# under the name `camlid` (CommandLineDispatch). The link is sealed by the app's signature. Not in Contents/MacOS: the
+# filesystem is case-insensitive, so `camlid` there would be the app's own `CamLid` executable.
 mkdir -p "${APP}/Contents/Helpers"
-cp "$CLI_SCRATCH/$CONFIG/camlid" "${APP}/Contents/Helpers/camlid"
-sign --options runtime --identifier com.camlid.cli "${APP}/Contents/Helpers/camlid"
+rm -f "${APP}/Contents/Helpers/camlid"
+ln -s ../MacOS/CamLid "${APP}/Contents/Helpers/camlid"
 # The agent skill ships inside the app, so the Settings button also works for a downloaded build (spec 022).
 mkdir -p "${APP}/Contents/Resources"
 cp "${SRCROOT}/.agents/skills/camlid/SKILL.md" "${APP}/Contents/Resources/SKILL.md"

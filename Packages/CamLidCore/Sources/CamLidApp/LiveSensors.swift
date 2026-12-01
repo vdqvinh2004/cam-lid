@@ -40,6 +40,10 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
     private var workerInFlight = false
     // Worker-only, like `sampler`: the last die read and when it started.
     private var lastTemperatureStart: Double?
+    /// While false the die temperature is not read and the last reading ages (protected by `lock`). The app turns it on
+    /// only while a session runs or the Dashboard or Settings is open: the number is shown, never used for safety.
+    private var temperatureWanted = true
+    public func setTemperatureWanted(_ wanted: Bool) { lock.lock(); temperatureWanted = wanted; lock.unlock() }
     private var lastTemperature = TemperatureObservation.unsupported
 
     public convenience init() {
@@ -187,7 +191,9 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
         // budget in `settle`, and never marks the lid. Any failure reports `.unsupported`.
         let temperatureStartedAt = clock()
         var temperatureElapsed = 0.0
-        if Self.temperatureIsDue(now: temperatureStartedAt, lastStarted: lastTemperatureStart) {
+        lock.lock(); let wanted = temperatureWanted; lock.unlock()
+        // One read always happens, so a paused temperature still shows its last value (aging) and not "unsupported".
+        if wanted || lastTemperatureStart == nil, Self.temperatureIsDue(now: temperatureStartedAt, lastStarted: lastTemperatureStart) {
             lastTemperatureStart = temperatureStartedAt
             lastTemperature = TemperatureReader.read()
             temperatureElapsed = clock() - temperatureStartedAt

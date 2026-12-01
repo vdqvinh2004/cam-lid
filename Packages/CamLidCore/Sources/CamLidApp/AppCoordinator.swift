@@ -123,6 +123,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var lastOrcaMetadataPoll = -Double.infinity
     private var lastOrcaMetadataSuccess = -Double.infinity
     private var orcaMetadataIssue = "orcaMetadataNotObserved"
+    /// Orca's last `status` reply and when it was read; reused for a minute (`orcaStatusReuseSeconds`).
+    private var orcaStatusCache: (bytes: Data, readAt: Double)?
+    static let orcaStatusReuseSeconds = 60.0
     private var orcaMetadataEpoch = UUID()
     /// Orca is queried twice per poll, each query a CLI spawn of about 0.11 s of CPU. A poll runs every 15 s while Orca is
     /// open and never while it is closed. The state is stale only after three polls without a good reply, the same window
@@ -134,8 +137,15 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     static func orcaPollDue(orcaRunning: Bool, sinceLastPoll: Double) -> Bool {
         orcaRunning && sinceLastPoll >= orcaMetadataPollSeconds
     }
+    /// Whether Orca is open. Listing every running app on each refresh cost about 0.1 s of main-thread time a minute
+    /// (sampled 2026-12-01), so the answer is kept and updated when macOS says an app launched or quit.
+    private var orcaAppRunningCache: Bool?
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var orcaAppRunning: Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == Self.orcaBundleIdentifier }
+        if let orcaAppRunningCache { return orcaAppRunningCache }
+        let running = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.orcaBundleIdentifier).isEmpty
+        orcaAppRunningCache = running
+        return running
     }
     private var lastOrcaReportedProviders: Set<String> = []
     private var processPolling = false
@@ -262,6 +272,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         holdTransport?.close()
         controlServer.stop()
         if let thermalObserver { NotificationCenter.default.removeObserver(thermalObserver) }
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         utilityUI?.close(); utilityUI = nil
         menuBar.remove()
     }
@@ -361,12 +372,20 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         menuBar.install()
         record(category: .configuration, newState: .ready, reasons: ["appLaunched"])
         refresh()
+        workspaceObservers = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification].map {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier == Self.orcaBundleIdentifier else { return }
+                Task { @MainActor in self?.orcaAppRunningCache = nil }   // asked again on the next refresh
+            }
+        }
         thermalObserver = NotificationCenter.default.addObserver(
             forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in Task { @MainActor in self?.refresh() } }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.tick() }
         }
+        timer?.tolerance = 0.2   // lets macOS group this wakeup with others
         if !preferences.bool(forKey: Self.onboardedKey) {
             showOnboarding()
         }
@@ -907,6 +926,19 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
     }
 
+    /// With no session, no CamLid window open and the helper settled, nothing is held, so one refresh every
+    /// `idleRefreshTicks` seconds is enough (the process scan runs every five seconds anyway). Otherwise every second.
+    static let idleRefreshTicks = 5
+    private var idleTicks = 0
+    static func refreshDue(busy: Bool, idleTicks: Int) -> Bool { busy || idleTicks % idleRefreshTicks == 0 }
+
+    private func tick() {
+        let busy = session != nil || utilityUI?.dashboardVisible == true || utilityUI?.settingsVisible == true
+            || holdReconciler.status != .inactive
+        idleTicks = busy ? 0 : idleTicks + 1
+        if Self.refreshDue(busy: busy, idleTicks: idleTicks) { refresh() }
+    }
+
     func refresh() {
         guard !terminationConfirmed else { return }
         permissions.accessibilityNeeded = { [weak self] in !(self?.editorChatProviders.isEmpty ?? true) }
@@ -925,6 +957,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         // Computed once per tick: the completion check and the working count below both read it.
         let badges = badgeStates()
         let health = currentHealth()
+        // The die temperature is only shown, so it is read only while a session runs or the Dashboard or Settings is open.
+        let temperatureWanted = session != nil || utilityUI?.dashboardVisible == true || utilityUI?.settingsVisible == true
+        if temperatureWanted != (temperatureWantedSince != nil) {
+            temperatureWantedSince = temperatureWanted ? now : nil
+            sensors.setTemperatureWanted(temperatureWanted)
+        }
         latestHealth = health
         // A charge that lifts the refusal clears the battery notice; a newer notice that replaced it is left alone.
         if let shown = batteryNotice, refusalNotice == shown, config.batteryEntryRefusal(health: health) == nil {
@@ -1015,9 +1053,19 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         return trf("Lid source: %@ · %@.\nTemperature: %@.\nPressure is a macOS thermal state, not degrees.", lidSource, lidAge, health.temperature.displayText)
     }
 
+    /// Since when the temperature has been read again (nil while paused); a reading older than that is stale only because
+    /// of the pause, which is not a change of the sensor worth recording.
+    private var temperatureWantedSince: Double? = 0
+    static func recordsTemperatureAvailability(wantedSince: Double?, availability: String, sampledAt: Double?) -> Bool {
+        guard let wantedSince else { return false }
+        return availability != "stale" || (sampledAt ?? -.infinity) >= wantedSince
+    }
+
     private func recordSensorAvailability(_ health: HealthSnapshot) {
         let current = ["lid": health.lid?.availability ?? "error", "temperature": health.temperature.availability]
-        for key in ["lid", "temperature"] {
+        let temperatureCounts = Self.recordsTemperatureAvailability(wantedSince: temperatureWantedSince,
+            availability: health.temperature.availability, sampledAt: health.temperature.sampledAtMonotonic)
+        for key in temperatureCounts ? ["lid", "temperature"] : ["lid"] {
             guard let availability = current[key], sensorAvailability[key] != availability else { continue }
             sensorAvailability[key] = availability
             // Only bounded machine codes, never raw system/provider errors.
@@ -1634,16 +1682,20 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
               Self.orcaPollDue(orcaRunning: orcaAppRunning, sinceLastPoll: uptime() - lastOrcaMetadataPoll) else { return }
         lastOrcaMetadataPoll = uptime(); orcaMetadataPolling = true
         let epoch = orcaMetadataEpoch
+        let reusable = orcaStatusCache.flatMap { uptime() - $0.readAt < Self.orcaStatusReuseSeconds ? $0.bytes : nil }
         Task { [weak self] in
             let result = await Task.detached(priority: .utility) {
-                Result { try OrcaPoller().snapshot(consent: true) }
+                Result { try OrcaPoller().snapshot(consent: true, reusingStatus: reusable) }
             }.value
             guard let self else { return }
             self.orcaMetadataPolling = false
             guard !self.terminationFlowActive, self.config.orcaMetadataAllowed, self.orcaMetadataEpoch == epoch else { return }
             switch result {
-            case .success(let snapshot): self.receiveOrcaMetadataSnapshot(snapshot)
+            case .success(let snapshot):
+                if snapshot.statusRead { self.orcaStatusCache = (snapshot.status, snapshot.receivedAt) }
+                self.receiveOrcaMetadataSnapshot(snapshot)
             case .failure(let error):
+                self.orcaStatusCache = nil   // read `status` again next time
                 // One failed poll keeps the last good state; `refresh` drops it once nothing good arrived for the stale window.
                 self.orcaMetadataIssue = error is OrcaPollError ? "orcaMetadataUnavailable" : "orcaMetadataInvalid"
             }
