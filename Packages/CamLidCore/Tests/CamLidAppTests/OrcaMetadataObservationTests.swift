@@ -178,4 +178,39 @@ import CamLidCLI
         editor.setProvider("orca", enabled: true)
         #expect(editor.message != nil && editor.isDirty)
     }
+
+    /// Each `status` call costs about 0.12 s of CPU, so a recent reply is reused and only `worktree ps` runs. If Orca
+    /// restarted (another runtime id), `status` is read again within the same poll.
+    @Test func aRecentStatusIsReusedUntilTheRuntimeChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cml-reuse-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let exe = root.appendingPathComponent("fixture"), calls = root.appendingPathComponent("calls")
+        let runtime = root.appendingPathComponent("runtime")
+        try Data("one".utf8).write(to: runtime)
+        let script = """
+        #!/bin/sh
+        echo "$1" >> '\(calls.path)'
+        id=$(cat '\(runtime.path)')
+        if [ "$1" = status ]; then
+          printf '{"ok":true,"result":{"target":{"kind":"local"},"runtime":{"appVersion":"1.4.240","reachable":true,"runtimeId":"%s"}}}' "$id"
+        else
+          printf '{"ok":true,"_meta":{"runtimeId":"%s"},"result":{"truncated":false,"worktrees":[{"hostId":"local","agents":[{"paneKey":"p","state":"working"}]}]}}' "$id"
+        fi
+        """
+        try Data(script.utf8).write(to: exe)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: exe.path)
+        let poller = OrcaPoller(executable: exe)
+        func callLog() throws -> [String] { try String(contentsOf: calls, encoding: .utf8).split(separator: "\n").map(String.init) }
+        let first = try poller.snapshot(consent: true, clock: { 1 })
+        let afterFirst = try callLog()
+        #expect(first.statusRead && afterFirst == ["status", "worktree"])
+        let second = try poller.snapshot(consent: true, reusingStatus: first.status, clock: { 2 })
+        let afterSecond = try callLog()
+        #expect(!second.statusRead && second.statuses.count == 1 && afterSecond.count == 3)
+        try Data("two".utf8).write(to: runtime)   // Orca restarted
+        let third = try poller.snapshot(consent: true, reusingStatus: first.status, clock: { 3 })
+        let afterThird = try callLog()
+        #expect(third.statusRead && Array(afterThird.suffix(3)) == ["worktree", "status", "worktree"])
+    }
 }

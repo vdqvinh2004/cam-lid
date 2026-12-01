@@ -15,7 +15,7 @@ import Foundation
 /// temps on this host (their composites track a hotter point, ~8–11°C above
 /// hottest-die; documented definitional offset). Load-tracking verified:
 /// hottest die rises under CPU load and falls on cooldown; full enumeration
-/// measures ~64ms, inside the 200ms off-main sensor budget.
+/// measures ~64ms, inside the 200ms off-main sensor budget; later reads use only the die sensors (~20ms).
 public enum TemperatureReader {
     public static func read() -> TemperatureObservation {
         guard let sample = HIDThermalReader.hottestDieSample() else { return .unsupported }
@@ -46,29 +46,46 @@ enum HIDThermalReader {
             .max(by: { $0.value < $1.value })
     }
 
+    /// The client and the die sensors found by the first full read. A full read enumerates every thermal service and
+    /// reads each name (9.2 ms of CPU, 64 ms in all, measured 2026-12-01 on 47 services); later reads copy only the 24 die
+    /// sensors' events (1.3 ms of CPU, 20 ms). One serialized caller, the sensor worker; the lock only guards the cache.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var opened: (api: API, client: AnyObject, dies: [(name: String, service: AnyObject)])?
+
     /// Live read. Every failure mode returns nil (caller reports `.unsupported`).
-    /// All HID references are balanced inside this scope; nothing is retained.
     static func hottestDieSample() -> (sensor: String, value: Double)? {
-        guard let handle = dlopen("/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit", RTLD_LAZY),
-              let api = API(handle: handle) else { return nil }
-        defer { dlclose(handle) }
-        guard let client = api.create(kCFAllocatorDefault)?.takeRetainedValue() else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        if opened == nil { opened = openDieSensors() }
+        guard let state = opened else { return nil }
+        let found = state.dies.compactMap { die -> (name: String, value: Double)? in
+            let service = Unmanaged.passUnretained(die.service).toOpaque()
+            guard let event = state.api.copyEvent(service, 15, 0, 0)?.takeRetainedValue() else { return nil }
+            return (name: die.name, value: state.api.floatValue(event, 0xF0000))
+        }
+        // No valid die reading (sensors gone or changed): enumerate again on the next read.
+        guard let best = selectHottestDie(in: found) else { opened = nil; return nil }
+        return (sensor: best.name, value: best.value)
+    }
+
+    /// IOKit stays loaded and the client open for the life of the app, so the die sensors can be read again cheaply.
+    private static func openDieSensors() -> (api: API, client: AnyObject, dies: [(name: String, service: AnyObject)])? {
+        guard let handle = dlopen("/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit", RTLD_LAZY) else { return nil }
+        guard let api = API(handle: handle), let client = api.create(kCFAllocatorDefault)?.takeRetainedValue() else {
+            dlclose(handle); return nil
+        }
         let match = NSMutableDictionary()
         match["PrimaryUsagePage"] = NSNumber(value: 0xff00)
         match["PrimaryUsage"] = NSNumber(value: 5)
         api.setMatching(client, match)
-        guard let servicesRef = api.copyServices(client)?.takeRetainedValue() as? NSArray else { return nil }
-        var found: [(name: String, value: Double)] = []
-        found.reserveCapacity(48)
-        for raw in servicesRef {
-            let service = Unmanaged<AnyObject>.passUnretained(raw as AnyObject).toOpaque()
-            guard let nameRef = api.copyProperty(service, "Product" as CFString)?.takeRetainedValue(),
-                  let name = nameRef as? String,
-                  let event = api.copyEvent(service, 15, 0, 0)?.takeRetainedValue() else { continue }
-            found.append((name: name, value: api.floatValue(event, 0xF0000)))
+        guard let services = api.copyServices(client)?.takeRetainedValue() as? NSArray else { return nil }
+        var dies: [(name: String, service: AnyObject)] = []
+        for raw in services {
+            let service = raw as AnyObject
+            guard let name = api.copyProperty(Unmanaged.passUnretained(service).toOpaque(), "Product" as CFString)?
+                    .takeRetainedValue() as? String, isDieSensor(named: name) else { continue }
+            dies.append((name: name, service: service))
         }
-        guard let best = selectHottestDie(in: found) else { return nil }
-        return (sensor: best.name, value: best.value)
+        return dies.isEmpty ? nil : (api: api, client: client, dies: dies)
     }
 
     struct API {

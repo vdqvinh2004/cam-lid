@@ -6,6 +6,7 @@ import CamLidApp
 @main
 enum CamLidMain {
     static func main() {
+        CommandLineDispatch.runToolIfNamed()   // `Contents/Helpers/camlid` links here; it never returns
         // Privileged install/uninstall launched by the administrator prompt; runs before any UI exists.
         if let status = HelperAdminCommand.runIfRequested(arguments: ProcessInfo.processInfo.arguments) { exit(status) }
         if let status = HelperAdminCommand.runInspectIfRequested(arguments: ProcessInfo.processInfo.arguments) { exit(status) }
