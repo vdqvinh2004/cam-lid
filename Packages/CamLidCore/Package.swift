@@ -38,8 +38,7 @@ let package = Package(
         .testTarget(
             name: "CamLidCoreTests",
             dependencies: ["CamLidCore"],
-            path: "Tests/CamLidCoreTests",
-            exclude: ["Fixtures"]
+            path: "Tests/CamLidCoreTests"
         ),
         .testTarget(
             name: "CamLidCLITests",
