@@ -662,6 +662,16 @@
         }
       }
     },
+    "This Timed session has kept the Mac awake for %lld min, longer than the session time limit of %lld min. Infinite has no time limit on the charger. Choose Timed again to stop it.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phiên Hẹn giờ này đã giữ Mac thức %lld phút, vượt giới hạn thời gian phiên là %lld phút. Chế độ Không giới hạn không có giới hạn thời gian khi cắm sạc. Chọn Hẹn giờ lần nữa để dừng."
+          }
+        }
+      }
+    },
     "With Accessibility, CamLid sees the Stop button in VS Code’s chat while an answer is written. Without it, CamLid estimates from CPU use.": {
       "localizations": {
         "vi": {
