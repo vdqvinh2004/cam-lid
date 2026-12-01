@@ -116,10 +116,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var lastReportedState: EffectiveState = .off
     private var timer: Timer?
     private var thermalObserver: NSObjectProtocol?
-    private var orcaUITracker = OrcaUITracker()
     private var orcaUIIssue: String? = "accessibilityObservationRemoved"
     private var orcaUIReadDiagnostics = OrcaUIReadDiagnostics()
-    private var orcaUISurvey: OrcaUIStructureSurveyResult?
     private var orcaMetadataTracker = OrcaUITracker()
     private var orcaMetadataPolling = false
     private var lastOrcaMetadataPoll = -Double.infinity
@@ -1693,19 +1691,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
     }
 
-    func receiveOrcaUISnapshot(_ snapshot: OrcaUISnapshot) {
-        do {
-            let events = try orcaUITracker.consume(snapshot, now: uptime())
-            orcaUIIssue = snapshot.complete ? nil : "orcaUIIncomplete"
-            for event in events {
-                do { try receiveObservation(event) }
-                catch { orcaUIIssue = "orcaUIObservationRejected"; orcaUITracker.restart(); break }
-            }
-        } catch {
-            orcaUIIssue = (error as? OrcaUIReadError)?.code ?? "orcaUIObservationRejected"
-        }
-    }
-
     /// Agents observed for activity: the terminal agents (spec 015). IDE-hosted agents (Cursor) are recognised by their
     /// app process, whose own CPU would read as work, so they stay presence-only. Antigravity is observed through its
     /// `agy` CLI process, which is the only process it counts.
@@ -1988,9 +1973,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 "lastIssue": orcaMetadataIssue, "queryReceiptAgeSeconds": lastOrcaMetadataSuccess.isFinite ? max(0, uptime() - lastOrcaMetadataSuccess) as Any : NSNull(),
                 "sourceStateFreshness": "unverified", "completionCoverageQualified": false,
                 "mixedJSONTransientMemory": true, "contentSavedOrSentToAI": false] as [String: Any]
-            object["orcaUIStructureSurvey"] = try orcaUISurvey.map {
-                try JSONSerialization.jsonObject(with: JSONEncoder().encode($0))
-            } ?? NSNull()
+            object["orcaUIStructureSurvey"] = NSNull()   // the Accessibility survey was removed; the key stays for readers
             object["permissions"] = ["accessibility": permissions.accessibility,
                 "notifications": outcomeNotifications.permissionState,
                 "settingsError": permissions.settingsError as Any? ?? NSNull()] as [String: Any]

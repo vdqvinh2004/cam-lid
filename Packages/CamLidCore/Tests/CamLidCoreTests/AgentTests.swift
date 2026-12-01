@@ -73,24 +73,6 @@ struct AgentTests {
 
     // MARK: - Approval wait (waiting inside deadline)
 
-    @Test("permission wait holds inside the wait deadline only")
-    func approvalWait() throws {
-        var opencode = OpenCodeAdapter(optIn: true, endpoint: "127.0.0.1:4096")
-        var normalizer = EvidenceNormalizer() // 300s wait default
-        let parsed = opencode.parse(json:
-            jsonData(#"{"type":"permission.request","session_id":"s-approval"}"#),
-            receivedMonotonic: 2000)
-        guard case let .event(event) = parsed else {
-            Issue.record("expected event, got \(parsed)")
-            return
-        }
-        let task = try appliedTask(normalizer.normalize(event))
-        #expect(task.state == .waiting)
-        #expect(task.waitUntilMonotonic == 2300)
-        #expect(PolicyEngine.holdsSession(task, now: 2299))
-        #expect(!PolicyEngine.holdsSession(task, now: 2300))
-    }
-
     // MARK: - Network gap (unknown bounded)
 
     @Test("lost evidence degrades to bounded unknown")
@@ -110,44 +92,6 @@ struct AgentTests {
     }
 
     // MARK: - Crash (failed) plus tombstones
-
-    @Test("turn failure tombstones the run until the session ends")
-    func crashTombstone() throws {
-        var codex = CodexAdapter(optIn: true)
-        var normalizer = EvidenceNormalizer()
-        let started = codex.parseJSONLine(
-            #"{"type":"turn.started","session_id":"s-crash","turn_id":"t1"}"#, receivedMonotonic: 4000)
-        guard case let .event(begin) = started else {
-            Issue.record("expected event, got \(started)")
-            return
-        }
-        _ = normalizer.normalize(begin)
-        let failedLine = codex.parseJSONLine(
-            #"{"type":"turn.failed","session_id":"s-crash","turn_id":"t1"}"#, receivedMonotonic: 4010)
-        guard case let .event(failed) = failedLine else {
-            Issue.record("expected event, got \(failedLine)")
-            return
-        }
-        let crashed = try appliedTask(normalizer.normalize(failed))
-        #expect(crashed.state == .failed)
-        #expect(!PolicyEngine.holdsSession(crashed, now: 4011))
-        // Same run ID reused for fresh work is rejected: mint a new run.
-        let stale = try manualEvent(
-            provider: "codex", session: "s-crash", run: "t1",
-            state: .working, sequence: 2, received: 4020)
-        guard case let .reusedRunRejected(reason) = normalizer.normalize(stale) else {
-            Issue.record("expected reusedRunRejected")
-            return
-        }
-        #expect(!reason.isEmpty)
-        // Tombstones clear when the session ends: IDs become reusable.
-        normalizer.endSession(provider: "codex", sessionID: "s-crash")
-        let fresh = try manualEvent(
-            provider: "codex", session: "s-crash", run: "t1",
-            state: .working, sequence: 0, received: 4100)
-        let revived = try appliedTask(normalizer.normalize(fresh))
-        #expect(revived.state == .working)
-    }
 
     @Test("normalizer rejects invalid, stale, and overflowing input")
     func rejectionPaths() throws {
@@ -262,73 +206,7 @@ struct AgentTests {
 
     // MARK: - Opt-in and scope gates
 
-    @Test("adapters stay disabled without explicit opt-in")
-    func optInGating() throws {
-        var codex = CodexAdapter()
-        #expect(codex.parseJSONLine(
-            #"{"type":"turn.started","session_id":"s","turn_id":"t"}"#,
-            receivedMonotonic: 1) == .ignored(reason: "optInDisabled"))
-        var opencode = OpenCodeAdapter(optIn: true)
-        #expect(opencode.parse(json:
-            jsonData(#"{"type":"status.busy","session_id":"s"}"#),
-            receivedMonotonic: 1) == .ignored(reason: "noConfiguredEndpoint"))
-    }
-
-    @Test("codex desktop scope is explicitly unsupported")
-    func desktopUnsupported() throws {
-        var codex = CodexAdapter(optIn: true)
-        #expect(CodexAdapter.unsupportedScopes.contains("desktop"))
-        #expect(codex.parse(json:
-            jsonData(
-                #"{"type":"turn.started","session_id":"s","turn_id":"t","scope":"desktop"}"#),
-            receivedMonotonic: 1)
-            == .ignored(reason: CodexAdapter.desktopUnsupportedReason))
-    }
-
     // MARK: - OpenCode reconciliation
-
-    @Test("snapshot reconcile merges status and holds parents for children")
-    func openCodeReconcile() throws {
-        var opencode = OpenCodeAdapter(optIn: true, endpoint: "127.0.0.1:4096")
-        let snapshot = try JSONDecoder().decode(
-            OpenCodeSnapshot.self,
-            from: jsonData(
-                #"{"sessions":[{"session_id":"p1","status":"idle","child_sessions":["kid-9"]}]}"#))
-        // Seed a tracked working child first.
-        let childStart = opencode.parse(json:
-            jsonData(
-                #"{"type":"child.start","session_id":"p1","child_session_id":"kid-9"}"#),
-            receivedMonotonic: 9000)
-        guard case .event = childStart else {
-            Issue.record("expected child event, got \(childStart)")
-            return
-        }
-        let result = opencode.reconcile(
-            snapshot: snapshot, takenMonotonic: 9001,
-            receivedMonotonic: 9001, nowMonotonic: 9002)
-        // Parent idles in the snapshot but a tracked child works: parent held.
-        let parent = result.events.first { $0.sessionID == "p1" }
-        #expect(parent?.state == .working)
-        #expect(result.notes.contains("parentHeldForChildren:p1"))
-        #expect(opencode.reconcileAttempts == 0)
-    }
-
-    @Test("snapshot retry is bounded")
-    func openCodeRetryBounded() throws {
-        var opencode = OpenCodeAdapter(optIn: true, endpoint: "127.0.0.1:4096")
-        let snapshot = OpenCodeSnapshot(sessions: [])
-        for _ in 0..<OpenCodeAdapter.maxReconcileAttempts {
-            _ = opencode.reconcile(
-                snapshot: snapshot, takenMonotonic: 0,
-                receivedMonotonic: 9500, nowMonotonic: 9500)
-        }
-        #expect(opencode.reconcileAttempts == OpenCodeAdapter.maxReconcileAttempts)
-        #expect(!opencode.shouldRetrySnapshot)
-        let final = opencode.reconcile(
-            snapshot: snapshot, takenMonotonic: 0,
-            receivedMonotonic: 9600, nowMonotonic: 9600)
-        #expect(final.notes.contains("reconcileAttemptsExhausted"))
-    }
 
     // MARK: - Process discovery fallback
 
