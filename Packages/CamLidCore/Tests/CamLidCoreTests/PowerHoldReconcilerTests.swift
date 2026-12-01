@@ -39,6 +39,26 @@ import Testing
         #expect(r.next(desired: true, remainingSessionSeconds: 500, now: 120) == .renew(token: token, sequence: 3))
     }
 
+    /// 2026-12-01: Infinite was chosen right after the start, but the helper had been asked for the old, short session, so
+    /// the session ended there. A session that now needs longer gets a new lease of the new length.
+    @Test func aLongerSessionAfterTheLeaseWasTakenIsMetByANewLease() {
+        var r = held(at: 100)   // a 600 s session, ending at 700
+        #expect(r.next(desired: true, remainingSessionSeconds: 590, now: 110) == .renew(token: token, sequence: 2))
+        r.received(HoldReply(accepted: true, state: "active", reason: "leaseRenewed", token: token), now: 110)
+        let longer = 4.0 * 3600
+        #expect(r.next(desired: true, remainingSessionSeconds: longer, now: 115) == .release(token: token))
+        r.received(HoldReply(accepted: true, state: "restored", reason: "released", token: token), now: 115.2)
+        #expect(r.status == .inactive)
+        #expect(r.next(desired: true, remainingSessionSeconds: longer, now: 116) == .acquire(sessionSeconds: 4 * 3600))
+    }
+
+    @Test func aSmallDifferenceOrAClosedLidDoesNotReleaseTheLease() {
+        var r = held(at: 100)
+        #expect(r.next(desired: true, remainingSessionSeconds: 640, now: 105) == nil)   // within the 60 s slack
+        #expect(r.next(desired: true, remainingSessionSeconds: 4.0 * 3600, now: 115, canResize: false)
+                == .renew(token: token, sequence: 2))   // closed lid: no release, the Mac must not sleep in between
+    }
+
     @Test func leaseIsVerifiedOnlyWithinTheLeaseWindow() {
         let r = held()
         #expect(r.leaseVerified(now: 129) && !r.leaseVerified(now: 130))

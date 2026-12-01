@@ -776,7 +776,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                                                // Battery sessions allowed in Settings › Closed Lid: the helper may hold on
                                                // battery down to the stop level, and stops itself below it.
                                                batteryFloor: config.chargingOnly || !config.batteryModeAllowed
-                                                   ? nil : config.batteryFloorPercent) else { return }
+                                                   ? nil : config.batteryFloorPercent,
+                                               canResize: latestHealth?.lidState != .closed) else { return }
         let transport = holdTransport ?? makeHoldTransport()
         holdTransport = transport
         Task { @MainActor [weak self] in
@@ -785,8 +786,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             let finished = self.uptime()
             if let reply {
                 self.holdReconciler.received(reply, now: finished)
-                if case .acquire(let seconds, _, _) = action, reply.accepted, var active = self.session {
-                    // A fresh lease is bounded by the helper; the policy cap must not outlive it.
+                if case .acquire(let seconds, _, _) = action, reply.accepted, var active = self.session,
+                   seconds >= PowerHoldReconciler.maximumSessionSeconds {
+                    // The helper's own four-hour maximum bounds the lease; the policy cap must not outlive it. A shorter
+                    // bound was sized from the cap itself, and a timer changed since is met by a new lease, not by a
+                    // shorter session (an Infinite chosen right after the start used to end at the old bound).
                     let limit = finished + Double(seconds)
                     active.capDeadlineMonotonic = min(active.capDeadlineMonotonic ?? limit, limit)
                     self.session = active
@@ -1337,6 +1341,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
            sleepRelevantTasks(now: now).contains(where: { PolicyEngine.holdsSession($0, now: now) }) {
             notices.append(tr("Agent work is waiting until the lid opens."))
         }
+        // Infinite Timed has no time limit on the charger (with the helper its lease still ends at four hours, so the
+        // session may carry a deadline of that length), so it can run past the session limit that stops every other session. Say so on the Dashboard, with the figures, instead of leaving the Mac awake without a word.
+        if let running = active, running.requestedMode == .timed || running.requestedMode == .manual,
+           sessionTimerMinutes == 0, state == .protected,
+           now - running.startedAtMonotonic >= Double(config.runCapMinutes) * 60 {
+            notices.append(trf("This Timed session has kept the Mac awake for %lld min, longer than the session time limit of %lld min. Infinite has no time limit on the charger. Choose Timed again to stop it.",
+                               Int((now - running.startedAtMonotonic) / 60), config.runCapMinutes))
+        }
         let health = latestHealth
         let summary = health.map(HealthSummary.from) ?? .unknown
         if let failure = history.lastError { notices.append(trf("History unavailable: %@.", failure)) }
@@ -1368,7 +1380,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             graceRemainingSeconds: graceRemaining,
             capRemainingSeconds: capRemaining,
             completionDelayText: trf("Sleep when done: %lld min", sessionSleepDelayMinutes ?? config.completionDelayMinutes),
-            banner: .unsupported, bannerMessage: notices.isEmpty ? nil : notices.joined(separator: " "),
+            banner: .unsupported, bannerMessage: notices.isEmpty ? nil : notices.joined(separator: "\n"),
             lastSessionText: active.map { trf("Session %@ rev %@", String($0.id.prefix(8)), "\($0.stateRevision)") },
             stopEnabled: active != nil, startEnabled: menuBarCanStart && menuBarAutoAvailable, metrics: DashboardMetric.from(health), agents: badges,
             timerMinutes: active == nil ? nil : sessionTimerMinutes,
@@ -1755,6 +1767,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
 
     /// Reported tasks plus outside-observed activity tasks for one provider.
     func sleepRelevantTasksForTesting(provider: String) -> [AgentTask] { activityTasks[provider] ?? [] }
+    func setSessionForTesting(_ session: ProtectionSession?, timerMinutes: Int? = nil) {
+        self.session = session; sessionTimerMinutes = timerMinutes
+    }
 
     /// True when outside activity classifies this provider's running processes (none unknown).
     private func activityClassified(_ provider: String) -> Bool {

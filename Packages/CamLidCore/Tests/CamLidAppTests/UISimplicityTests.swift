@@ -224,4 +224,29 @@ struct UISimplicityTests {
         }
         #expect(records.contains { $0.reasonCodes.contains("configApplied") && $0.newState == .off })
     }
+
+    /// Infinite Timed ignores the session limit on the charger, so past that limit the Dashboard says how long the Mac has been
+    /// kept awake and what the limit was; before it, and for a session with a deadline, it says nothing.
+    @Test @MainActor func dashboardSaysWhenInfiniteTimedRunsPastTheSessionLimit() throws {
+        let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let app = fixture.makeCoordinator()
+        func banner(startedSecondsAgo: Double, deadline: Double?, timer: Int = 0) throws -> String? {
+            let now = ContinuousTime.now
+            var session = try ProtectionSession(id: "long-1", requestedMode: .timed, armedClosedLid: false,
+                                                startedAtMonotonic: now - startedSecondsAgo,
+                                                capDeadlineMonotonic: deadline.map { now + $0 })
+            session.effectiveState = .protected
+            app.setSessionForTesting(session, timerMinutes: timer)
+            return app.dashboardData().bannerMessage
+        }
+        let limit = Double(try Configuration().runCapMinutes) * 60
+        #expect(try banner(startedSecondsAgo: limit - 600, deadline: nil)?.contains("longer than the session time limit") != true)
+        let past = try #require(try banner(startedSecondsAgo: limit + 600, deadline: nil))
+        #expect(past.contains("longer than the session time limit of \(Int(limit / 60)) min"))
+        #expect(past.contains("kept the Mac awake for \(Int(limit / 60) + 10) min"))
+        // With the helper, an Infinite session carries the lease's four-hour deadline and still gets the notice.
+        #expect(try banner(startedSecondsAgo: limit + 600, deadline: 4 * 3600)?.contains("longer than the session time limit") == true)
+        // A finite timer ends at its own deadline and says nothing here.
+        #expect(try banner(startedSecondsAgo: limit + 600, deadline: 600, timer: 30)?.contains("longer than the session time limit") != true)
+    }
 }

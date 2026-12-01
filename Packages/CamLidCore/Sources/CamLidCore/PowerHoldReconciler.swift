@@ -37,6 +37,9 @@ public struct PowerHoldReconciler: Sendable {
     public static let leaseSeconds = 30.0
     public static let maximumSessionSeconds = 4 * 60 * 60
     public static let minimumSessionSeconds = 5.0
+    /// A lease whose session bound ends this much earlier than the session now asks for (the owner chose Infinite or a
+    /// longer timer after the lease was taken) is released and taken again with the new length.
+    public static let resizeSlackSeconds = 60.0
     public static let unavailableRetrySeconds = 10.0
     public static let releaseRetrySeconds = 5.0
 
@@ -49,6 +52,8 @@ public struct PowerHoldReconciler: Sendable {
     private var sequence: UInt64 = 1
     private var lastAccepted: Double?
     private var lastRenewSent: Double?
+    /// When the helper ends the session it was asked for. The helper cannot lengthen it, so a longer one needs a new lease.
+    private var sessionEndsAt: Double?
     private var inFlight: HoldAction?
     private var retryAt: Double?
 
@@ -69,8 +74,9 @@ public struct PowerHoldReconciler: Sendable {
         }
     }
 
+    /// `canResize` is false while the lid is closed: releasing then would let the Mac sleep before the new lease is taken.
     public mutating func next(desired: Bool, remainingSessionSeconds: Double?, now: Double, strict: Bool = false,
-                              batteryFloor: Int? = nil) -> HoldAction? {
+                              batteryFloor: Int? = nil, canResize: Bool = true) -> HoldAction? {
         guard inFlight == nil, now.isFinite else { return nil }
         if !desired { return nextWhenNotDesired(now: now) }
         switch status {
@@ -90,6 +96,14 @@ public struct PowerHoldReconciler: Sendable {
                 status = .lost
                 restoration = .unknown
                 return nil
+            }
+            if canResize, let remaining = remainingSessionSeconds, remaining.isFinite, let sessionEndsAt,
+               remaining > sessionEndsAt - now + Self.resizeSlackSeconds {
+                let action = HoldAction.release(token: token)
+                inFlight = action
+                status = .releasing
+                restoration = .pending
+                return action   // the reply returns to .inactive, and the next call takes a lease of the new length
             }
             guard now - lastRenewSent >= Self.heartbeatSeconds else { return nil }
             let action = HoldAction.renew(token: token, sequence: sequence + 1)
@@ -117,7 +131,7 @@ public struct PowerHoldReconciler: Sendable {
         case .refused, .lost:
             // The episode is over; a later desire starts a fresh acquire.
             status = .inactive
-            token = nil; lastAccepted = nil; lastRenewSent = nil
+            token = nil; lastAccepted = nil; lastRenewSent = nil; sessionEndsAt = nil
             return nil
         case .inactive:
             retryAt = nil; unavailableReason = nil
@@ -139,9 +153,10 @@ public struct PowerHoldReconciler: Sendable {
         guard let action = inFlight else { return }
         inFlight = nil
         switch action {
-        case .acquire:
+        case .acquire(let seconds, _, _):
             if reply.accepted, let issued = reply.token {
                 token = issued; sequence = 1; lastAccepted = now; lastRenewSent = now
+                sessionEndsAt = now + Double(seconds)
                 status = .held; unavailableReason = nil
             } else {
                 status = .refused(reply.reason)
@@ -159,7 +174,7 @@ public struct PowerHoldReconciler: Sendable {
             // state already says the sleep setting was restored, so that is the verified outcome, not a failure.
             if reply.state == "restored", reply.accepted || reply.reason == "invalidLease" {
                 status = .inactive; restoration = .verified
-                token = nil; lastAccepted = nil; lastRenewSent = nil
+                token = nil; lastAccepted = nil; lastRenewSent = nil; sessionEndsAt = nil
             } else {
                 status = .releaseFailed(reply.reason); restoration = .failed
                 retryAt = now + Self.releaseRetrySeconds
