@@ -156,7 +156,7 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 - **Not notarized by Apple.** The project has no Apple Developer account, so the first launch needs the steps below.
 - Vietnamese text needs a native review before it is trusted; the glossary is in specs/028-vietnamese-ui.
 - Any audio is not yet checked live on each app (Spotify, Apple Music, Firefox, Chrome, Safari). It stays off by default until it is.
-- The helper installer runs CamLid's own binary as root before that binary's signature is checked (SECURITY.md, Known limits).
+- The Settings installer verifies a root-only copy of the app before running it as root; \`sudo camlid helper install\` in Terminal does not, so check the app first (SECURITY.md, Known limits).
 - Apple silicon only, macOS 14 or later.
 - The lid-open hold and \`camlid run\` were checked on one Mac only.
 - Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle.

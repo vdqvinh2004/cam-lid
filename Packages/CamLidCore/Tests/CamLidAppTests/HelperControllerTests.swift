@@ -17,14 +17,78 @@ private final class Flag: @unchecked Sendable {
 }
 
 @Suite struct HelperControllerTests {
-    @Test func administratorCommandIsFixedAndRefusesUnsafePaths() {
-        #expect(HelperController.administratorCommand(executable: "/Applications/CamLid.app/Contents/MacOS/CamLid", operation: "install")
-            == "'/Applications/CamLid.app/Contents/MacOS/CamLid' --helper-admin install")
-        #expect(HelperController.administratorCommand(executable: "/Applications/CamLid.app/Contents/MacOS/CamLid", operation: "trust") == nil)
-        #expect(HelperController.administratorCommand(executable: "/Apps/Cam'Lid/x", operation: "install") == nil)
-        #expect(HelperController.administratorCommand(executable: "/Apps/Cam\"Lid/x", operation: "install") == nil)
-        #expect(HelperController.administratorCommand(executable: "/Apps/Cam\\Lid/x", operation: "uninstall") == nil)
-        #expect(HelperController.administratorCommand(executable: "", operation: "install") == nil)
+    /// Root runs a verified copy, never the bundle in place: copy into a root-only folder, check the copy's signature
+    /// against the running app's requirement, then run the copy.
+    @Test func administratorCommandVerifiesACopyBeforeRunningItAndRefusesUnsafeInput() throws {
+        let release = #"identifier "com.camlid.CamLid" and certificate leaf = H"f13e5527f7f83774c9ab9f60534dbef7f2a2892b""#
+        let command = try #require(HelperController.administratorCommand(appBundle: "/Applications/CamLid.app", requirement: release, operation: "install"))
+        // Copy, then verify, then run the copy, in that order; the original path is only ever read by ditto.
+        let copy = try #require(command.range(of: #"/usr/bin/ditto '/Applications/CamLid.app' "$d/CamLid.app" || exit 1"#))
+        let verify = try #require(command.range(of: "/usr/bin/codesign --verify --deep --strict -R='\(release)' \"$d/CamLid.app\""))
+        let run = try #require(command.range(of: #""$d/CamLid.app/Contents/MacOS/CamLid" --helper-admin install"#))
+        #expect(command.hasPrefix("d=$(/usr/bin/mktemp -d /private/var/tmp/camlid-admin."))
+        #expect(copy.upperBound <= verify.lowerBound && verify.upperBound <= run.lowerBound)
+        #expect(command.contains("helper-admin: signatureRefused") && command.components(separatedBy: "/Applications/CamLid.app").count == 2)
+        // A local build's requirement is its code hash.
+        #expect(HelperController.administratorCommand(appBundle: "/Users/x/CamLid.app", requirement: #"cdhash H"0123abcd""#, operation: "uninstall") != nil)
+        for bad in ["/Apps/Cam'Lid.app", "/Apps/Cam\"Lid.app", "/Apps/Cam\\Lid.app", "/Apps/$(id).app", "/Apps/`id`.app",
+                    "/Apps/CamLid", ""] {
+            #expect(HelperController.administratorCommand(appBundle: bad, requirement: release, operation: "install") == nil, "\(bad)")
+        }
+        for bad in ["", "x' ; id ; '", "identifier \"a\" or anchor apple; id", String(repeating: "a", count: 513), "a\\b"] {
+            #expect(HelperController.administratorCommand(appBundle: "/Applications/CamLid.app", requirement: bad, operation: "install") == nil, "\(bad)")
+        }
+        #expect(HelperController.administratorCommand(appBundle: "/Applications/CamLid.app", requirement: release, operation: "trust") == nil)
+        // AppleScript sees every double quote and backslash escaped.
+        #expect(HelperController.appleScriptString(#"a"b\c"#) == #"a\"b\\c"#)
+    }
+
+    /// The generated command run for real (as this user, no prompt) on a signed fixture: a matching copy runs, a bundle
+    /// changed after its requirement was read is refused before any of its code runs, and the temporary copy is removed.
+    @Test func theCommandRunsOnlyAVerifiedCopy() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("cml-admin-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let app = root.appendingPathComponent("CamLid.app")
+        let macos = app.appendingPathComponent("Contents/MacOS")
+        try fm.createDirectory(at: macos, withIntermediateDirectories: true)
+        let marker = root.appendingPathComponent("ran")
+        func write(_ body: String) throws {
+            let exe = macos.appendingPathComponent("CamLid")
+            try Data("#!/bin/sh\n\(body)\n".utf8).write(to: exe)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
+            try Data(#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.camlid.CamLid</string><key>CFBundleExecutable</key><string>CamLid</string></dict></plist>"#.utf8)
+                .write(to: app.appendingPathComponent("Contents/Info.plist"))
+            #expect(run("/usr/bin/codesign", ["--force", "--sign", "-", app.path]).status == 0)
+        }
+        func run(_ tool: String, _ args: [String]) -> (status: Int32, output: String) {
+            let process = Process(); process.executableURL = URL(fileURLWithPath: tool); process.arguments = args
+            let pipe = Pipe(); process.standardOutput = pipe; process.standardError = pipe
+            try? process.run(); let data = pipe.fileHandleForReading.readDataToEndOfFile(); process.waitUntilExit()
+            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        }
+        try write("echo \"$0 $1 $2\" > '\(marker.path)'")
+        let designated = run("/usr/bin/codesign", ["-d", "-r-", app.path]).output
+        let requirement = try #require(designated.components(separatedBy: "designated => ").last?.trimmingCharacters(in: .whitespacesAndNewlines))
+        let command = try #require(HelperController.administratorCommand(appBundle: app.path, requirement: requirement, operation: "install"))
+
+        let accepted = run("/bin/sh", ["-c", command])
+        #expect(accepted.status == 0, "\(accepted.output)")
+        let ran = try String(contentsOf: marker, encoding: .utf8)
+        #expect(ran.contains("/private/var/tmp/camlid-admin.") && ran.contains("--helper-admin install"))   // the copy, not the original
+        let copied = ran.components(separatedBy: "/CamLid.app/").first ?? ""
+        #expect(!copied.isEmpty && !fm.fileExists(atPath: copied))   // the temporary folder is gone
+
+        try fm.removeItem(at: marker)
+        try write("echo tampered > '\(marker.path)'")   // replaced after the requirement was read: another code hash
+        let refused = run("/bin/sh", ["-c", command])
+        #expect(refused.status != 0 && refused.output.contains("helper-admin: signatureRefused"))
+        #expect(!fm.fileExists(atPath: marker.path))
+    }
+
+    /// The requirement comes from the running process itself (here the test host, which carries some signature).
+    @Test func theRunningProcessHasADesignatedRequirement() {
+        #expect(HelperController.ownDesignatedRequirement()?.isEmpty == false)
     }
 
     @Test func adminEntryIgnoresOrdinaryLaunchesAndRejectsUnknownOperations() {
@@ -46,6 +110,20 @@ private final class Flag: @unchecked Sendable {
         #expect(controller.busy)
         await settle { !controller.busy && controller.state == "installed" }
         #expect(!controller.busy && controller.state == "installed")
+    }
+
+    /// 0.3–0.5.0 sent the translated word ("cài" in Vietnamese) as the operation, so root refused it before any prompt and
+    /// the helper was never reinstalled from a Vietnamese interface.
+    @Test @MainActor func theOperationNameIsNeverTranslated() async {
+        final class Seen: @unchecked Sendable { let lock = NSLock(); var operations: [String] = [] }
+        let seen = Seen()
+        let controller = HelperController(status: { .installed(loaded: true) },
+            runAdmin: { op in seen.lock.withLock { seen.operations.append(op) }; return HelperOperationResult(accepted: true, reason: "installed", detail: nil) })
+        Localization.$languageOverride.withValue(true) { controller.install() }
+        await settle { !controller.busy }
+        Localization.$languageOverride.withValue(true) { controller.uninstall() }
+        await settle { !controller.busy }
+        #expect(seen.lock.withLock { seen.operations } == ["install", "uninstall"])
     }
 
     @Test @MainActor func aRefusedInstallShowsAPlainReason() async {

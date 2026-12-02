@@ -39,7 +39,7 @@ import CamLidCore
         }
     }
 
-    public func install() { perform(tr("install")) }
+    public func install() { perform("install") }   // a fixed operation name, never translated: root accepts only "install"
     public func uninstall() { perform("uninstall") }
 
     private func perform(_ operation: String) {
@@ -137,12 +137,40 @@ import CamLidCore
         }
     }
 
-    /// Fixed command: this executable, a fixed flag, and one of two operation names. A path that could be
-    /// misparsed by the shell or AppleScript is refused instead of escaped.
-    nonisolated static func administratorCommand(executable: String, operation: String) -> String? {
-        guard ["install", "uninstall"].contains(operation),
-              !executable.isEmpty, !executable.contains(where: { "'\"\\\n\r".contains($0) }) else { return nil }
-        return "'\(executable)' --helper-admin \(operation)"
+    /// The command the administrator prompt runs as root. Root never runs the app in place: a program running as the user
+    /// could replace `CamLid.app` between the click and the password. It copies the bundle into a folder only root can
+    /// write, checks the copy's signature against `requirement` (this running app's own designated requirement: the
+    /// release certificate, or the exact code hash of a local build) with the system's `codesign`, and runs the copy only
+    /// if it matches. Paths and requirements that could be misparsed by the shell or AppleScript are refused, not escaped.
+    nonisolated static func administratorCommand(appBundle: String, requirement: String, operation: String) -> String? {
+        guard ["install", "uninstall"].contains(operation), appBundle.hasSuffix(".app"),
+              !appBundle.contains(where: { "'\"\\\n\r$`".contains($0) }),
+              !requirement.isEmpty, requirement.count <= 512,
+              requirement.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || " .=_-\"".contains($0)) }) else { return nil }
+        return [
+            "d=$(/usr/bin/mktemp -d /private/var/tmp/camlid-admin.XXXXXX) || exit 1",
+            "trap '/bin/rm -rf \"$d\"' EXIT",
+            "/usr/bin/ditto '\(appBundle)' \"$d/CamLid.app\" || exit 1",
+            "/usr/bin/codesign --verify --deep --strict -R='\(requirement)' \"$d/CamLid.app\" 2>/dev/null"
+                + " || { echo 'helper-admin: signatureRefused' >&2; exit 1; }",
+            "\"$d/CamLid.app/Contents/MacOS/CamLid\" --helper-admin \(operation)",
+        ].joined(separator: "; ")
+    }
+
+    /// This running app's designated requirement, read from the process itself (not from the bundle on disk, which may
+    /// have been replaced since launch).
+    nonisolated static func ownDesignatedRequirement() -> String? {
+        var code: SecCode?, staticCode: SecStaticCode?, requirement: SecRequirement?, text: CFString?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+              SecCodeCopyDesignatedRequirement(staticCode, [], &requirement) == errSecSuccess, let requirement,
+              SecRequirementCopyString(requirement, [], &text) == errSecSuccess, let text else { return nil }
+        return text as String
+    }
+
+    /// AppleScript string literal body: backslashes and double quotes escaped.
+    nonisolated static func appleScriptString(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 
     /// The answer a QA copy gets for every install or removal: no administrator prompt, and the shared helper stays as it is.
@@ -151,11 +179,11 @@ import CamLidCore
     }
 
     nonisolated static func runWithAdministratorPrompt(operation: String) -> HelperOperationResult {
-        guard let executable = Bundle.main.executablePath,
-              let command = administratorCommand(executable: executable, operation: operation) else {
+        guard let requirement = ownDesignatedRequirement(),
+              let command = administratorCommand(appBundle: Bundle.main.bundlePath, requirement: requirement, operation: operation) else {
             return HelperOperationResult(accepted: false, reason: "helperSourceMissing", detail: nil)
         }
-        let script = "do shell script \"\(command)\" with administrator privileges"
+        let script = "do shell script \"\(appleScriptString(command))\" with administrator privileges"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-e", script]
