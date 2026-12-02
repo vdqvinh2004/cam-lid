@@ -70,6 +70,10 @@ public struct DashboardMetric: Codable, Sendable, Equatable, Identifiable {
             rows.append(Self(id: "temperature", symbol: "thermometer", value: String(format: "%.1f°C", value),
                 detail: tr(t.displayName ?? "Temperature") + ": " + String(format: "%.1f°C", value), attention: false))
         }
+        if let t = h?.batteryTemperature, t.availability == "available", let value = t.valueCelsius {
+            rows.append(Self(id: "batteryTemperature", symbol: "thermometer.medium", value: String(format: "%.1f°C", value),
+                detail: tr("Battery temperature: ") + String(format: "%.1f°C", value), attention: value >= SafetyPolicy.batteryWarningCelsius))
+        }
         return rows
     }
 }

@@ -4,6 +4,7 @@
 public struct SensorReadings: Sendable, Equatable {
     public var lidObservation: LidObservation?
     public var temperature: TemperatureObservation
+    public var batteryTemperature: TemperatureObservation
     public var criticalThermalSampledAtMonotonic: Double?
     public var batteryPercent: Double?
     public var powerSource: PowerSource
@@ -18,10 +19,11 @@ public struct SensorReadings: Sendable, Equatable {
         thermalPressure: ThermalPressure = .unknown, cpuPercent: Double? = nil,
         lidState: LidState = .unknown, internalDisplayState: DisplayState = .unknown,
         measuredAtMonotonic: Double = 0, lidObservation: LidObservation? = nil, temperature: TemperatureObservation = .unsupported,
-        criticalThermalSampledAtMonotonic: Double? = nil
+        criticalThermalSampledAtMonotonic: Double? = nil, batteryTemperature: TemperatureObservation = .unsupported
     ) {
         self.lidObservation = lidObservation
         self.temperature = temperature
+        self.batteryTemperature = batteryTemperature
         self.criticalThermalSampledAtMonotonic = criticalThermalSampledAtMonotonic
         self.batteryPercent = batteryPercent
         self.powerSource = powerSource
@@ -55,7 +57,8 @@ public struct HealthMonitor: Sendable {
                 $0.isFinite && $0 >= 0 && now.isFinite && now >= $0 && now - $0 <= 1
             } == true
             let snapshot = try! HealthSnapshot(thermalPressure: freshCritical ? .critical : .unknown,
-                lid: readings.lidObservation?.projected(now: now), temperature: readings.temperature.projected(now: now))
+                lid: readings.lidObservation?.projected(now: now), temperature: readings.temperature.projected(now: now),
+                batteryTemperature: readings.batteryTemperature.projected(now: now))
             return (snapshot, ["staleTelemetry"])
         }
         var issues: [String] = []
@@ -74,7 +77,8 @@ public struct HealthMonitor: Sendable {
             batteryPercent: battery, powerSource: readings.powerSource,
             thermalPressure: readings.thermalPressure, cpuPercent: cpu,
             lidState: readings.lidObservation?.projected(now: now).state ?? readings.lidState, internalDisplayState: readings.internalDisplayState,
-            capabilityVerified: false, lid: readings.lidObservation?.projected(now: now), temperature: readings.temperature.projected(now: now)
+            capabilityVerified: false, lid: readings.lidObservation?.projected(now: now), temperature: readings.temperature.projected(now: now),
+            batteryTemperature: readings.batteryTemperature.projected(now: now)
         )
         return (snapshot, issues)
     }

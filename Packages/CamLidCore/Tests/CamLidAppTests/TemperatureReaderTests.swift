@@ -138,3 +138,51 @@ private final class TempTestClock: @unchecked Sendable {
         return time
     }
 }
+
+/// Spec 034 SC-002: the battery heat source chain.
+struct BatteryHeatChainTests {
+    final class Values: @unchecked Sendable { var byID: [String: Double?] = [:] }
+
+    func chain(_ values: Values) -> BatteryHeatChain {
+        BatteryHeatChain(sources: ["gasGauge", "smartBattery", "smc"].map { id in
+            BatteryHeatSource(id: id, source: "test/\(id)", read: { values.byID[id] ?? nil })
+        })
+    }
+
+    @Test func eachFailingSourcePicksTheNext() {
+        let values = Values()
+        values.byID = ["gasGauge": nil, "smartBattery": 150, "smc": 31]   // 150 °C is invalid
+        var heat = chain(values)
+        let reading = heat.read(lidClosed: false, now: 10)
+        #expect(reading.availability == "available" && reading.valueCelsius == 31 && reading.sensorID == "smc")
+        #expect(heat.skipped == ["gasGauge", "smartBattery"])
+    }
+
+    @Test func noSourceNeverBlocks() {
+        let values = Values()
+        var heat = chain(values)
+        #expect(heat.read(lidClosed: false, now: 10).availability == "unsupported")
+        #expect(heat.read(lidClosed: true, now: 15).availability == "unsupported")
+        #expect(heat.skipped == ["gasGauge", "smartBattery", "smc"])
+    }
+
+    @Test func sourceNeverChangesWhileTheLidIsClosed() {
+        let values = Values()
+        values.byID = ["gasGauge": 30, "smc": 29]
+        var heat = chain(values)
+        #expect(heat.read(lidClosed: false, now: 10).sensorID == "gasGauge")
+        values.byID["gasGauge"] = .some(nil)
+        let failed = heat.read(lidClosed: true, now: 15)
+        #expect(failed.availability == "error" && failed.reasonCode == "batteryTemperatureReadFailed")
+        #expect(heat.chosen?.id == "gasGauge")
+        // With the lid open again the chain picks the next source.
+        #expect(heat.read(lidClosed: false, now: 20).sensorID == "smc")
+    }
+
+    @Test func firstPickHappensEvenWithTheLidClosed() {
+        let values = Values()
+        values.byID = ["smartBattery": 33]
+        var heat = chain(values)
+        #expect(heat.read(lidClosed: true, now: 10).sensorID == "smartBattery")
+    }
+}

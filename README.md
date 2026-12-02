@@ -76,6 +76,12 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
   sustained CPU load (optional) and session time limits. Missing readings never count as healthy. Thermal rule (the
   app and the helper use the same one): Fair is fine, Serious stops after 30 seconds without a break, Critical or an
   unknown reading stops at once. A stop names its cause in the menu, in Activity and in `camlid status`.
+- **Battery heat stop with the lid closed** (a Mac working in a bag heats its battery before thermal pressure rises).
+  45 °C held for 30 seconds stops the session; closed lid stays refused until the battery is below 40 °C. CamLid reads
+  the battery from the first source this Mac has: the battery's own sensors, the `AppleSmartBattery` registry value,
+  then the SMC battery keys, all without administrator rights. A Mac with none of them keeps closed lid, protected by
+  macOS thermal state only; Settings › Closed Lid › Details and `camlid status` (`health.heatProtection`) say which.
+  If the chosen sensor stops answering with the lid closed, the session stops. The helper does not apply this rule yet.
 - **When a session ends with the lid closed, the Mac sleeps** (unless an external display is connected).
 - **Lid open.** A session keeps the Mac awake while the lid is open, through a verified power assertion, without the
   helper. The closed-lid option still needs the helper.

@@ -230,4 +230,52 @@ struct CapacityTests {
         #expect(waitingOnly.session.taskIDs == Set(["t"]))
         #expect(try decide([try task(.working)]).state == .protected)
     }
+
+    // Spec 034 SC-001: battery heat stop with the lid closed.
+    private func heat(_ celsius: Double?, lid: LidState = .closed, at time: Double, availability: String? = nil) throws -> HealthSnapshot {
+        let reading = celsius.map {
+            TemperatureObservation(valueCelsius: $0, sensorID: "gasGauge", displayName: "Battery", source: "test",
+                                   sampledAtMonotonic: time, availability: "available")
+        } ?? TemperatureObservation(availability: availability ?? "stale", reasonCode: "staleTemperature")
+        return try HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, cpuPercent: 10,
+                                  lidState: lid, internalDisplayState: .asleep, capabilityVerified: true, batteryTemperature: reading)
+    }
+
+    @Test("battery heat: 44.9 never stops; 45 stops only after 30 s; cooling until below 40 (SC-001)")
+    func batteryHeatStop() throws {
+        var policy = SafetyPolicy()
+        let config = try Configuration()
+        func reasons(_ c: Double?, _ t: Double, lid: LidState = .closed, availability: String? = nil) throws -> [String] {
+            policy.evaluate(health: try heat(c, lid: lid, at: t, availability: availability), config: config, cpuStop: false, now: t).reasons
+        }
+        // The policy samples every 5 s, so each step is at least 5 s after the last.
+        #expect(try reasons(44.9, 100).isEmpty)
+        #expect(try reasons(45, 105).isEmpty)
+        #expect(try reasons(45, 134).isEmpty)          // 29 s
+        var exact = SafetyPolicy()
+        _ = exact.evaluate(health: try heat(45, at: 105), config: config, cpuStop: false, now: 105)
+        #expect(exact.evaluate(health: try heat(45, at: 135), config: config, cpuStop: false, now: 135).reasons == ["batteryHot"]) // 30 s
+        #expect(try reasons(45, 139) == ["batteryHot"])
+        #expect(try reasons(41, 145) == ["batteryCooling"])
+        #expect(try reasons(40.0, 150) == ["batteryCooling"])
+        #expect(try reasons(40.0, 155, lid: .open).isEmpty) // lid-open sessions are not affected
+        #expect(try reasons(39.9, 160).isEmpty)
+        #expect(try reasons(45, 165, lid: .open).isEmpty)
+    }
+
+    @Test("battery heat: lid opening resets the hold; a stale chosen source stops; no source never blocks")
+    func batteryHeatSourceStates() throws {
+        var policy = SafetyPolicy()
+        let config = try Configuration()
+        func reasons(_ c: Double?, _ t: Double, lid: LidState = .closed, availability: String? = nil) throws -> [String] {
+            policy.evaluate(health: try heat(c, lid: lid, at: t, availability: availability), config: config, cpuStop: false, now: t).reasons
+        }
+        #expect(try reasons(46, 100).isEmpty)
+        #expect(try reasons(46, 120, lid: .open).isEmpty)
+        #expect(try reasons(46, 125).isEmpty)           // hold restarted at 125
+        #expect(try reasons(46, 150).isEmpty)
+        #expect(try reasons(nil, 160) == ["batteryTemperatureUnknown"])
+        #expect(try reasons(nil, 170, availability: "error") == ["batteryTemperatureUnknown"])
+        #expect(try reasons(nil, 180, availability: "unsupported").isEmpty)
+    }
 }

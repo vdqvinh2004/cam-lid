@@ -148,6 +148,8 @@ public struct AgentTask: Sendable, Codable, Equatable {
 public struct HealthSnapshot: Sendable, Codable, Equatable {
     public let lid: LidObservation?
     public let temperature: TemperatureObservation
+    /// Spec 034: the heat-stop source's reading (battery sensor). `.unsupported` when this Mac has none: never blocks.
+    public let batteryTemperature: TemperatureObservation
     public let batteryPercent: Double?
     public let powerSource: PowerSource
     public let thermalPressure: ThermalPressure
@@ -157,7 +159,7 @@ public struct HealthSnapshot: Sendable, Codable, Equatable {
     public let capabilityVerified: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case temperature, lid, batteryPercent, powerSource, thermalPressure, cpuPercent, lidState,
+        case temperature, batteryTemperature, lid, batteryPercent, powerSource, thermalPressure, cpuPercent, lidState,
             internalDisplayState, capabilityVerified
     }
 
@@ -181,7 +183,8 @@ public struct HealthSnapshot: Sendable, Codable, Equatable {
                 thermalPressure: thermalPressure, cpuPercent: cpuPercent,
                 lidState: lidState, internalDisplayState: internalDisplayState,
                 capabilityVerified: capabilityVerified, lid: try container.decodeIfPresent(LidObservation.self, forKey: .lid),
-                temperature: try container.decodeIfPresent(TemperatureObservation.self, forKey: .temperature) ?? .unsupported
+                temperature: try container.decodeIfPresent(TemperatureObservation.self, forKey: .temperature) ?? .unsupported,
+                batteryTemperature: try container.decodeIfPresent(TemperatureObservation.self, forKey: .batteryTemperature) ?? .unsupported
             )
         } catch let invalid {
             throw DecodingError.dataCorrupted(
@@ -195,12 +198,14 @@ public struct HealthSnapshot: Sendable, Codable, Equatable {
         batteryPercent: Double? = nil, powerSource: PowerSource = .unknown,
         thermalPressure: ThermalPressure = .unknown, cpuPercent: Double? = nil,
         lidState: LidState = .unknown, internalDisplayState: DisplayState = .unknown,
-        capabilityVerified: Bool = false, lid: LidObservation? = nil, temperature: TemperatureObservation = .unsupported
+        capabilityVerified: Bool = false, lid: LidObservation? = nil, temperature: TemperatureObservation = .unsupported,
+        batteryTemperature: TemperatureObservation = .unsupported
     ) throws(ValidationError) {
         if let battery = batteryPercent { try validatePercent(battery, field: "batteryPercent") }
         if let cpu = cpuPercent { try validatePercent(cpu, field: "cpuPercent") }
         self.lid = lid
         self.temperature = temperature
+        self.batteryTemperature = batteryTemperature
         self.batteryPercent = batteryPercent
         self.powerSource = powerSource
         self.thermalPressure = thermalPressure
