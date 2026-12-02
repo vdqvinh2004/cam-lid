@@ -59,6 +59,9 @@ enum UtilityUIEvent: Codable, Sendable {
     case activateMode(RequestedMode, Int)
     case timerDuration(Int, Int)
     case sleepDelay(Int, Int)
+    /// Spec 040: minutes, or nil for until resumed.
+    case pause(Int?)
+    case resume
     case start, stop, activity, onboarding, updates, sleepDiagnostics, quit, restoreStatusFocus
     case notice(String)
     case editorState(dirty: Bool)

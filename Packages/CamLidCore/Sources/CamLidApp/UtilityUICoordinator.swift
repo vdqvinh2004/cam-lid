@@ -187,7 +187,9 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
                 case .enableClosedLid: if let state = self?.state { self?.send(.enableClosedLid(state.revision)) }
                 }
             },
-            onOpenUpdates: { [weak self] in self?.send(.updates) })
+            onOpenUpdates: { [weak self] in self?.send(.updates) },
+            onPause: { [weak self] minutes in self?.send(.pause(minutes)) },
+            onResume: { [weak self] in self?.send(.resume) })
         if let host = dashboardHost { host.rootView = view }
         else { dashboardHost = NSHostingController(rootView: view) }
         dashboardHost?.sizingOptions = []

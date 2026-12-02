@@ -1,6 +1,19 @@
 # Feature Specification: Pause a session, and a summary of each session in Activity
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 14 and 15). Not implemented.
+**Status:** Implemented 2026-12-02, except the Shortcuts actions (spec 039) and the attended SC-003. From the
+competitor review of 2026-12-02 (items 14 and 15).
+
+**As built.**
+- The pause is two fields on `ProtectionSession` (`paused`, `pausedUntilMonotonic`, nil for until resumed). The engine
+  checks it before safety: while paused it answers `ready` with reason `paused`, so the assertion and the helper lease
+  are released by the existing reconcilers. Safety is not checked while nothing is held; at the pause end the normal
+  steps run, so a safety reason then latches a stop (D2). The Timed end is checked first (D3).
+- D2's start checks at resume: the battery start level (`batteryEntryRefusal`) ends the session with its reason
+  (`resumeRefused`); heat, power and the helper are the running session's checks; with the lid closed the session waits
+  for the lid to open, as a new start does.
+- The summary's "source" (Dashboard, CLI, shortcut) is not recorded: nothing records how a session started today. The
+  running totals are kept in the app's preferences (one key, saved about once a minute and at each pause) so a crash
+  still leaves a summary at the next launch.
 
 ## Goal
 
@@ -37,7 +50,8 @@ it end.
 
 - **FR-001** Pause and Resume in the Dashboard (on the active mode's menu), the status menu, `camlid pause --for
   30m|1h|--until-resumed`, `camlid resume`, and the Shortcuts actions of spec 039.
-- **FR-002** D1–D3 in the session state machine, exercised by the simulator.
+- **FR-002** D1–D3 in the session state machine (`PolicyEngine`, which the simulator runs). Scenario files have no pause
+  step yet, so the engine tests cover SC-001.
 - **FR-003** The menu bar, the Dashboard and `camlid status` show "Paused until HH:MM".
 - **FR-004** The summary row of D4, written once per session, also after a safety stop and after recovery from a crash
   at the next launch (marked "ended by recovery").

@@ -8321,6 +8321,206 @@
           }
         }
       }
+    },
+    "Session summary": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tóm tắt phiên"
+          }
+        }
+      }
+    },
+    "Session summaries": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tóm tắt các phiên"
+          }
+        }
+      }
+    },
+    "lid closed %@": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gập máy %@"
+          }
+        }
+      }
+    },
+    "battery %lld%% → %lld%%": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pin %lld%% → %lld%%"
+          }
+        }
+      }
+    },
+    "1 pause": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lần tạm dừng"
+          }
+        }
+      }
+    },
+    "%lld pauses": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld lần tạm dừng"
+          }
+        }
+      }
+    },
+    "Session paused": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tạm dừng phiên"
+          }
+        }
+      }
+    },
+    "Session resumed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tiếp tục phiên"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tạm dừng"
+          }
+        }
+      }
+    },
+    "Ended by recovery at the next launch": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết thúc khi khôi phục ở lần mở sau"
+          }
+        }
+      }
+    },
+    "Paused until resumed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng đến khi tiếp tục"
+          }
+        }
+      }
+    },
+    "Paused until %@": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng đến %@"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng"
+          }
+        }
+      }
+    },
+    "For 30 Minutes": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong 30 phút"
+          }
+        }
+      }
+    },
+    "For 1 Hour": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong 1 giờ"
+          }
+        }
+      }
+    },
+    "Until Resumed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đến khi tiếp tục"
+          }
+        }
+      }
+    },
+    "Let the Mac sleep as usual for a while; the session and its settings stay": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho máy ngủ như bình thường một lúc; phiên và cài đặt của nó vẫn giữ nguyên"
+          }
+        }
+      }
+    },
+    "Resume refused": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể tiếp tục"
+          }
+        }
+      }
+    },
+    "Pause ended": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hết thời gian tạm dừng"
+          }
+        }
+      }
     }
   }
 }
