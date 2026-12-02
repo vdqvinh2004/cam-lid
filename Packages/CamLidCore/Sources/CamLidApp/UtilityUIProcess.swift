@@ -62,6 +62,8 @@ enum UtilityUIEvent: Codable, Sendable {
     /// Spec 040: minutes, or nil for until resumed.
     case pause(Int?)
     case resume
+    /// Spec 039: a `camlid://` URL macOS gave this process; the main process acts on it.
+    case openURL(String)
     case start, stop, activity, onboarding, updates, sleepDiagnostics, quit, restoreStatusFocus
     case notice(String)
     case editorState(dirty: Bool)

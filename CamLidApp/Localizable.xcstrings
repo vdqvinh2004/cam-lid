@@ -1,0 +1,446 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld min left": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "còn %lld phút"
+          }
+        }
+      }
+    },
+    "1 hour": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 giờ"
+          }
+        }
+      }
+    },
+    "30 minutes": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 phút"
+          }
+        }
+      }
+    },
+    "Adds minutes to the running Timed session, or takes them away with a negative number.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm phút cho phiên Hẹn giờ đang chạy, hoặc bớt đi bằng số âm."
+          }
+        }
+      }
+    },
+    "Adjust Session Time": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉnh thời gian phiên"
+          }
+        }
+      }
+    },
+    "CamLid Auto session is on.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phiên Tự động của CamLid đã bật."
+          }
+        }
+      }
+    },
+    "CamLid Timed session is on.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phiên Hẹn giờ của CamLid đã bật."
+          }
+        }
+      }
+    },
+    "CamLid session paused.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tạm dừng phiên CamLid."
+          }
+        }
+      }
+    },
+    "CamLid session resumed.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tiếp tục phiên CamLid."
+          }
+        }
+      }
+    },
+    "CamLid session stopped.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã dừng phiên CamLid."
+          }
+        }
+      }
+    },
+    "CamLid timer changed.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã đổi hẹn giờ của CamLid."
+          }
+        }
+      }
+    },
+    "Ends the running CamLid session. The Mac sleeps as usual again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết thúc phiên CamLid đang chạy. Máy Mac lại ngủ như bình thường."
+          }
+        }
+      }
+    },
+    "From 5 to 480. Leave empty to give an end time.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Từ 5 đến 480. Để trống để chọn giờ kết thúc."
+          }
+        }
+      }
+    },
+    "Get CamLid Status": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem trạng thái CamLid"
+          }
+        }
+      }
+    },
+    "Give Minutes or Until.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy nhập Số phút hoặc Đến."
+          }
+        }
+      }
+    },
+    "Give a number of minutes other than 0.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy nhập số phút khác 0."
+          }
+        }
+      }
+    },
+    "Keeps the Mac awake for a length of time, or until a time of day.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữ máy Mac thức trong một khoảng thời gian, hoặc đến một giờ trong ngày."
+          }
+        }
+      }
+    },
+    "Keeps the Mac awake while your chosen agents, commands or music work.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữ máy Mac thức khi các agent, lệnh hoặc nhạc bạn chọn đang chạy."
+          }
+        }
+      }
+    },
+    "Length": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thời gian"
+          }
+        }
+      }
+    },
+    "Minutes": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Số phút"
+          }
+        }
+      }
+    },
+    "Minutes to add; a negative number takes minutes away.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Số phút cần thêm; số âm để bớt."
+          }
+        }
+      }
+    },
+    "Mode: %@": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chế độ: %@"
+          }
+        }
+      }
+    },
+    "No CamLid session is running.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có phiên CamLid nào đang chạy."
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng"
+          }
+        }
+      }
+    },
+    "Pause Length": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thời gian tạm dừng"
+          }
+        }
+      }
+    },
+    "Pause Session": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng phiên"
+          }
+        }
+      }
+    },
+    "Pauses the running session: nothing is held, so the Mac sleeps as usual.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng phiên đang chạy: không giữ gì, nên máy Mac ngủ như bình thường."
+          }
+        }
+      }
+    },
+    "Reasons: %@": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lý do: %@"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục"
+          }
+        }
+      }
+    },
+    "Resume Session": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục phiên"
+          }
+        }
+      }
+    },
+    "Resumes a paused session. It holds again only if a start would be allowed now.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục phiên đang tạm dừng. Phiên chỉ giữ máy thức lại nếu lúc này được phép bắt đầu."
+          }
+        }
+      }
+    },
+    "Start Auto": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu Tự động"
+          }
+        }
+      }
+    },
+    "Start Auto Session": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu phiên Tự động"
+          }
+        }
+      }
+    },
+    "Start Timed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu Hẹn giờ"
+          }
+        }
+      }
+    },
+    "Start Timed Session": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu phiên Hẹn giờ"
+          }
+        }
+      }
+    },
+    "Start a CamLid session for ${minutes} minutes or until ${until}": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu phiên CamLid trong ${minutes} phút hoặc đến ${until}"
+          }
+        }
+      }
+    },
+    "State: %@": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trạng thái: %@"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trạng thái"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dừng"
+          }
+        }
+      }
+    },
+    "Stop Session": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dừng phiên"
+          }
+        }
+      }
+    },
+    "Tells whether a session runs, its mode, the time left, and why the Mac is awake.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho biết có phiên đang chạy không, chế độ, thời gian còn lại và vì sao máy Mac đang thức."
+          }
+        }
+      }
+    },
+    "The time of day to end at. Used when Minutes is empty.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giờ trong ngày để kết thúc. Dùng khi Số phút để trống."
+          }
+        }
+      }
+    },
+    "Until": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đến"
+          }
+        }
+      }
+    },
+    "Until resumed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đến khi tiếp tục"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

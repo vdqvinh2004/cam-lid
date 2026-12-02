@@ -31,6 +31,16 @@ public enum CLIReasons {
         "invalidMode": RefusalInfo(exit: 2, retryable: false, hint: "Use --mode auto or --mode timed."),
         "durationUnitRequired": RefusalInfo(exit: 2, retryable: false,
             hint: "Write the duration with a unit: 45m, 2h or infinite. A bare number is refused, so 60 is not read as seconds."),
+        "invalidUntil": RefusalInfo(exit: 2, retryable: false, hint: "Write the end as 24-hour local time HH:MM, for example --until 18:30."),
+        "untilTooSoon": RefusalInfo(exit: 2, retryable: false, hint: "That time is less than 5 minutes away. Choose a later time."),
+        "invalidPID": RefusalInfo(exit: 2, retryable: false, hint: "Give a process id above 1, as `pgrep` prints it, or use --parent."),
+        "processNotFound": RefusalInfo(exit: 3, retryable: false, hint: "No process has that id. It may have ended already."),
+        "processNotOwned": RefusalInfo(exit: 3, retryable: false, hint: "That process belongs to another user. CamLid holds only for your own processes."),
+        "urlInvalid": RefusalInfo(exit: 2, retryable: false, hint: "Use a camlid:// link: camlid://start, camlid://stop or camlid://toggle."),
+        "urlUnknownAction": RefusalInfo(exit: 2, retryable: false, hint: "A link can start, stop or toggle. Settings change only in CamLid or with `camlid config set`."),
+        "urlInvalidParameter": RefusalInfo(exit: 2, retryable: false, hint: "start takes mode=auto|timed and, for timed, one of minutes=N, hours=N or until=HH:MM. stop and toggle take nothing."),
+        "urlInvalidDuration": RefusalInfo(exit: 2, retryable: false, hint: "A link's timer is whole minutes from 5 to 480 (hours 1 to 8), or until=HH:MM at least 5 minutes away."),
+        "urlDurationOverLimit": RefusalInfo(exit: 3, retryable: false, hint: "The length is over the session limit (runCapMinutes). Ask for less, or raise the limit in Settings."),
         "invalidDuration": RefusalInfo(exit: 2, retryable: false,
             hint: "A Timed duration is infinite or whole minutes from 5 to 480, written as 45m or 2h. Zero is written as infinite."),
         "durationRequired": RefusalInfo(exit: 2, retryable: false,
@@ -193,6 +203,22 @@ public enum DurationText {
         }
         return .success(.minutes(unit == "h" ? value * 60 : value))
     }
+
+    /// Spec 039 D3: whole minutes from `now` to the next `HH:MM` (24-hour, local time), rounded up; nil if not `HH:MM`.
+    /// Durations past the longest timer read as the longest timer; the session limit then caps them as any timer.
+    public static func minutesUntil(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Int? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts.allSatisfy({ $0.count == 2 && $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+              let hour = Int(parts[0]), let minute = Int(parts[1]), (0...23).contains(hour), (0...59).contains(minute),
+              let next = calendar.nextDate(after: now, matching: DateComponents(hour: hour, minute: minute, second: 0),
+                                           matchingPolicy: .nextTime) else { return nil }
+        return min(TimerRules.minutes.upperBound, Int((next.timeIntervalSince(now) / 60).rounded(.up)))
+    }
+}
+
+/// Where a session was started from (spec 039 FR-005). The Dashboard, menu and shortcut key are `ui`.
+public enum SessionSource: String, Sendable, Codable, CaseIterable {
+    case ui, cli, shortcuts, url
 }
 
 /// `camlid start`, read and checked the same way on the command line and in the app.
@@ -203,9 +229,10 @@ public struct StartRequest: Sendable, Equatable {
     public let replace: Bool
     public let saveMode: Bool
     public let closedLid: Bool
+    public var source: SessionSource = .cli
 
     /// The request, or the refusal to return as it is.
-    public static func parse(_ options: CLIOptions) -> StartParse {
+    public static func parse(_ options: CLIOptions, now: Date = Date()) -> StartParse {
         let raw = options.flags["mode"] ?? "auto"
         guard let parsed = RequestedMode(rawValue: raw), parsed != .off else {
             return .refused(CLIReply.refused("start", reason: "invalidMode", detail: raw))
@@ -213,6 +240,16 @@ public struct StartRequest: Sendable, Equatable {
         // The Dashboard shows Manual as Timed, so the command reads it as Timed too.
         let mode: RequestedMode = parsed == .manual ? .timed : parsed
         var minutes: Int?
+        if let text = options.flags["until"] {
+            guard mode != .auto else { return .refused(CLIReply.refused("start", reason: "durationNotApplicable", detail: text)) }
+            guard options.flags["duration"] == nil else { return .refused(CLIReply.refused("start", reason: "invalidOptions",
+                hint: "Give --duration or --until, not both.")) }
+            guard let value = DurationText.minutesUntil(text, now: now) else {
+                return .refused(CLIReply.refused("start", reason: "invalidUntil", detail: text))
+            }
+            guard TimerRules.minutes.contains(value) else { return .refused(CLIReply.refused("start", reason: "untilTooSoon", detail: text)) }
+            minutes = value
+        }
         if let text = options.flags["duration"] {
             guard mode != .auto else { return .refused(CLIReply.refused("start", reason: "durationNotApplicable", detail: text)) }
             switch DurationText.parse(text, allowInfinite: true) {
@@ -232,10 +269,13 @@ public struct StartRequest: Sendable, Equatable {
         if mode == .timed, minutes == nil {
             return .refused(CLIReply.refused("start", reason: "durationRequired"))
         }
+        guard let source = SessionSource(rawValue: options.flags["source"] ?? "cli"), source != .ui else {
+            return .refused(CLIReply.refused("start", reason: "invalidOptions", detail: options.flags["source"]))
+        }
         return .accepted(StartRequest(mode: mode, minutes: minutes,
             replace: options.flags["replace"] != nil,
             saveMode: options.flags["save-mode"] != nil,
-            closedLid: options.flags["closed-lid"] != nil || options.flags["closedLid"] != nil))
+            closedLid: options.flags["closed-lid"] != nil || options.flags["closedLid"] != nil, source: source))
     }
 }
 

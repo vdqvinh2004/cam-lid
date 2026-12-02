@@ -8521,6 +8521,106 @@
           }
         }
       }
+    },
+    "From CamLid": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Từ CamLid"
+          }
+        }
+      }
+    },
+    "From Shortcuts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Từ Phím tắt"
+          }
+        }
+      }
+    },
+    "From a camlid:// link": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Từ liên kết camlid://"
+          }
+        }
+      }
+    },
+    "From the command line": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Từ dòng lệnh"
+          }
+        }
+      }
+    },
+    "The link asks for an action CamLid does not take": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết yêu cầu một thao tác CamLid không nhận"
+          }
+        }
+      }
+    },
+    "The link has a parameter CamLid does not take": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết có tham số CamLid không nhận"
+          }
+        }
+      }
+    },
+    "The link is not a CamLid link": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết không phải liên kết CamLid"
+          }
+        }
+      }
+    },
+    "The link's length is not 5 minutes to 8 hours": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thời lượng trong liên kết không nằm trong 5 phút đến 8 giờ"
+          }
+        }
+      }
+    },
+    "The link's length is over the session limit": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thời lượng trong liên kết vượt giới hạn phiên"
+          }
+        }
+      }
+    },
+    "camlid:// link refused": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã từ chối liên kết camlid://"
+          }
+        }
+      }
     }
   }
 }

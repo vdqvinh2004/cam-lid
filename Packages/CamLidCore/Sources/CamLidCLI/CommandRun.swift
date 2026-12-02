@@ -158,3 +158,99 @@ private final class RunSession: @unchecked Sendable {
         }
     }
 }
+
+/// `camlid hold --pid <pid> | --parent` (spec 039 D4, ADR 0006 amendment): keeps the Mac awake while a process the user
+/// names lives, through the same admission as `run`. The process must belong to this user. It is never chosen by CamLid,
+/// so an agent is never held on its own. The hold ends within one poll of the process exiting, or on Ctrl-C.
+enum CommandHold {
+    /// The owner and start time of a process, or nil when no such process exists. Start time tells a reused PID apart.
+    struct Identity: Equatable { let uid: uid_t; let startSeconds: Int; let startMicroseconds: Int32 }
+
+    static func identity(_ pid: pid_t) -> Identity? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        // A zombie has exited; it only waits for its parent to collect it.
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0, size > 0, info.kp_proc.p_pid == pid,
+              info.kp_proc.p_stat != SZOMB else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        return Identity(uid: info.kp_eproc.e_ucred.cr_uid, startSeconds: start.tv_sec, startMicroseconds: start.tv_usec)
+    }
+
+    static func execute(options: CLIOptions, channel: (any IPCChannel)?,
+                        identity: (pid_t) -> Identity? = identity, pollSeconds: Double = 1,
+                        interrupted: @escaping () -> Bool = HoldSignals.interrupted) -> CLIResult {
+        let parent = options.flags["parent"] != nil
+        guard parent != (options.flags["pid"] != nil) else { return refusal(2, "invalidOptions") }
+        let pid: pid_t
+        if parent { pid = getppid() } else {
+            guard let raw = options.flags["pid"], let value = pid_t(raw), value > 1 else { return refusal(2, "invalidPID") }
+            pid = value
+        }
+        guard let target = identity(pid) else { return refusal(3, "processNotFound") }
+        guard target.uid == getuid() else { return refusal(3, "processNotOwned") }
+        guard let channel else { return refusal(4, "appUnavailable") }
+        var receipt: CommandReceipt
+        do {
+            let admitted = try channel.send(
+                command: .admitCommand, payload: JSONEncoder().encode(AdmitCommandRequest(label: "camlid hold")))
+            let result = try JSONDecoder().decode(CLIResult.self, from: admitted)
+            guard result.exitCode == 0 else { return CLIResult(json: result.json, exitCode: result.exitCode) }
+            receipt = try JSONDecoder().decode(CommandReceipt.self, from: Data(result.json.utf8))
+        } catch IPCError.policyDenied(let reason) {
+            return refusal(3, reason)
+        } catch {
+            return refusal(4, "appUnavailable")
+        }
+        let started = Date()
+        var lastRenewal = started
+        var ended = "processExited"
+        var reason: String?
+        while identity(pid) == target {
+            if interrupted() { ended = "interrupted"; break }
+            if Date().timeIntervalSince(lastRenewal) >= CommandAdmissions.renewalInterval {
+                do {
+                    receipt = try CommandRun.renew(receipt, channel: channel)
+                    lastRenewal = Date()
+                } catch {
+                    ended = "holdEnded"
+                    if let ipc = error as? IPCError, case .policyDenied(let denied) = ipc { reason = denied } else { reason = "appUnavailable" }
+                    break
+                }
+            }
+            Thread.sleep(forTimeInterval: pollSeconds)
+        }
+        let seconds = Date().timeIntervalSince(started)
+        if ended != "holdEnded" { CommandRun.finish(receipt, exitStatus: 0, seconds: seconds, channel: channel) }
+        var object: [String: Any] = ["schemaVersion": 1, "command": "hold", "accepted": true, "pid": Int(pid),
+                                     "ended": ended, "seconds": Int(seconds.rounded())]
+        if let reason { object["reason"] = reason }
+        let json = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return CLIResult(json: json, exitCode: ended == "holdEnded" ? 3 : 0)
+    }
+
+    static func refusal(_ code: Int, _ reason: String) -> CLIResult {
+        CLIResult(json: "{\"schemaVersion\":1,\"command\":\"hold\",\"accepted\":false,\"reason\":\"\(reason)\"}", exitCode: code)
+    }
+}
+
+/// Ctrl-C and SIGTERM end a hold cleanly (the admission is finished) instead of killing the tool mid-renewal.
+enum HoldSignals {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var flag = false
+    nonisolated(unsafe) private static var sources: [DispatchSourceSignal] = []
+
+    static func interrupted() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if sources.isEmpty {
+            for number in [SIGINT, SIGTERM] {
+                _ = signal(number, SIG_IGN)
+                let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+                source.setEventHandler { lock.lock(); flag = true; lock.unlock() }
+                source.resume()
+                sources.append(source)
+            }
+        }
+        return flag
+    }
+}

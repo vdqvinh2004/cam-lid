@@ -42,6 +42,7 @@ extension AppCoordinator {
         case "session duration": return sessionDurationOperation(options)
         case "session sleep-delay": return sessionSleepDelayOperation(options)
         case "pause": return pauseOperation(options)
+        case "open-url": return await openURLOperation(options)
         case "resume":
             if case .failure(let failure) = resumeSession() { return CLIReply.refused("resume", reason: failure.rawValue) }
             return CLIReply.done("resume", changed: true, ["state": session?.effectiveState.rawValue ?? "off"])
@@ -75,14 +76,37 @@ extension AppCoordinator {
 
     private func sessionDurationOperation(_ options: CLIOptions) -> CLIResult {
         let command = "sessionDuration"
+        let raw = options.positionals.first
+        guard (raw == nil) != (options.flags["until"] == nil) else {
+            return CLIReply.refused(command, reason: "invalidOptions", hint: "Give a length or --until, not both.")
+        }
         let minutes: Int
-        switch DurationText.parse(options.positionals.first ?? "", allowInfinite: true) {
-        case .failure(.unitRequired): return CLIReply.refused(command, reason: "durationUnitRequired")
-        case .failure(.invalid): return CLIReply.refused(command, reason: "invalidDuration")
-        case .success(.infinite): minutes = 0
-        case .success(.minutes(let value)):
-            guard TimerRules.minutes.contains(value) else { return CLIReply.refused(command, reason: "invalidDuration") }
+        if let until = options.flags["until"] {
+            // Spec 039 D3: the timer restarts now and ends at the next occurrence of that local time.
+            guard let value = DurationText.minutesUntil(until) else { return CLIReply.refused(command, reason: "invalidUntil") }
+            guard TimerRules.minutes.contains(value) else { return CLIReply.refused(command, reason: "untilTooSoon") }
             minutes = value
+        } else if let raw, let sign = raw.first, sign == "+" || sign == "-" {
+            // Shortcuts' Adjust Time: add or remove minutes from what is left of the timer.
+            guard case .success(.minutes(let delta)) = DurationText.parse(String(raw.dropFirst()), allowInfinite: false) else {
+                return CLIReply.refused(command, reason: "invalidDuration")
+            }
+            guard let active = session, active.requestedMode != .auto else { return CLIReply.refused(command, reason: "noTimedSession") }
+            guard let end = active.capDeadlineMonotonic else {
+                return CLIReply.refused(command, reason: "invalidDuration", hint: "The timer is infinite. Give a length such as 45m.")
+            }
+            let left = Int(((end - uptime()) / 60).rounded(.up))
+            minutes = left + (sign == "+" ? delta : -delta)
+            guard TimerRules.minutes.contains(minutes) else { return CLIReply.refused(command, reason: "invalidDuration") }
+        } else {
+            switch DurationText.parse(raw ?? "", allowInfinite: true) {
+            case .failure(.unitRequired): return CLIReply.refused(command, reason: "durationUnitRequired")
+            case .failure(.invalid): return CLIReply.refused(command, reason: "invalidDuration")
+            case .success(.infinite): minutes = 0
+            case .success(.minutes(let value)):
+                guard TimerRules.minutes.contains(value) else { return CLIReply.refused(command, reason: "invalidDuration") }
+                minutes = value
+            }
         }
         guard let expected = expectedRevisionOption(options) else { return CLIReply.refused(command, reason: "invalidRevision") }
         switch adjustTimer(minutes, expectedRevision: expected) {
@@ -92,6 +116,48 @@ extension AppCoordinator {
             return CLIReply.done(command, changed: adjust.changed,
                 ["durationSeconds": adjust.minutes * 60, "capApplied": adjust.capApplied, "revision": revision])
         }
+    }
+
+    /// Spec 039 D2: a `camlid://` URL, from macOS or `camlid open-url`. A refused URL is recorded with its reason. A start
+    /// never replaces a running session and never asks for the lid; the parser has already kept the length under the limit.
+    /// macOS opened a `camlid://` URL (spec 039 D2). It takes the same path as `camlid open-url`.
+    public func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { Task { await openURL(url.absoluteString) } }
+    }
+
+    @discardableResult
+    func openURL(_ text: String) async -> CLIResult {
+        let request = OperateRequest(name: "open-url", options: CLIOptions(positionals: [text]))
+        return await operate((try? JSONEncoder().encode(request)) ?? Data())
+    }
+
+    private func openURLOperation(_ options: CLIOptions) async -> CLIResult {
+        let action: CamLidURL.Action
+        switch CamLidURL.parse(options.positionals.first ?? "", runCapMinutes: config.runCapMinutes) {
+        case .failure(let refusal):
+            record(category: .configuration, newState: sessionStateForRecord(), reasons: ["urlRefused", refusal.rawValue])
+            return CLIReply.refused("open-url", reason: refusal.rawValue)
+        case .success(let parsed): action = parsed
+        }
+        let stop = action == .stop || (action == .toggle && session != nil)
+        if stop {
+            let running = session != nil
+            menuBarStopProtection()
+            return CLIReply.done("open-url", changed: running, ["action": "stop"])
+        }
+        var flags = ["source": SessionSource.url.rawValue, "mode": "auto"]
+        if case .start(let mode, let minutes) = action {
+            flags["mode"] = mode.rawValue
+            if let minutes { flags["duration"] = "\(minutes)m" }
+        }
+        let payload = (try? JSONEncoder().encode(CLIOptions(flags: flags))) ?? Data()
+        let result = await startFromControl(payload)
+        // A link that could not start is recorded too, since nobody may be watching the app that opened it.
+        if result.exitCode != 0 {
+            let reason = (try? JSONSerialization.jsonObject(with: Data(result.json.utf8)) as? [String: Any])?["reason"] as? String
+            record(category: .configuration, newState: sessionStateForRecord(), reasons: ["urlRefused", reason ?? "notStarted"])
+        }
+        return result
     }
 
     private func pauseOperation(_ options: CLIOptions) -> CLIResult {

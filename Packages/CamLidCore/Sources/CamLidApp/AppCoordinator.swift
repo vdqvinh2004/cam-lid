@@ -102,6 +102,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// Spec 040: the running session's totals, and why it ends when the code that ends it knows better than its state.
     var sessionTally: SessionTally?
     var sessionEndReason: String?
+    /// Where the running session was started from (spec 039 FR-005).
+    var sessionSource: SessionSource = .ui
     var lastTallySave = -Double.infinity
     private var sessionBatteryDeadline: Double?
     private var sessionTimerMinutes: Int?
@@ -430,7 +432,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         await startPreviewSession()
     }
 
-    func startPreviewSession(mode requested: RequestedMode? = nil) async {
+    func startPreviewSession(mode requested: RequestedMode? = nil, source: SessionSource = .ui) async {
         guard !authorityUnavailable, !terminationFlowActive else { return }
         refusalNotice = nil
         let mode = requested ?? config.mode
@@ -453,7 +455,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             ?? (health.powerSource == .ac ? config.runCapMinutes : min(config.runCapMinutes, config.batteryCapMinutes))
         sessionTimerMinutes = config.timedDurationMinutes == 0 ? 0 : min(config.timedDurationMinutes, startTimerMaximum)
         sessionSleepDelayMinutes = config.completionDelayMinutes
-        record(category: .enrollment, newState: created.effectiveState, reasons: ["sessionStarted"])
+        sessionSource = source
+        record(category: .enrollment, newState: created.effectiveState, reasons: ["sessionStarted", "source:" + source.rawValue])
         refresh()
     }
 
@@ -676,7 +679,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         return HealthMonitor().snapshot(from: readings, now: uptime()).snapshot
     }
 
-    private func sessionStateForRecord() -> EffectiveState {
+    func sessionStateForRecord() -> EffectiveState {
         session?.effectiveState ?? (config.mode == .off ? .off : .ready)
     }
 
@@ -1368,6 +1371,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .stop: menuBarStopProtection()
         case .pause(let minutes): pauseSession(minutes: minutes)
         case .resume: _ = resumeSession()
+        case .openURL(let text): Task { await openURL(text) }
         case .sleepDiagnostics: menuBarOpenSleepDiagnostics()
         case .activity: showActivityLog()
         case .reloadHistory: showActivityLog(show: false)
@@ -2097,6 +2101,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 sessionObject["pausedUntil"] = session.pausedUntilMonotonic
                     .map { ISO8601DateFormatter().string(from: Date().addingTimeInterval(max(0, $0 - uptime()))) } as Any? ?? NSNull()
                 sessionObject["pausedText"] = pausedText(now: uptime()) as Any? ?? NSNull()
+                sessionObject["source"] = sessionSource.rawValue
+                // Spec 039: the wall-clock end of the timer or limit, for Shortcuts' Get Status.
+                sessionObject["endsAt"] = session.capDeadlineMonotonic
+                    .map { ISO8601DateFormatter().string(from: Date().addingTimeInterval(max(0, $0 - uptime()))) } as Any? ?? NSNull()
                 object["session"] = sessionObject
             }
             object["tasks"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(allObservedTasks(now: uptime())))
@@ -2222,11 +2230,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         var replacedPseudonym: String?
         switch outcome {
         case "started":
-            await startPreviewSession(mode: request.mode)
+            await startPreviewSession(mode: request.mode, source: request.source)
         case "replaced":
             replacedPseudonym = running.map { ActivityStore.pseudonym(sessionID: $0.id, salt: activitySalt) }
             menuBarStopProtection()
-            await startPreviewSession(mode: request.mode)
+            await startPreviewSession(mode: request.mode, source: request.source)
         default:
             break
         }
@@ -2274,7 +2282,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         try request.validate()
         guard !authorityUnavailable, !terminationFlowActive else { throw IPCError.unavailable }
         if session == nil {
-            await startPreviewSession(mode: .auto)
+            await startPreviewSession(mode: .auto, source: .cli)
             guard session != nil else {
                 return try JSONEncoder().encode(commandRefusal(config.batteryEntryRefusal(health: currentHealth()) ?? "sessionNotStarted"))
             }
