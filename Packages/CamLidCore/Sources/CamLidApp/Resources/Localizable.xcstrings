@@ -8251,6 +8251,76 @@
           }
         }
       }
+    },
+    "Battery too hot with the lid closed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin quá nóng khi gập máy"
+          }
+        }
+      }
+    },
+    "Battery still cooling after a heat stop": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin chưa nguội sau lần dừng vì nóng"
+          }
+        }
+      }
+    },
+    "Battery temperature unavailable": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không đọc được nhiệt độ pin"
+          }
+        }
+      }
+    },
+    "Battery temperature: ": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhiệt độ pin: "
+          }
+        }
+      }
+    },
+    "Heat protection: battery temperature %@ (%@).": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảo vệ nhiệt: nhiệt độ pin %@ (%@)."
+          }
+        }
+      }
+    },
+    "Heat protection: battery temperature unavailable (%@).": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảo vệ nhiệt: không đọc được nhiệt độ pin (%@)."
+          }
+        }
+      }
+    },
+    "Heat protection: macOS thermal state only (this Mac has no battery sensor CamLid can read).": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảo vệ nhiệt: chỉ dùng trạng thái nhiệt của macOS (máy này không có cảm biến pin mà CamLid đọc được)."
+          }
+        }
+      }
     }
   }
 }

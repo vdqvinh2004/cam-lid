@@ -45,6 +45,13 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
     private var temperatureWanted = true
     public func setTemperatureWanted(_ wanted: Bool) { lock.lock(); temperatureWanted = wanted; lock.unlock() }
     private var lastTemperature = TemperatureObservation.unsupported
+    // Worker-only: spec 034 battery heat. Read every 5 s whether or not anything is shown, because it can stop a session.
+    private var heatChain = BatteryHeatChain()
+    private var lastBatteryTemperatureStart: Double?
+    private var lastBatteryTemperature = BatteryHeatChain.none
+    /// The source in use and the ones the last pick skipped (protected by `lock`), for Details and `camlid diagnose`.
+    private var heatSourceReport: (source: String?, skipped: [String]) = (nil, [])
+    public var batteryHeatSource: (source: String?, skipped: [String]) { lock.lock(); defer { lock.unlock() }; return heatSourceReport }
 
     public convenience init() {
         self.init(
@@ -110,7 +117,8 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
             measuredAtMonotonic: cached?.measuredAtMonotonic ?? 0,
             lidObservation: lid,
             temperature: cached?.temperature ?? .unsupported,
-            criticalThermalSampledAtMonotonic: criticalTime
+            criticalThermalSampledAtMonotonic: criticalTime,
+            batteryTemperature: cached?.batteryTemperature ?? BatteryHeatChain.none
         )
     }
 
@@ -146,9 +154,10 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
         } else {
             lid = LidObservation(availability: "error", reasonCode: "missingSensorRead")
         }
-        let temperature = withinStallBudget(pass.temperatureElapsed)
-            ? readings.temperature
-            : TemperatureObservation(availability: "error", reasonCode: "slowSensorRead")
+        let slow = !withinStallBudget(pass.temperatureElapsed)
+        let temperature = slow ? TemperatureObservation(availability: "error", reasonCode: "slowSensorRead") : readings.temperature
+        let batteryTemperature = slow ? TemperatureObservation(availability: "error", reasonCode: "slowSensorRead")
+            : readings.batteryTemperature
         return SensorReadings(
             batteryPercent: readings.batteryPercent,
             powerSource: readings.powerSource,
@@ -159,7 +168,8 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
             internalDisplayState: readings.internalDisplayState,
             measuredAtMonotonic: startedAt,
             lidObservation: lid,
-            temperature: temperature
+            temperature: temperature,
+            batteryTemperature: batteryTemperature
         )
     }
 
@@ -198,6 +208,13 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
             lastTemperature = TemperatureReader.read()
             temperatureElapsed = clock() - temperatureStartedAt
         }
+        if Self.temperatureIsDue(now: temperatureStartedAt, lastStarted: lastBatteryTemperatureStart) {
+            let heatStartedAt = clock()
+            lastBatteryTemperatureStart = heatStartedAt
+            lastBatteryTemperature = heatChain.read(lidClosed: lid.state == .closed, now: heatStartedAt)
+            temperatureElapsed += clock() - heatStartedAt
+            lock.lock(); heatSourceReport = (heatChain.chosen?.id, heatChain.skipped); lock.unlock()
+        }
         let temperature = lastTemperature
         let readings = SensorReadings(
             batteryPercent: battery,
@@ -208,7 +225,8 @@ public final class LiveSensorProvider: SensorProvider, @unchecked Sendable {
             internalDisplayState: Self.internalDisplayState(),
             measuredAtMonotonic: startedAt,
             lidObservation: lid,
-            temperature: temperature
+            temperature: temperature,
+            batteryTemperature: lastBatteryTemperature
         )
         return SensorPass(readings: readings, lidElapsed: lidElapsed, temperatureElapsed: temperatureElapsed)
     }

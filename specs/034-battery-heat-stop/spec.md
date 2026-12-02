@@ -1,8 +1,9 @@
 # Feature Specification: Battery heat stop with the lid closed ("bag mode")
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (item 3). Owner decisions 2026-12-02: battery
-thresholds 42/45 °C confirmed; a source chain so Macs without a battery sensor keep closed lid (D1, D4). Not
-implemented.
+**Status:** Battery rule implemented 2026-12-02 (sources 1–3, FR-001 to FR-005 for the app). Open: T001 (root
+readability, then the helper rule of D6), T004 (die-proxy thresholds, then source 4 joins the chain) and the attended
+SC-003. From the competitor review of 2026-12-02 (item 3). Owner decisions 2026-12-02: battery thresholds 42/45 °C
+confirmed; a source chain so Macs without a battery sensor keep closed lid (D1, D4).
 
 ## Goal
 
@@ -34,12 +35,17 @@ heats its battery first. Thermal pressure on Apple silicon rises late because it
   1. "gas gauge battery" IOHID services, highest reading. Read on this Mac.
   2. `AppleSmartBattery` `Temperature` key (hundredths of a degree), present on some earlier macOS builds. Absent on
      this Mac.
-  3. SMC battery keys (for example `TB0T`, `TB1T`), read without root. Not checked yet (T003).
+  3. SMC battery keys `TB0T`–`TB2T`, read without root (T003: readable on this Mac, within 1 °C of source 1).
   4. Proxy: hottest `PMU tdie` die sensor, which every Apple silicon Mac has and `TemperatureReader` already reads. It
      is not the battery's temperature, so it has its own thresholds (D2).
   5. macOS thermal pressure alone. It is always applied anyway (D5).
 
   Battery readings outside 0–100 °C are invalid. Die readings use the existing validity check (0–125 °C).
+
+  As built: the chain picks at the first read and again whenever the lid is open and the chosen source fails or none
+  was found. It never picks again while the lid is closed. That covers launch, wake and "the next session" without a
+  wake hook, and a closed-lid session never moves to another source. Source 4 is not in the chain until T004 gives it
+  thresholds; until then such a Mac is "macOS thermal state only".
 - **D2. Thresholds.** Sources 1–3 (battery, owner-confirmed 2026-12-02): warning at 42 °C (spec 036 sends it); stop at
   45 °C held for 30 seconds; after a heat stop, a closed-lid session cannot start again until the reading is below
   40 °C. Source 4 (die proxy): warning, stop and re-entry values come from measurements on this Mac (T004), with a hold
@@ -49,9 +55,10 @@ heats its battery first. Thermal pressure on Apple silicon rises late because it
 - **D4. Never blocks for a missing sensor (owner decision 2026-12-02).** A Mac where sources 1–4 all fail still uses
   closed lid, protected by thermal pressure only. Settings › Closed Lid › Details names the source in use, for example
   "Heat protection: chip temperature (this Mac has no battery sensor)" or "Heat protection: macOS thermal state only".
-  If the chosen source's reading goes stale (more than 15 seconds) or fails during a closed-lid session, the session
-  stops, as today's rule that missing readings never count as healthy requires. The next session picks again from the
-  chain.
+  If the chosen source's reading goes stale (more than 10 seconds, the same projection as the die reading; it is read
+  every 5 seconds) or fails during a closed-lid session, the session stops with `batteryTemperatureUnknown`. Like the
+  other `…Unknown` reasons, that stop clears itself once readings return, without a hand re-arm. The next session
+  picks again from the chain.
 - **D5. Thermal pressure stays.** The existing thermal-pressure rule applies on every Mac, whatever the source. It is
   not replaced. The constitution says CPU must not replace thermal monitoring; nothing here uses CPU load.
 - **D6. Helper.** The app enforces the rule. If the root daemon can read the app's chosen source, the helper also stops
@@ -67,8 +74,9 @@ heats its battery first. Thermal pressure on Apple silicon rises late because it
 - **FR-003** The stop names its cause in the menu, Activity, `camlid status` and a safety notification: `batteryHot`
   (sources 1–3) or `chipHot` (source 4). The re-entry refusal names its own cause (`batteryCooling`, `chipCooling`).
 - **FR-004** The Dashboard health row shows the reading next to the die temperature, labelled with its source.
-- **FR-005** `camlid diagnose` and Settings › Closed Lid › Details report the source in use, the sources that failed
-  and why, and the current reading.
+- **FR-005** `camlid status` (`health.batteryTemperature`, `health.heatProtection` with the source in use and the
+  sources the last pick skipped) and Settings › Closed Lid › Details report the source and the current reading. Built in
+  `status`, not `diagnose`: `diagnose` answers "why is the Mac awake" and has its own schema.
 
 ## Success criteria
 

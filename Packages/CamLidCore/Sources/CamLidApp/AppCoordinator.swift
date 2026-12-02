@@ -889,6 +889,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
          "thermalUnknown": tr("Thermal reading unavailable"), "lidUnknown": tr("Lid reading unavailable"),
          "powerUnknown": tr("Power source unavailable"), "notCharging": tr("AC power required"),
          "batteryFloor": tr("Battery below safety floor"), "batteryUnknown": tr("Battery reading unavailable"),
+         "batteryHot": tr("Battery too hot with the lid closed"), "batteryCooling": tr("Battery still cooling after a heat stop"),
+         "batteryTemperatureUnknown": tr("Battery temperature unavailable"),
          "cpuStop": tr("Sustained CPU load exceeded limit"),
          "lidClosedAtStart": tr("Closed lid starts only with the lid open"),
          "consoleUserChanged": tr("The signed-in user changed"),
@@ -1051,6 +1053,19 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let lidAge = health.lid?.sampledAtMonotonic.map { String(format: tr("%.1f s old"), max(0, now - $0)) } ?? tr("no fresh sample")
         let lidSource = health.lid?.source ?? "IOPMrootDomain.AppleClamshellState"
         return trf("Lid source: %@ · %@.\nTemperature: %@.\nPressure is a macOS thermal state, not degrees.", lidSource, lidAge, health.temperature.displayText)
+            + "\n" + Self.heatProtectionText(health.batteryTemperature)
+    }
+
+    /// Spec 034 D4: which source protects a closed lid from heat on this Mac.
+    static func heatProtectionText(_ reading: TemperatureObservation) -> String {
+        switch reading.availability {
+        case "available":
+            trf("Heat protection: battery temperature %@ (%@).", String(format: "%.1f°C", reading.valueCelsius ?? 0), reading.source ?? "")
+        case "unsupported":
+            tr("Heat protection: macOS thermal state only (this Mac has no battery sensor CamLid can read).")
+        default:
+            trf("Heat protection: battery temperature unavailable (%@).", reading.reasonCode ?? reading.availability)
+        }
     }
 
     /// Since when the temperature has been read again (nil while paused); a reading older than that is stale only because
@@ -2048,6 +2063,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 var temperature = try JSONSerialization.jsonObject(with: JSONEncoder().encode(latestHealth.temperature)) as! [String: Any]
                 temperature["ageSeconds"] = latestHealth.temperature.sampledAtMonotonic.map { max(0, uptime() - $0) } as Any? ?? NSNull()
                 health["temperature"] = temperature
+                let heat = sensors.batteryHeatSource
+                health["heatProtection"] = ["source": heat.source as Any? ?? NSNull(), "skipped": heat.skipped] as [String: Any]
                 if var lid = health["lid"] as? [String: Any] {
                     lid["ageSeconds"] = latestHealth.lid?.sampledAtMonotonic.map { max(0, uptime() - $0) } as Any? ?? NSNull()
                     health["lid"] = lid
