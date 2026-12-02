@@ -138,4 +138,17 @@ struct UpdateInstallTests {
                                                         (zipName + ".sha256", base + zipName + ".sha256")]), version: "0.2.0") == nil)
         #expect(GitHubReleaseDriver.assets(of: [:], version: "0.2.0") == nil)
     }
+
+    /// Earlier updates' downloads are removed when a real app starts; a test host leaves a home folder alone.
+    @Test @MainActor func earlierDownloadsAreRemovedOnlyByARealApp() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("cml-dl-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let old = UpdateInstaller.downloadsFolder(home: home).appendingPathComponent("0.4.1/unpacked", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        UpdateInstaller.removeEarlierDownloads(home: home, isApp: false)
+        #expect(FileManager.default.fileExists(atPath: old.path))
+        UpdateInstaller.removeEarlierDownloads(home: home, isApp: true)
+        #expect(!FileManager.default.fileExists(atPath: UpdateInstaller.downloadsFolder(home: home).path))
+        #expect(UpdateInstaller.downloadsFolder(home: home).path.hasSuffix("/Library/Caches/CamLid/Update"))
+    }
 }

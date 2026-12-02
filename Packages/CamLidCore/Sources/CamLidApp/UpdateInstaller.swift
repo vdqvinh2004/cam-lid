@@ -49,6 +49,20 @@ enum UpdateInstallOutcome: Equatable {
         self.runner = runner
         self.installed = installed
         self.launchArguments = launchArguments ?? Array(CommandLine.arguments.dropFirst())
+        Self.removeEarlierDownloads(home: home)
+    }
+
+    /// Where each update is downloaded and unpacked, one folder per version.
+    nonisolated static func downloadsFolder(home: URL) -> URL {
+        home.appendingPathComponent("Library/Caches/CamLid/Update", isDirectory: true)
+    }
+
+    /// Earlier updates' download folders (each about 13 MB; they were never removed). A folder holds the swap script until
+    /// that script has opened the new app, so they go when CamLid next starts, never right after an install. Only a real
+    /// app does this; a test host never touches a home folder.
+    nonisolated static func removeEarlierDownloads(home: URL, isApp: Bool = Bundle.main.bundleURL.pathExtension == "app") {
+        guard isApp else { return }
+        try? FileManager.default.removeItem(at: downloadsFolder(home: home))
     }
 
     /// The certificate the running app is signed with. Every release must be signed with it. Nil if the app is not validly signed.
@@ -67,7 +81,7 @@ enum UpdateInstallOutcome: Equatable {
         guard let pinnedLeaf, canInstall else { completion(.failed("updateNotWritable")); return }
         let job = InstallJob(
             assets: assets, version: version, current: current, pinnedLeaf: pinnedLeaf, installed: installed,
-            work: home.appendingPathComponent("Library/Caches/CamLid/Update/\(version)", isDirectory: true),
+            work: Self.downloadsFolder(home: home).appendingPathComponent(version, isDirectory: true),
             backup: home.appendingPathComponent("Library/Application Support/CamLid/Update/previous/\(UpdatePackage.bundleName)"),
             arguments: launchArguments, runner: runner)
         Task { @MainActor in
