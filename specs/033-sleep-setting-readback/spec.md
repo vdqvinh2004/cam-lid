@@ -1,6 +1,6 @@
 # Feature Specification: Sleep-setting read-back from the registry, and revert detection
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 1 and 2). Not implemented.
+**Status:** Implemented 2026-12-02 (FR-001, FR-003, FR-004). FR-002 already existed (see D3). Open: the attended checks SC-002 and SC-003.
 
 ## Goal
 
@@ -33,26 +33,27 @@ turns it back off during a session.
   The `pmset -g` text appears only in diagnostics. *Recommended.*
 - **D2. Missing key.** If the registry has no `SleepDisabled` key, the value is "unknown". Admission is refused with a
   reason code, as `invalidOutput` is refused today. A missing key is never read as "off".
-- **D3. Revert during a session.** Every lease renewal (every 10 seconds) reads the value back. If CamLid applied it
-  and it now reads off, the session stops with the reason `sleepSettingReverted`. The journal records a restore that
-  something else completed, and the menu, Activity, `camlid status` and a safety notification name the cause.
+- **D3. Revert during a session.** Already in place before this spec: the helper's `poll()` runs every second during
+  an active lease, calls `readApplied()`, and stops with `overrideChanged` when the value reads off ("Another app
+  changed the sleep setting…"). Found while implementing; no new reason code is added. With D1 that check now reads the
+  registry instead of starting `pmset -g` every second.
 - **D4. No retry.** CamLid does not write the setting again after a revert. Another program or macOS changed it, and
   fighting over it is not safe.
 
 ## Requirements
 
 - **FR-001** Standard admission, acquire read-back, restore read-back and recovery use the registry read (D1, D2).
-- **FR-002** Renewal stops a Standard lease whose value reads off (D3). Strict is unchanged: its mechanism reports no
+- **FR-002** A Standard lease whose value reads off stops (D3, existing `overrideChanged`). Strict is unchanged: its mechanism reports no
   read-back (`readApplied` returns `nil`).
 - **FR-003** The registry read is injected, so tests can supply missing, true, false and a non-boolean value.
 - **FR-004** `camlid diagnose` shows both values, registry and `pmset -g`, and flags any mismatch.
 
 ## Success criteria
 
-- **SC-001** Unit tests: missing key refuses admission; a revert during renewal stops with `sleepSettingReverted` and
-  does not write again; restore read-back passes with the registry value.
+- **SC-001** Unit tests: registry read replaces `pmset -g`; a missing key throws (fails closed); a lagging registry is
+  waited for up to 2 seconds; diagnostics cover a missing row and report a mismatch.
 - **SC-002** On this Mac: while a Standard session runs, `sudo pmset -a disablesleep 0` from Terminal stops the session
-  within 15 seconds, with that reason in Activity. Attended, with the owner's approval.
+  within 15 seconds, with `overrideChanged` in Activity. Attended, with the owner's approval.
 - **SC-003** Second-Mac check, when one is available: a 10-minute Standard session on another model reads 1 throughout.
   This answers the 2-second revert report.
 

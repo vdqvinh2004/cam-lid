@@ -24,9 +24,15 @@ public struct PMSetResult: Sendable {
 
 public final class PMSetBackend: SleepOverrideBackend {
     private let execute: (PMSetCommand) throws -> PMSetResult
-    public init(execute: @escaping (PMSetCommand) throws -> PMSetResult) { self.execute = execute }
+    private let read: (() throws -> Bool)?
+    /// `read` is the read-back (spec 033: the registry value, which every macOS build publishes and costs no
+    /// process). Without it the backend parses `pmset -g`, which may omit the row on some builds.
+    public init(execute: @escaping (PMSetCommand) throws -> PMSetResult, read: (() throws -> Bool)? = nil) {
+        self.execute = execute; self.read = read
+    }
 
     public func readDisabled() throws -> Bool {
+        if let read { return try read() }
         let result = try execute(.inspect)
         guard result.status == 0 else { throw PMSetFailure.exit(result.status) }
         return try Self.decodeDisabled(result.output)
@@ -35,7 +41,14 @@ public final class PMSetBackend: SleepOverrideBackend {
     public func setDisabled(_ disabled: Bool) throws {
         let result = try execute(disabled ? .enable : .disable)
         guard result.status == 0 else { throw PMSetFailure.exit(result.status) }
+        // `pmset` writes the preference; powerd then applies it to the root domain, so the registry can lag the
+        // exit. Wait for it (bounded); the caller's read-back still decides, so a value that never arrives fails closed.
+        guard let read else { return }
+        for _ in 0..<Self.settleSteps where (try? read()) != disabled { settle() }
     }
+
+    static let settleSteps = 40
+    var settle: () -> Void = { usleep(50_000) }   // 40 × 50 ms = 2 s at most
 
     public static func decodeDisabled(_ data: Data) throws -> Bool {
         guard data.count <= 65_536, let text = String(data: data, encoding: .utf8),
