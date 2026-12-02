@@ -1,20 +1,20 @@
 # Tasks: Sleep-setting read-back and revert detection
 
-**Feature context:** `033-sleep-setting-readback` · **Status:** 0/8 checked. Sources: [spec.md](spec.md).
+**Feature context:** `033-sleep-setting-readback` · **Status:** 7/8 checked. Sources: [spec.md](spec.md).
 
 ## Phase 1 — Read source (FR-001, FR-003)
 
-- [ ] T001 Give the Standard backend an injected registry reader built on `NativeHelperEnvironment` (`booleanProperty("SleepDisabled")`). Missing key or a non-boolean value throws, so the caller treats it as unknown.
-- [ ] T002 Use the reader for admission, acquire read-back, restore read-back and recovery. `pmset` still writes.
-- [ ] T003 Tests: missing key, true, false, non-boolean; the existing `decodeDisabled` tests stay for diagnostics.
+- [x] T001 `PMSetBackend(execute:read:)`: an injected read-back; the helper passes `NativeHelperEnvironment.globalSleepDisabled` (registry), which throws on a missing or non-boolean key.
+- [x] T002 Used for admission, acquire read-back, restore read-back, recovery and the 1-second poll (all go through `readDisabled`). After a write, the backend waits up to 2 s (40 × 50 ms) for the registry to show it, because powerd applies the preference after `pmset` exits; the caller's read-back still decides.
+- [x] T003 Tests: `registryReadBackReplacesPMSetTextAndWaitsForTheWrite` (no `pmset -g`, lag waited for, missing key throws, a value that never arrives fails closed); the `decodeDisabled` tests stay.
 
 ## Phase 2 — Revert detection (FR-002, D3, D4)
 
-- [ ] T010 In renewal, read back for mechanisms that report one. If an acknowledged enable now reads off, end the lease with `sleepSettingReverted`, journal the restore as done elsewhere, and do not write.
-- [ ] T011 Reason text in English and Vietnamese, menu, Activity, `camlid status`, `camlid commands` refusal list, and a safety notification.
-- [ ] T012 Tests with a fake clock: revert detected at the next renewal, no second write, Strict unchanged.
+- [x] T010 Already in place: `poll()` every second, `overrideChanged`, no second write (restore only writes 0).
+- [x] T011 Already in place: reason text in English and Vietnamese ("Another app changed the sleep setting…").
+- [x] T012 Already covered by existing `PowerServiceTests`.
 
 ## Phase 3 — Diagnostics and checks (FR-004, SC-002, SC-003)
 
-- [ ] T020 `camlid diagnose` and the Sleep diagnostics window show the registry and `pmset -g` values side by side.
-- [ ] T021 Attended check SC-002 on this Mac, recorded here. A second Mac (SC-003) when one is available.
+- [x] T020 `camlid diagnose` and the Sleep diagnostics window: the registry value is read next to `pmset -g`; it covers a missing row, wins when both exist, and `globalSettingMismatch` reports a disagreement (`registryValueCoversAMissingRowAndMismatchIsReported`).
+- [ ] T021 Attended: SC-002 on this Mac after the helper is reinstalled with this build (the change is in the helper), and SC-003 on a second Mac when one is available.

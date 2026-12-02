@@ -521,6 +521,40 @@ final class Fixture {
         let failed = PMSetBackend { _ in PMSetResult(status: 1, output: Data()) }
         #expect(throws: PMSetFailure.exit(1)) { try failed.setDisabled(true) }
     }
+
+    /// Spec 033: the registry is the read-back; `pmset -g` is not run; a lagging registry is waited for, bounded.
+    @Test func registryReadBackReplacesPMSetTextAndWaitsForTheWrite() throws {
+        var commands: [PMSetCommand] = []
+        var registry = false
+        var readsUntilApplied = 3
+        let backend = PMSetBackend(execute: { command in
+            commands.append(command)
+            if command == .enable { readsUntilApplied = 3 }
+            return PMSetResult(status: 0, output: Data())
+        }, read: {
+            if readsUntilApplied > 0 { readsUntilApplied -= 1 } else { registry = true }
+            return registry
+        })
+        var waits = 0
+        backend.settle = { waits += 1 }
+        try backend.setDisabled(true)
+        #expect(try backend.readDisabled())
+        #expect(commands == [.enable])
+        #expect(waits == 3)
+
+        struct Missing: Error {}
+        let missing = PMSetBackend(execute: { _ in PMSetResult(status: 0, output: Data()) }, read: { throw Missing() })
+        missing.settle = {}
+        #expect(throws: Missing.self) { try missing.readDisabled() }
+        try missing.setDisabled(true)   // the write succeeds; only the caller's read-back fails, closed
+
+        var never = 0
+        let stuck = PMSetBackend(execute: { _ in PMSetResult(status: 0, output: Data()) }, read: { false })
+        stuck.settle = { never += 1 }
+        try stuck.setDisabled(true)
+        #expect(never == PMSetBackend.settleSteps)
+        #expect(try !stuck.readDisabled())
+    }
 }
 
 @Suite struct HelperLaunchModeTests {

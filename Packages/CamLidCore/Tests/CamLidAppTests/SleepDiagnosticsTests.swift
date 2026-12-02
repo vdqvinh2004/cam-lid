@@ -44,6 +44,17 @@ struct SleepDiagnosticsTests {
         let zeroFlags = SleepDiagnosticReader.powerCategories(settings: " SleepDisabled 0", assertions: "Kernel Assertions: 0x0=0")
         #expect(zeroFlags.coverage["kernel"] == .complete && zeroFlags.blockers.isEmpty)
     }
+    /// Spec 033 FR-004: the registry value covers a `pmset -g` without the row, wins when both exist, and a
+    /// disagreement is reported.
+    @Test func registryValueCoversAMissingRowAndMismatchIsReported() {
+        let rowless = SleepDiagnosticReader.powerCategories(settings: "new format", assertions: "", registry: true)
+        #expect(rowless.coverage["global"] == .complete && rowless.blockers.map(\.source) == ["IORegistry"])
+        #expect(!rowless.errors.contains("globalSettingUnknown"))
+        let mismatch = SleepDiagnosticReader.powerCategories(settings: " SleepDisabled 1", assertions: "", registry: false)
+        #expect(mismatch.errors.contains("globalSettingMismatch") && mismatch.blockers.isEmpty)
+        let agree = SleepDiagnosticReader.powerCategories(settings: " SleepDisabled 0", assertions: "", registry: false)
+        #expect(!agree.errors.contains("globalSettingMismatch"))
+    }
     @Test @MainActor func savedModeIsNotAnActiveSessionAndDiagnosisUsesSameSnapshot() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
         let app = fixture.makeCoordinator()

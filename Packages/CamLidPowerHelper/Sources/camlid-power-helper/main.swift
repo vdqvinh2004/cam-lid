@@ -53,7 +53,8 @@ if launchMode == .recovery || launchMode == .release {
     do {
         let storage = try HelperStorage(name: "CamLidPowerHelper", holdsHelperLock: false)
         let runner = NativePMSetRunner()
-        let service = PowerLeaseService(backend: PMSetBackend(execute: runner.execute), store: storage.journal,
+        let service = PowerLeaseService(backend: PMSetBackend(execute: runner.execute,
+            read: NativeHelperEnvironment.globalSleepDisabled), store: storage.journal,
             bootID: try NativeHelperEnvironment.bootID(), clock: { NativeHelperEnvironment.now },
             safety: NativeHelperEnvironment.safety, strict: ClamshellBitMechanism())
         service.log = logLine
@@ -83,7 +84,7 @@ do {
             clock: { NativeHelperEnvironment.now }, safety: NativeHelperEnvironment.safety)
     } else {
         let runner = NativePMSetRunner()
-        let backend = PMSetBackend(execute: runner.execute)
+        let backend = PMSetBackend(execute: runner.execute, read: NativeHelperEnvironment.globalSleepDisabled)
         controller = PowerLeaseService(backend: backend, store: storage.journal,
             bootID: try NativeHelperEnvironment.bootID(), clock: { NativeHelperEnvironment.now },
             safety: NativeHelperEnvironment.safety, strict: ClamshellBitMechanism())

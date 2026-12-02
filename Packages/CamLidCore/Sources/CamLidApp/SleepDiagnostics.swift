@@ -90,7 +90,7 @@ public final class SleepDiagnosticReader: @unchecked Sendable {
                 maximumBytes: 65_536 - settings.count)
             guard settings.count + assertions.count <= 65_536 else { throw OrcaPollError.tooLarge }
             return Self.powerCategories(settings: String(decoding: settings, as: UTF8.self),
-                assertions: String(decoding: assertions, as: UTF8.self))
+                assertions: String(decoding: assertions, as: UTF8.self), registry: Self.registrySleepDisabled())
         })
     }
     init(timeout: Double, nativeReader: @escaping @Sendable () -> SleepDiagnosticsSnapshot,
@@ -136,14 +136,30 @@ public final class SleepDiagnosticReader: @unchecked Sendable {
             }
         }
     }
-    static func powerCategories(settings: String, assertions: String) -> DiagnosticSnapshot {
+    /// The root domain's `SleepDisabled`, the value the helper reads back (spec 033); nil when missing or unreadable.
+    static func registrySleepDisabled() -> Bool? {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return nil }
+        defer { IOObjectRelease(root) }
+        guard let value = IORegistryEntryCreateCFProperty(root, "SleepDisabled" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue(), CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
+        return CFBooleanGetValue(unsafeDowncast(value, to: CFBoolean.self))
+    }
+
+    /// `registry` wins when both are read (it is what the helper reads back); a disagreement is reported, and a
+    /// `pmset -g` without the row is no longer unknown when the registry has the value (spec 033 FR-004).
+    static func powerCategories(settings: String, assertions: String, registry: Bool? = nil) -> DiagnosticSnapshot {
         var result = DiagnosticSnapshot(coverage: ["global": .unavailable, "kernel": .unavailable, "preventing": .unavailable])
         let settingsLines = settings.split(separator: "\n")
+        var pmsetValue: Bool?
         if let line = settingsLines.first(where: { $0.split(whereSeparator: \.isWhitespace).first == "SleepDisabled" }),
-           let value = line.split(whereSeparator: \.isWhitespace).last, ["0", "1"].contains(value) {
+           let value = line.split(whereSeparator: \.isWhitespace).last, ["0", "1"].contains(value) { pmsetValue = value == "1" }
+        if let registry, let pmsetValue, registry != pmsetValue { result.errors.append("globalSettingMismatch") }
+        if let disabled = registry ?? pmsetValue {
             result.coverage["global"] = .complete
-            if value == "1" { result.blockers.append(DiagnosticBlocker(id: "global-sleepDisabled", type: "SleepDisabled",
-                effect: .global, source: "pmset", explanation: tr("System-wide sleep is disabled. CamLid does not change this setting."))) }
+            if disabled { result.blockers.append(DiagnosticBlocker(id: "global-sleepDisabled", type: "SleepDisabled",
+                effect: .global, source: registry == nil ? "pmset" : "IORegistry",
+                explanation: tr("System-wide sleep is disabled. CamLid does not change this setting."))) }
         } else { result.errors.append("globalSettingUnknown") }
         if let line = settingsLines.first(where: { $0.split(whereSeparator: \.isWhitespace).first == "sleep" }) {
             let text = String(line)
