@@ -63,6 +63,23 @@ public enum PolicyEngine {
             return PolicyDecision(state: state, reasons: reasons, session: updated)
         }
 
+        // Spec 040: a paused session holds nothing, so safety is not checked until it resumes. The Timed end still
+        // applies: a pause that reaches it ends the session (D3). At the pause end the checks below decide (D2).
+        if updated.paused {
+            if let cap = updated.capDeadlineMonotonic, nowMonotonic >= cap {
+                updated.paused = false; updated.pausedUntilMonotonic = nil
+                updated.graceDeadlineMonotonic = nil
+                return transition(.expired, reasons: ["capReached"])
+            }
+            if let until = updated.pausedUntilMonotonic, nowMonotonic >= until {
+                updated.paused = false; updated.pausedUntilMonotonic = nil
+                // A resumed session starts from ready: work or a Timed request takes the holds again.
+                if updated.effectiveState != .ready { updated.effectiveState = .ready; updated.stateRevision += 1 }
+            } else {
+                updated.graceDeadlineMonotonic = nil
+                return transition(.ready, reasons: ["paused"])
+            }
+        }
         // Recovery conflict outranks everything except active safety (safety first).
         // Sensors read as unknown for a moment after a wake (trial 8). While nothing is held, missing readings
         // only block holding; they do not latch a stop the owner must clear by hand.

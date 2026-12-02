@@ -21,6 +21,11 @@ public protocol MenuBarActions: AnyObject {
 var menuBarAutoAvailable: Bool { get }
     var menuBarCanStop: Bool { get }
     var menuBarActiveMode: RequestedMode? { get }
+    /// Spec 040.
+    var menuBarPaused: Bool { get }
+    var menuBarCanPause: Bool { get }
+    func menuBarPause(minutes: Int?)
+    func menuBarResume()
 }
 
 /// Render model for the menu-bar item. Fed by Core types (EffectiveState);
@@ -33,6 +38,10 @@ public extension MenuBarActions {
     func menuBarOpenUpdates() {}
     func menuBarShowWelcome() {}
     func menuBarStartTimedProtection() {}
+    var menuBarPaused: Bool { false }
+    var menuBarCanPause: Bool { false }
+    func menuBarPause(minutes: Int?) {}
+    func menuBarResume() {}
 }
 
 public struct MenuBarStatus: Sendable, Equatable {
@@ -400,6 +409,24 @@ public final class MenuBarController: NSObject {
         timed.state = Self.isTimedActive(actions?.menuBarActiveMode) ? .on : .off
         menu.addItem(timed)
 
+        // Spec 040: Resume while paused; otherwise Pause with its three lengths while a session runs.
+        if actions?.menuBarPaused == true {
+            let resume = NSMenuItem(title: tr("Resume"), action: #selector(didSelectResume), keyEquivalent: "")
+            resume.target = self
+            menu.addItem(resume)
+        } else if actions?.menuBarCanPause == true {
+            let pause = NSMenuItem(title: tr("Pause"), action: nil, keyEquivalent: "")
+            let lengths = NSMenu()
+            for (title, minutes) in [(tr("For 30 Minutes"), 30), (tr("For 1 Hour"), 60), (tr("Until Resumed"), 0)] {
+                let item = NSMenuItem(title: title, action: #selector(didSelectPause(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = minutes
+                lengths.addItem(item)
+            }
+            pause.submenu = lengths
+            menu.addItem(pause)
+        }
+
         menu.addItem(.separator())
 
         // MASTER Quick Options: Settings…; Activity Log…; separator; Quit.
@@ -454,6 +481,8 @@ public final class MenuBarController: NSObject {
     @objc private func didSelectStartTimed() {
         if Self.isTimedActive(actions?.menuBarActiveMode) { actions?.menuBarStopProtection() } else { actions?.menuBarStartTimedProtection() }
     }
+    @objc private func didSelectPause(_ sender: NSMenuItem) { actions?.menuBarPause(minutes: sender.tag == 0 ? nil : sender.tag) }
+    @objc private func didSelectResume() { actions?.menuBarResume() }
     @objc private func didSelectSettings() { actions?.menuBarOpenSettings() }
     @objc private func didSelectActivityLog() { actions?.menuBarOpenActivityLog() }
     @objc private func didSelectQuit() { actions?.menuBarQuit() }

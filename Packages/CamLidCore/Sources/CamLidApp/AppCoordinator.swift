@@ -95,7 +95,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var terminationConfirmed = false
     private var terminationDeferredHistory: [StoredTransition] = []
 
-    private(set) var session: ProtectionSession?
+    /// Set only here and in `AppCoordinator+Pause.swift`.
+    var session: ProtectionSession? {
+        didSet { if oldValue?.id != session?.id { sessionReplaced(old: oldValue) } }
+    }
+    /// Spec 040: the running session's totals, and why it ends when the code that ends it knows better than its state.
+    var sessionTally: SessionTally?
+    var sessionEndReason: String?
+    var lastTallySave = -Double.infinity
     private var sessionBatteryDeadline: Double?
     private var sessionTimerMinutes: Int?
     private var sessionSleepDelayMinutes: Int?
@@ -371,6 +378,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         menuBar.onOpenOptions = { [weak self] in self?.utilityUI?.send(.closeDashboard) }
         menuBar.install()
         record(category: .configuration, newState: .ready, reasons: ["appLaunched"])
+        recoverSessionSummary()
         refresh()
         workspaceObservers = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification].map {
             NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] note in
@@ -494,6 +502,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     public func menuBarStopProtection() {
         guard session != nil, !terminationFlowActive else { return }
         record(category: .stateTransition, newState: .ready, reasons: ["sessionStopped"])
+        sessionEndReason = "sessionStopped"
         session = nil
         refresh()
     }
@@ -540,6 +549,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// disconnects (G2 trial 3), so quitting with a held lease is safe; the outcome names what happened.
     @discardableResult
     func releaseHoldForQuit() -> String {
+        if session != nil { writeSessionSummary(endReason: sessionEndReason ?? "appQuit") }
         let held = holdReconciler.status == .held || holdReconciler.status == .acquiring
         holdTransport?.close()
         keepAwake.release()
@@ -656,9 +666,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
 
     // MARK: - Live evaluation
 
-    private func uptime() -> Double { ContinuousTime.now }
+    func uptime() -> Double { ContinuousTime.now }
 
-    private func currentHealth() -> HealthSnapshot {
+    func currentHealth() -> HealthSnapshot {
         if let healthReader { return healthReader() }
         // Live read-only sensors where they exist (battery/thermal/display);
         // lid has a separate timestamp and CPU a separate interval sampler.
@@ -1011,6 +1021,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 lifetimeCompletionSuppressed: lifetime?.suppressesAutoCompletion ?? hasLifetimeRules,
                 nowMonotonic: now)
             let changed = decision.state != active.effectiveState
+            let resumed = active.paused && !decision.session.paused && decision.state != .expired
             graceUnclear = decision.reasons.contains("workUncertain")
             active = decision.session
             session = active
@@ -1021,6 +1032,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                         : decision.state == .expired ? .capExpiry : .stateTransition,
                     newState: decision.state, reasons: decision.reasons)
             }
+            if resumed {
+                record(category: .stateTransition, newState: decision.state, reasons: ["sessionResumed", "pauseEnded"])
+                endIfResumeRefused()
+            }
+            observeSessionTally(health: health, badges: badges, now: now)
         }
         driveHold(now: now)
         displayChoice.observe(sessionActive: session != nil, displaySleepAllowed: config.displaySleepAllowed)
@@ -1218,6 +1234,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if agents.lastRejection == "enrollmentFull" { return tr("Agent capacity reached: 20 holding tasks are already tracked.") }
         if agents.lastRejection == "retirementHistoryFull" { return tr("Detection history full; new agent evidence is unavailable.") }
         if session == nil { return Self.noSessionReason }
+        if let paused = pausedText(now: uptime()) { return paused }
         if !signal.reasons.isEmpty { return Self.safetyReasonText(signal.reasons) }
         if session?.requestedMode == .auto, !musicHolding.isEmpty { return Self.musicReasonText(musicHolding) }
         if session?.requestedMode == .auto, !anyAudioNames.isEmpty { return Self.audioReasonText(anyAudioNames) }
@@ -1349,6 +1366,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .timerDuration(let minutes, let revision): changeTimerDuration(minutes, expectedRevision: revision)
         case .sleepDelay(let minutes, let revision): changeSleepDelay(minutes, expectedRevision: revision)
         case .stop: menuBarStopProtection()
+        case .pause(let minutes): pauseSession(minutes: minutes)
+        case .resume: _ = resumeSession()
         case .sleepDiagnostics: menuBarOpenSleepDiagnostics()
         case .activity: showActivityLog()
         case .reloadHistory: showActivityLog(show: false)
@@ -1450,7 +1469,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             sleepDelayMinutes: active == nil ? nil : sessionSleepDelayMinutes,
             keepingAwakeWithLidOpen: state == .protected && !holdReconciler.leaseVerified(now: now)
                 && keepAwake.verified && health?.lidState == .open,
-            playingMusic: MusicSource.allCases.filter { musicHolding.contains($0) })
+            playingMusic: MusicSource.allCases.filter { musicHolding.contains($0) },
+            pausedText: pausedText(now: now), canPause: menuBarCanPause)
         return data
     }
 
@@ -2071,7 +2091,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 }
                 object["health"] = health
             }
-            if let session { object["session"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) }
+            if let session {
+                var sessionObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as! [String: Any]
+                // Spec 040: the wall-clock end of a timed pause, and the line the menu shows.
+                sessionObject["pausedUntil"] = session.pausedUntilMonotonic
+                    .map { ISO8601DateFormatter().string(from: Date().addingTimeInterval(max(0, $0 - uptime()))) } as Any? ?? NSNull()
+                sessionObject["pausedText"] = pausedText(now: uptime()) as Any? ?? NSNull()
+                object["session"] = sessionObject
+            }
             object["tasks"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(allObservedTasks(now: uptime())))
             for (key, value) in controlStatusFields() { object[key] = value }
             result = CLIResult(json: String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self), exitCode: 0)
@@ -2357,7 +2384,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         outcomeNotifications.configure(categories: candidate.notificationCategories ?? [])
         if changedLogin { loginItem.apply(candidate.launchAtLogin) }
         if config.mode == .off, session != nil {
-            record(category: .stateTransition, newState: .off, reasons: ["modeOff"]); session = nil
+            record(category: .stateTransition, newState: .off, reasons: ["modeOff"]); sessionEndReason = "modeOff"; session = nil
         } else if var active = session, active.requestedMode != config.mode {
             sessionTimerMinutes = config.timedDurationMinutes == 0
                 ? 0 : min(config.timedDurationMinutes, timerMaximumMinutes(now: uptime()))
@@ -2426,15 +2453,17 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
 
     // MARK: - History
 
-    private func record(category: ActivityCategory, newState: EffectiveState, reasons: [String]) {
+    func record(category: ActivityCategory, newState: EffectiveState, reasons: [String],
+                summary: SessionSummary? = nil, sessionID: String? = nil) {
         // A duplicate UI owns neither the control authority nor shared history.
         guard !authorityUnavailable, !terminationConfirmed else { return }
         guard let transition = try? StoredTransition(
-            sessionID: session?.id,
+            sessionID: sessionID ?? session?.id,
             stateRevision: (session?.stateRevision ?? 0),
             category: category, previousState: lastReportedState, newState: newState,
             reasonCodes: reasons,
-            healthSummary: latestHealth.map(HealthSummary.from) ?? .unknown)
+            healthSummary: latestHealth.map(HealthSummary.from) ?? .unknown,
+            summary: summary)
         else { return }
         if terminationHistorySealed {
             // Preserve transitions on Keep Open. Normal quit never claims a

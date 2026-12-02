@@ -82,6 +82,12 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
   then the SMC battery keys, all without administrator rights. A Mac with none of them keeps closed lid, protected by
   macOS thermal state only; Settings › Closed Lid › Details and `camlid status` (`health.heatProtection`) say which.
   If the chosen sensor stops answering with the lid closed, the session stops. The helper does not apply this rule yet.
+- **Pause** (Dashboard, status menu, `camlid pause`): for 30 minutes, 1 hour or until resumed, the session holds
+  nothing, so the Mac sleeps as usual. It resumes by itself at the end (after a wake if the Mac slept), only if a start
+  would be allowed then. A pause does not extend a Timed session.
+- **Session summary.** When a session ends, Activity gets one row: mode, duration, time with the lid closed, battery
+  used (on battery), agents seen, pauses and why it ended. A session cut short by a crash gets its row at the next
+  launch, marked "ended by recovery".
 - **When a session ends with the lid closed, the Mac sleeps** (unless an external display is connected).
 - **Lid open.** A session keeps the Mac awake while the lid is open, through a verified power assertion, without the
   helper. The closed-lid option still needs the helper.
@@ -162,6 +168,8 @@ camlid status --json            # state, agents, health, helper lease
 camlid start --mode auto        # same path as the Dashboard; refuses with a reason code
 camlid start --mode timed --duration 45m --replace   # switch a running session; durations need a unit
 camlid session duration 2h      # change a running Timed session's timer
+camlid pause --for 30m          # hold nothing for 30m or 1h (or --until-resumed); the Timed end does not move
+camlid resume                   # hold again, if a start would be allowed now
 camlid run -- make build        # keeps the Mac awake while this command runs; needs CamLid running
 camlid stop
 camlid config get --json

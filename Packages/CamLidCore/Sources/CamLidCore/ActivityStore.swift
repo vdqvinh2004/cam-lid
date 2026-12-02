@@ -32,6 +32,8 @@ public struct StoredTransition: Sendable, Codable, Equatable {
     public let healthSummary: HealthSummary
     /// Present on session-ending transitions; preserved through export/delete filters.
     public let cleanupOutcome: CleanupOutcome?
+    /// Spec 040: present only on the one `.summary` record written when a session ends.
+    public let summary: SessionSummary?
 
     public init(
         id: UUID = UUID(),
@@ -44,9 +46,11 @@ public struct StoredTransition: Sendable, Codable, Equatable {
         reasonCodes: [String] = [],
         providerKind: String? = nil,
         healthSummary: HealthSummary = .unknown,
-        cleanupOutcome: CleanupOutcome? = nil
+        cleanupOutcome: CleanupOutcome? = nil,
+        summary: SessionSummary? = nil
     ) throws(ValidationError) {
         if let sessionID { try validateID(sessionID) }
+        for agent in summary?.agents ?? [] { try validateString(agent) }
         for code in reasonCodes { try validateString(code) }
         if let providerKind { try validateString(providerKind) }
         self.schemaVersion = Self.currentSchemaVersion
@@ -61,6 +65,7 @@ public struct StoredTransition: Sendable, Codable, Equatable {
         self.providerKind = providerKind
         self.healthSummary = healthSummary
         self.cleanupOutcome = cleanupOutcome
+        self.summary = summary
     }
 
     /// Approximate persisted size, used for the 20 MiB rotation bound.
@@ -78,6 +83,76 @@ public enum ActivityCategory: String, Sendable, Codable, CaseIterable {
     case recovery
     case enrollment
     case configuration
+    /// Spec 040: one row per ended session.
+    case summary
+}
+
+/// Spec 040 D4: what one session did, written once when it ends. Counts and provider display names only.
+public struct SessionSummary: Sendable, Codable, Equatable {
+    public var mode: RequestedMode
+    public var startedAt: Date
+    public var endedAt: Date
+    public var durationSeconds: Int
+    public var lidClosedSeconds: Int
+    /// Percent at start and end, only while on battery (nil on AC or unknown).
+    public var batteryStartPercent: Int?
+    public var batteryEndPercent: Int?
+    public var agents: [String]
+    public var pauses: Int
+    /// The reason the session ended (`sessionStopped`, `capReached`, a safety code, …, or `endedByRecovery`).
+    public var endReason: String
+
+    public init(mode: RequestedMode, startedAt: Date, endedAt: Date, durationSeconds: Int, lidClosedSeconds: Int = 0,
+                batteryStartPercent: Int? = nil, batteryEndPercent: Int? = nil, agents: [String] = [], pauses: Int = 0,
+                endReason: String) {
+        self.mode = mode; self.startedAt = startedAt; self.endedAt = endedAt; self.durationSeconds = durationSeconds
+        self.lidClosedSeconds = lidClosedSeconds; self.batteryStartPercent = batteryStartPercent
+        self.batteryEndPercent = batteryEndPercent; self.agents = agents; self.pauses = pauses; self.endReason = endReason
+    }
+}
+
+/// Spec 040: the running totals of one session, kept by the app while it runs and turned into its summary at the end.
+public struct SessionTally: Sendable, Codable, Equatable {
+    public let sessionID: String
+    public let mode: RequestedMode
+    public let startedAt: Date
+    public private(set) var lastObservedAt: Date
+    public private(set) var lidClosedSeconds: Double = 0
+    public private(set) var batteryStartPercent: Int?
+    public private(set) var batteryEndPercent: Int?
+    public private(set) var agents: [String] = []
+    public private(set) var pauses = 0
+    private var lastMonotonic: Double
+    private var lidClosed = false
+
+    public init(sessionID: String, mode: RequestedMode, startedAt: Date, monotonic: Double) {
+        self.sessionID = sessionID; self.mode = mode; self.startedAt = startedAt
+        lastObservedAt = startedAt; lastMonotonic = monotonic
+    }
+
+    /// One refresh: the lid time since the last one counts as closed only if the lid was closed then and now.
+    public mutating func observe(health: HealthSnapshot, workingAgents: [String], date: Date, monotonic: Double) {
+        let elapsed = monotonic - lastMonotonic
+        let closed = health.lidState == .closed
+        if lidClosed, closed, elapsed.isFinite, elapsed > 0 { lidClosedSeconds += elapsed }
+        lidClosed = closed
+        lastMonotonic = monotonic
+        lastObservedAt = date
+        if health.powerSource == .battery, let percent = health.batteryPercent.map({ Int($0.rounded()) }) {
+            if batteryStartPercent == nil { batteryStartPercent = percent }
+            batteryEndPercent = percent
+        }
+        for agent in workingAgents where !agents.contains(agent) && agents.count < 16 { agents.append(agent) }
+    }
+
+    public mutating func paused() { pauses += 1 }
+
+    public func summary(endedAt: Date, endReason: String) -> SessionSummary {
+        SessionSummary(mode: mode, startedAt: startedAt, endedAt: endedAt,
+                       durationSeconds: max(0, Int(endedAt.timeIntervalSince(startedAt).rounded())),
+                       lidClosedSeconds: Int(lidClosedSeconds.rounded()), batteryStartPercent: batteryStartPercent,
+                       batteryEndPercent: batteryEndPercent, agents: agents.sorted(), pauses: pauses, endReason: endReason)
+    }
 }
 
 /// Session-end cleanup result. Mirrors the lease restoreOutcome vocabulary
@@ -141,6 +216,7 @@ public struct RedactedTransition: Sendable, Codable, Equatable {
     public let providerKind: String?
     public let healthSummary: HealthSummary
     public let cleanupOutcome: CleanupOutcome?
+    public var summary: SessionSummary? = nil
 }
 
 /// Receipt for a delete operation. Returned to the caller (CLI/app), NOT
@@ -363,7 +439,8 @@ public struct ActivityStore: Sendable {
             reasonCodes: record.reasonCodes,
             providerKind: record.providerKind,
             healthSummary: record.healthSummary,
-            cleanupOutcome: record.cleanupOutcome
+            cleanupOutcome: record.cleanupOutcome,
+            summary: record.summary
         )
     }
 

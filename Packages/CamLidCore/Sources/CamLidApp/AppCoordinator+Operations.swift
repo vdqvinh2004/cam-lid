@@ -41,6 +41,10 @@ extension AppCoordinator {
         switch spec.name {
         case "session duration": return sessionDurationOperation(options)
         case "session sleep-delay": return sessionSleepDelayOperation(options)
+        case "pause": return pauseOperation(options)
+        case "resume":
+            if case .failure(let failure) = resumeSession() { return CLIReply.refused("resume", reason: failure.rawValue) }
+            return CLIReply.done("resume", changed: true, ["state": session?.effectiveState.rawValue ?? "off"])
         case "logs list": return await logsListOperation(options)
         case "logs delete": return await logsDeleteOperation(options)
         case "music list": return CLIReply.read("musicList", ["sources": MusicSource.allCases.map(musicObject)])
@@ -87,6 +91,23 @@ extension AppCoordinator {
         case .success(let adjust):
             return CLIReply.done(command, changed: adjust.changed,
                 ["durationSeconds": adjust.minutes * 60, "capApplied": adjust.capApplied, "revision": revision])
+        }
+    }
+
+    private func pauseOperation(_ options: CLIOptions) -> CLIResult {
+        let until = options.flags["until-resumed"] != nil
+        guard until != (options.flags["for"] != nil) else { return CLIReply.refused("pause", reason: "invalidOptions") }
+        var minutes: Int?
+        if let raw = options.flags["for"] {
+            guard case .success(.minutes(let value)) = DurationText.parse(raw, allowInfinite: false),
+                  Self.pauseChoices.contains(value) else {
+                return CLIReply.refused("pause", reason: "invalidDuration", detail: raw, hint: "Pause takes --for 30m, --for 1h or --until-resumed.")
+            }
+            minutes = value
+        }
+        switch pauseSession(minutes: minutes) {
+        case .failure(let failure): return CLIReply.refused("pause", reason: failure.rawValue)
+        case .success(let seconds): return CLIReply.done("pause", changed: true, ["pausedSeconds": seconds.map { Int($0) } as Any? ?? NSNull()])
         }
     }
 

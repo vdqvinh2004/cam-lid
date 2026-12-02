@@ -355,7 +355,8 @@ public struct ActivityLogView: View {
                             .help(activityDateString(record.timestamp))
                     }
                     // A second line only when it says something the title doesn't.
-                    let detail = record.reasonCodes.map(ActivityPresentation.readableReason).joined(separator: ", ")
+                    let detail = record.summary.map(ActivityPresentation.summaryText)
+                        ?? record.reasonCodes.map(ActivityPresentation.readableReason).joined(separator: ", ")
                     if ![ActivityCategory.configuration, .enrollment].contains(record.category),
                        ActivityPresentation.agentState(record) == nil, detail != ActivityPresentation.title(record) {
                         Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -395,6 +396,7 @@ enum ActivityPresentation {
         case .recovery: tr("Recovery")
         case .enrollment: tr("Agent activity")
         case .configuration: tr("Settings & sensors")
+        case .summary: tr("Session summaries")
         }
     }
     /// Hidden by default: sensor availability flips, and the per-poll agent checks older builds recorded.
@@ -434,9 +436,27 @@ enum ActivityPresentation {
         case .recovery: return "arrow.counterclockwise"
         case .enrollment: return "person.2"
         case .configuration: return "slider.horizontal.3"
+        case .summary: return "list.bullet.rectangle"
         }
     }
+
+    /// Spec 040: "Auto · 1h 12m · lid closed 48m · battery 80% → 62% · Claude Code · 1 pause · Stopped".
+    static func summaryText(_ summary: SessionSummary) -> String {
+        func duration(_ seconds: Int) -> String {
+            seconds >= 3_600 ? trf("%lldh %lldm", seconds / 3_600, seconds % 3_600 / 60) : trf("%lld min", seconds / 60)
+        }
+        var parts = [summary.mode == .manual ? tr("Timed") : tr(summary.mode.rawValue.capitalized), duration(summary.durationSeconds)]
+        if summary.lidClosedSeconds >= 60 { parts.append(trf("lid closed %@", duration(summary.lidClosedSeconds))) }
+        if let start = summary.batteryStartPercent, let end = summary.batteryEndPercent {
+            parts.append(trf("battery %lld%% → %lld%%", start, end))
+        }
+        if !summary.agents.isEmpty { parts.append(summary.agents.joined(separator: ", ")) }
+        if summary.pauses > 0 { parts.append(summary.pauses == 1 ? tr("1 pause") : trf("%lld pauses", summary.pauses)) }
+        parts.append(readableReason(summary.endReason))
+        return parts.joined(separator: " · ")
+    }
     static func title(_ record: StoredTransition) -> String {
+        if record.summary != nil { return tr("Session summary") }
         if let agent = agentState(record) { return agent }
         if ![ActivityCategory.configuration, .enrollment].contains(record.category),
             let previous = record.previousState, previous != record.newState {
@@ -469,6 +489,13 @@ enum ActivityPresentation {
         case "lidAvailabilityChanged": return tr("Lid reading availability changed")
         case "temperatureAvailabilityChanged": return tr("Temperature availability changed")
         case "batteryFloor": return tr("Battery below minimum")
+        case "sessionPaused": return tr("Session paused")
+        case "sessionResumed": return tr("Session resumed")
+        case "paused": return tr("Paused")
+        case "resumeRefused": return tr("Resume refused")
+        case "pauseEnded": return tr("Pause ended")
+        case "sessionSummary": return tr("Session summary")
+        case "endedByRecovery": return tr("Ended by recovery at the next launch")
         case "batteryHot": return tr("Battery too hot with the lid closed")
         case "batteryCooling": return tr("Battery still cooling after a heat stop")
         case "batteryTemperatureUnknown": return tr("Battery temperature unavailable")

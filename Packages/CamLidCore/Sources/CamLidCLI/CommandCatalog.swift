@@ -80,6 +80,15 @@ public enum CommandCatalog {
              results: ["accepted", "changed", "durationSeconds", "capApplied", "revision"],
              refusals: ["noTimedSession", "durationUnitRequired", "invalidDuration", "invalidRevision", "revisionConflict",
                         "settingsPending", "applicationTerminating", "appUnavailable"]),
+        spec("pause", "Pause the running session: nothing is held, so the Mac sleeps as usual. The Timed end does not move.",
+             "camlid pause --for <30m|1h> | --until-resumed", mutates: true,
+             flags: [flag("for", "30m|1h", "Pause for 30 minutes or 1 hour, then resume."),
+                     flag("until-resumed", nil, "Pause until `camlid resume`.")],
+             results: ["accepted", "changed", "pausedSeconds"],
+             refusals: ["noSession", "sessionStopped", "invalidDuration", "invalidOptions", "applicationTerminating", "appUnavailable"]),
+        spec("resume", "Resume a paused session. It holds again only if a start would be allowed now.", "camlid resume",
+             mutates: true, results: ["accepted", "changed", "state"],
+             refusals: ["noSession", "notPaused", "applicationTerminating", "appUnavailable"]),
         spec("session sleep-delay", "Change how long a running Auto session waits after its work ends. Only that session changes.",
              "camlid session sleep-delay <0m..30m> [--expectedRevision N]",
              mutates: true, positionals: ["<minutes>"],
@@ -253,7 +262,7 @@ public enum CommandCatalog {
     /// The commands the app runs through its `operate` request. Each name is one case of the app's switch, so a name here
     /// that the app did not handle would be refused as unknown, and the app's tests check that they all are handled.
     public static let operated: Set<String> = [
-        "session duration", "session sleep-delay", "logs list", "logs delete", "music list", "music set", "audio-hold",
+        "session duration", "session sleep-delay", "pause", "resume", "logs list", "logs delete", "music list", "music set", "audio-hold",
         "language get", "language set", "skill status", "skill install", "skill remove", "update status", "update check",
         "update install", "update auto", "agents enable", "agents disable", "closed-lid acknowledge-untested",
         "notifications request", "welcome status", "welcome complete", "open", "login apply", "version",

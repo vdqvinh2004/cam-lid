@@ -172,6 +172,9 @@ public struct DashboardData: Codable, Sendable, Equatable {
     public let sleepDelayMinutes: Int?
     /// Lid open, keep-awake verified and the closed-lid lease unverified: the header says so instead of Unknown.
     public let keepingAwakeWithLidOpen: Bool
+    /// Spec 040: "Paused until 14:30" while paused, nil otherwise; whether a running session may pause now.
+    public let pausedText: String?
+    public let canPause: Bool
 
     public init(
         mode: RequestedMode = .off,
@@ -200,8 +203,10 @@ public struct DashboardData: Codable, Sendable, Equatable {
         timerMinutes: Int? = nil, timerMaximumMinutes: Int? = nil, timerLimitText: String? = nil,
         sleepDelayMinutes: Int? = nil,
         keepingAwakeWithLidOpen: Bool = false,
-        playingMusic: [MusicSource] = []
+        playingMusic: [MusicSource] = [],
+        pausedText: String? = nil, canPause: Bool = false
     ) {
+        self.pausedText = pausedText; self.canPause = canPause
         self.mode = mode
         self.state = state
         self.reasonText = reasonText
@@ -271,6 +276,9 @@ public struct DashboardView: View {
     public let onCapabilityAction: ((CapabilityAction) -> Void)?
     /// Spec 027: opens the Updates window, where the install button is.
     public let onOpenUpdates: (() -> Void)?
+    /// Spec 040: pause for minutes (nil: until resumed), and resume.
+    public let onPause: ((Int?) -> Void)?
+    public let onResume: (() -> Void)?
 
     public init(data: DashboardData,
         onOpenLog: @escaping () -> Void, onClose: @escaping () -> Void,
@@ -279,7 +287,9 @@ public struct DashboardView: View {
         maximumDurationMinutes: Int = 480, sleepDelayMinutes: Int = 2,
         onSleepDelayChange: (@MainActor @Sendable (Int) -> Void)? = nil,
         onOpenAgents: (() -> Void)? = nil, onCapabilityAction: ((CapabilityAction) -> Void)? = nil,
-        onOpenUpdates: (() -> Void)? = nil) {
+        onOpenUpdates: (() -> Void)? = nil,
+        onPause: ((Int?) -> Void)? = nil, onResume: (() -> Void)? = nil) {
+        self.onPause = onPause; self.onResume = onResume
         self.data = data
         self.onOpenLog = onOpenLog; self.onClose = onClose; self.onModeChange = onModeChange
         self.durationMinutes = durationMinutes; self.onDurationChange = onDurationChange
@@ -320,6 +330,7 @@ public struct DashboardView: View {
             if !data.hasEnabledAgents { autoNeedsAgentHint }
             durationRow
             sleepDelayRow
+            pauseRow
             DashboardMetrics(metrics: data.metrics)
             agentsSection
             if let message = data.bannerMessage {
@@ -414,6 +425,28 @@ public struct DashboardView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("camlid.dashboard.timerLimit")
                 }
+            }
+        }
+    }
+
+    /// Spec 040: while paused, the end and Resume; otherwise a Pause menu with its three lengths.
+    @ViewBuilder private var pauseRow: some View {
+        if let text = data.pausedText, let onResume {
+            HStack(spacing: 8) {
+                Label(text, systemImage: "pause.circle").foregroundStyle(.secondary)
+                Spacer()
+                Button(tr("Resume"), action: onResume).accessibilityIdentifier("camlid.dashboard.resume")
+            }
+        } else if data.canPause, let onPause {
+            HStack(spacing: 8) {
+                Label(tr("Pause"), systemImage: "pause.circle").foregroundStyle(.secondary)
+                    .help(tr("Let the Mac sleep as usual for a while; the session and its settings stay"))
+                Spacer()
+                Menu(tr("Pause")) {
+                    Button(tr("For 30 Minutes")) { onPause(30) }
+                    Button(tr("For 1 Hour")) { onPause(60) }
+                    Button(tr("Until Resumed")) { onPause(nil) }
+                }.fixedSize().accessibilityIdentifier("camlid.dashboard.pause")
             }
         }
     }
@@ -524,6 +557,7 @@ public extension DashboardData {
     /// The lid-open header applies only while the closed-lid lease is unverified; a verified lease keeps "Protected".
     var showsLidOpenAwake: Bool { keepingAwakeWithLidOpen && state == .protected && !leaseVerified }
     var statusTitle: String {
+        if pausedText != nil { return tr("Paused") }
         if showsLidOpenAwake { return CamLidAccessibility.StatusStyle.keepingAwakeWithLidOpen.text }
         if presentedState == .ready, mode == .auto, sessionRunning { return tr("Waiting for agents") }
         if presentedState == .completionGrace && !powerActuationAvailable { return tr("Waiting after work") }
