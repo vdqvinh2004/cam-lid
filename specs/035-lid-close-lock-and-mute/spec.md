@@ -1,0 +1,63 @@
+# Feature Specification: Lock and optional mute when the lid closes during a closed-lid session
+
+**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 4 and 13). Lock decided by the owner on
+2026-12-02: always lock, with no setting to turn it off. Not implemented.
+
+## Goal
+
+A Mac kept awake with its lid closed is never left unlocked for the next person who opens it. Optionally, it does not
+play sound from its own speakers while closed.
+
+## Before this change
+
+- During a closed-lid session the Mac does not sleep, so "require password after sleep" may never apply. Whether macOS
+  locks the session when the lid closes and the internal panel turns off depends on the screen-lock setting. This has
+  not been checked on this Mac.
+- CamLid neither locks the screen nor changes audio output.
+
+## Evidence from other projects (their documentation, not verified here)
+
+- awake (Illyism): calls `SACLockScreenImmediate()` when `AppleClamshellState` turns closed.
+- Clamshell: optional "Password After Close", "Quiet Close" (mute on close) and "Bluetooth Off While Closed" modules.
+- KeepMacAwake: "mute on lid close", off by default, shown only on MacBooks, not applied while an external display is
+  on, and audio the user muted stays muted.
+- Keepresso: closed-lid speaker mute, restored when the lid opens.
+- Night Crew "On Call": keeps the Mac awake with the lid shut and the screen locked.
+
+## Decisions
+
+- **D1. Check first.** Record on this Mac whether the session is locked when the lid is opened after a closed-lid
+  session, with the default screen-lock setting and with "Require password: immediately". If macOS always locks, the
+  lock part of this spec only records that and adds no code.
+- **D2. Lock (owner decision).** If D1 finds the Mac can open unlocked, CamLid locks the screen as soon as it sees the
+  lid closed during a closed-lid session. There is no setting. Settings › Closed Lid says so in one line.
+- **D3. Lock mechanism.** Chosen by T002. Public API first. A private call such as `SACLockScreenImmediate` needs the
+  feasibility note that the constitution requires for undocumented mechanisms, and an unsupported-state path: if the
+  lock call fails or is missing, the closed-lid session stops and the Mac sleeps, which locks through the normal path.
+- **D4. Mute.** "Mute speakers when the lid closes" in Settings › Closed Lid, off by default. It mutes the default
+  output only when that is the built-in speakers. It is not applied while an external display is connected. When the
+  lid opens or the session ends, CamLid unmutes only if it muted and the device is still muted. *Recommended.*
+
+## Requirements
+
+- **FR-001** The lock runs within 2 seconds of the lid reading turning closed, only during a session that keeps the
+  Mac awake with the lid closed (Standard or Strict). A lid-open session is unaffected: the Mac sleeps.
+- **FR-002** Lock failure is handled as in D3 and recorded in Activity with a reason code.
+- **FR-003** Mute and unmute follow D4. Mute ownership is journaled in the app's preferences, so an unmute after a crash
+  happens at the next launch, and only if the device is still muted.
+- **FR-004** Activity records "locked on lid close" and "muted/unmuted"; no window titles or app names.
+- **FR-005** CLI parity (spec 031): `camlid config set muteOnLidClose true|false`; `camlid status` shows the lock and
+  mute state.
+
+## Success criteria
+
+- **SC-001** D1 result recorded here, with the macOS build and the screen-lock setting.
+- **SC-002** If lock code is built: on this Mac, close the lid during a Standard session, open it 1 minute later; the
+  password prompt is shown. Attended.
+- **SC-003** Mute: music playing on built-in speakers stops being audible on close and is audible again on open; with
+  headphones connected nothing changes; a mute the user set stays. Attended.
+- **SC-004** Unit tests for the ownership rule (unmute only what CamLid muted) and the external-display exclusion.
+
+## Out of scope
+
+Turning Bluetooth or Wi-Fi off. Locking when no session runs.

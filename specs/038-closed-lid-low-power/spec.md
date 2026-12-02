@@ -1,0 +1,62 @@
+# Feature Specification: Low Power Mode while closed on battery
+
+**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 8 and 18). Approved by the owner on
+2026-12-02, on by default. Not implemented.
+
+## Goal
+
+A Mac working with its lid closed on battery runs cooler and lasts longer. CamLid turns on Low Power Mode for that time
+and puts it back afterwards. It never stops a session because the user chose Low Power Mode.
+
+## Before this change (read in the code and on this Mac, 2026-12-02)
+
+- CamLid neither reads nor changes Low Power Mode.
+- Low Power Mode is a per-power-source system setting. On this Mac `pmset -g custom` shows `lowpowermode 1` under
+  Battery Power and `0` under AC Power, so the owner already uses it on battery. Writing it needs root.
+- The helper writes only `SleepDisabled` (Standard) and the clamshell bit (Strict), journaled, with read-back
+  (ADR 0001, ADR 0003).
+
+## Evidence from other projects (their documentation, not verified here)
+
+- lidsomnia: turns on Low Power Mode while the lid is closed and a hold runs on battery; turns it off when the lid opens.
+- Keepresso: closed-lid Low Power Mode, restored when the lid opens.
+- Sleepless: stops its session when the user turns on Low Power Mode (CamLid will not do that, D2).
+
+## Decisions
+
+- **D1. When (owner decision: on by default).** While a closed-lid session runs, the lid is closed, the Mac is on
+  battery and the battery-profile `lowpowermode` is 0, the helper sets it to 1. It sets it back to 0 when the lid opens,
+  the charger is connected, the session ends or the lease lapses, but only if the value is still the 1 that CamLid wrote.
+- **D2. The user's own choice.** If Low Power Mode is already on, CamLid does nothing and never turns it off. No session
+  stops because of Low Power Mode.
+- **D3. Which setting.** Only the battery profile (`pmset -b lowpowermode`). The AC profile is never touched.
+- **D4. Ownership and recovery.** The write is journaled before it happens and read back after, like `SleepDisabled`.
+  The 15-second recovery job and start-up recovery restore it if the app or the helper stopped. ADR 0008 records the
+  helper's wider allowlist: one more setting, exact values 0 and 1, no client arguments.
+- **D5. Helper reinstall.** The new request bumps the helper version. The app asks for a reinstall only when this
+  setting is on and the installed helper is older. The release notes say so.
+
+## Requirements
+
+- **FR-001** Helper request to set or clear the battery-profile Low Power Mode for the current lease only.
+- **FR-002** Journal before write and read-back after (D4). A value changed by someone else is left alone, and Activity
+  records it.
+- **FR-003** Every restore path of D1 and D4, each covered by a test.
+- **FR-004** The helper refuses the request without a live lease, and on AC.
+- **FR-005** The app applies D1 and D2. Low Power Mode is never a stop reason.
+- **FR-006** Setting "Low Power Mode while closed on battery" in Settings › Closed Lid, on by default; `camlid config`
+  key; `camlid status` shows whether CamLid turned it on.
+- **FR-007** Activity records "Low Power Mode on/off by CamLid".
+- **FR-008** README and SECURITY.md describe the extra setting the helper may change.
+
+## Success criteria
+
+- **SC-001** Helper unit tests: journal order, read-back, restore only an owned value, refusal without a lease or on AC.
+- **SC-002** App and simulator tests: on with lid closed on battery; off on lid open, AC, end; untouched when the user
+  had it on; never a stop reason.
+- **SC-003** Attended on this Mac, after setting Battery Power `lowpowermode` to 0 for the test and back afterwards:
+  close the lid on battery during a session; Low Power Mode turns on; open the lid; it turns off. Recorded here.
+
+## Out of scope
+
+The AC profile, other power settings, fan or charging control.

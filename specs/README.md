@@ -50,6 +50,20 @@ Experimental feature spec (not a milestone; no gate change):
 - [Release readiness for v0.2 (024)](024-release-readiness-v0.2/spec.md) — **Released** as v0.2.0 (2026-11-18): the risk register and the release gate. Its open items are listed in its tasks.
 - [Music hold: browsers, Spotify and Apple Music (025)](025-music-hold/spec.md) — **Released** in v0.2.0 (2026-11-18). Each source is an opt-in chip in Settings › Agents, next to the agents; Spotify is listed only when installed. Muted playback in Chromium, Spotify and Apple Music is not tested (owner decision, 2026-11-16). The probe checks of Brave, Spotify and Apple Music are done (2026-11-10).
 
+Competitor review 2026-12-02 (about 40 keep-awake apps and repos; drafts, not implemented). The owner skipped Developer ID
+notarization, Homebrew and a Remote Control mode, approved phone alerts (ntfy, Telegram) and Low Power Mode on by
+default, and chose to always lock on lid close:
+
+- [Sleep-setting read-back and revert detection (033)](033-sleep-setting-readback/spec.md) — **Draft.** Registry read-back for Standard; stop when the setting is turned off under a session.
+- [Battery heat stop with the lid closed (034)](034-battery-heat-stop/spec.md) — **Draft.** Source chain (battery sensor, then chip temperature, then thermal state); battery stop at 45 °C for 30 s; never blocks closed lid for a missing sensor.
+- [Lock and optional mute on lid close (035)](035-lid-close-lock-and-mute/spec.md) — **Draft.** Check first; always lock if macOS does not.
+- [Early warnings, clearer notifications, phone alerts (036)](036-warnings-and-phone-alerts/spec.md) — **Draft.** ntfy and Telegram, off by default; ADR 0007.
+- [Session-file writes and GPU time as activity signals (037)](037-agent-signal-accuracy/spec.md) — **Draft.** Re-measure first; local-model chips.
+- [Low Power Mode while closed on battery (038)](038-closed-lid-low-power/spec.md) — **Draft.** On by default; helper allowlist grows (ADR 0008).
+- [Shortcuts actions, URL scheme, hold for a process or until a time (039)](039-shortcuts-url-and-hold/spec.md) — **Draft.**
+- [Pause a session, per-session summary (040)](040-session-pause-and-summary/spec.md) — **Draft.**
+- [Closed lid without an administrator password (041)](041-closed-lid-without-admin/spec.md) — **Research.** Go/no-go before any product spec.
+
 Each folder contains its scoped spec/plan/tasks; supporting research/model/quickstart/checklists
 exist where applicable (012 uses the linked decision memo and runbooks). Base runtime contracts reside with M2/M3; M8 adds scoped automation extensions while consuming the existing policy/transport/backend contracts.
 The shared product spec, architecture, limitations and domain model (kept outside this repository)
