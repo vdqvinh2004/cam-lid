@@ -35,11 +35,14 @@ recovery job restores it if the helper itself is gone; and a restart clears the 
 [specs/014-persistent-helper/g2-trial.md](specs/014-persistent-helper/g2-trial.md).
 
 ## Known limits
-- Installing or reinstalling the helper asks for your administrator password, then runs CamLid's own binary as root.
-  That binary is not checked against its signature at that moment. A program running as your user that changes
-  `CamLid.app` before you approve can therefore have its code run as root. Before you install or reinstall the helper,
-  check the app with `codesign --verify --deep --strict /Applications/CamLid.app` and compare its certificate with the
-  one in the release notes (`codesign -d -r- /Applications/CamLid.app`).
+- Installing or removing the helper from Settings asks for your administrator password. As root, CamLid first copies
+  `CamLid.app` into a folder only root can write, checks the copy with the system's `codesign` against the running app's
+  own designated requirement (the release certificate, or the exact code hash of a local build), and runs the copy only
+  if it matches. A program running as your user that changes `CamLid.app` before you approve is refused before any of
+  its code runs (since 0.5.1). Two cases stay outside this check: an app that was already changed before you opened it,
+  and `sudo camlid helper install` typed in Terminal, which runs the tool as root directly. Before either, check the app
+  with `codesign --verify --deep --strict /Applications/CamLid.app` and compare its certificate with the one in the
+  release notes (`codesign -d -r- /Applications/CamLid.app`).
 - The helper trusts only the certificate it was installed with. An ad hoc build is trusted by its exact code hash, so
   each rebuild needs a reinstall.
 - The local control socket accepts commands from programs running as your user, as designed. It refuses other users.
