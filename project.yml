@@ -13,10 +13,14 @@ targets:
     deploymentTarget: "14.0"
     sources:
       - CamLidApp/AppMain.swift
+      - CamLidApp/CamLidIntents.swift
+      - CamLidApp/Localizable.xcstrings
       - CamLidApp/Assets.xcassets
     dependencies:
       - package: CamLidCore
         product: CamLidApp
+      - package: CamLidCore
+        product: CamLidCLI
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.camlid.CamLid
       INFOPLIST_FILE: CamLidApp/Info.plist

@@ -145,6 +145,7 @@ public enum Commands {
         let name = argv.isEmpty ? "commands" : parsed
         if name == "commands" || name == "help" { return CommandCatalog.listing() }
         if let refusal = CommandCatalog.check(name, options) { return refusal }
+        if name == "hold" { return CommandHold.execute(options: options, channel: channel) }
         // Only the installed app changes the shared helper; a QA copy's tool never does (see `StateLocations`).
         if !mayChangeHelper, name.hasPrefix("helper"), name != "helper status" { return fail(2, command: name, reason: "qaCopy") }
         var context = CommandContext(

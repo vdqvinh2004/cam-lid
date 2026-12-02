@@ -45,6 +45,10 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
             self.acceptingQuit = true; NSApp.terminate(nil)
         })
     }
+    /// Spec 039: macOS may give a `camlid://` URL to this process; the main process acts on it.
+    public func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { send(.openURL(url.absoluteString)) }
+    }
     public func applicationDidBecomeActive(_ notification: Notification) {
         if settingsWindow?.isVisible == true { visibilityChanged() }
     }

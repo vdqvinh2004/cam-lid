@@ -1,6 +1,6 @@
 # Feature Specification: Shortcuts actions, a `camlid://` URL scheme, and holding for a running process or until a time
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 11 and 12). Not implemented.
+**Status:** Implemented 2026-12-03, except SC-002 (attended). From the competitor review of 2026-12-02 (items 11 and 12).
 
 ## Goal
 
@@ -60,6 +60,34 @@ awake for a process that is already running, or until a clock time.
   within 10 seconds of the process exiting.
 - **SC-002** On this Mac: a Shortcuts automation "When I join Wi-Fi X → Start Auto" starts a session; `open
   camlid://stop` stops it; `camlid hold --pid $(pgrep -n make)` holds until the build ends. Recorded here.
+
+## As built (2026-12-03)
+
+- **URL (D2):** `CamLidURL.parse` (`CamLidCLI`) is the whole grammar: scheme `camlid`, no user, port, fragment or
+  path, at most 256 bytes, no repeated or valueless parameter. `start` takes only `mode`, and for Timed exactly one of
+  `minutes`, `hours` (1 to 8) or `until`; the length must be 5 to 480 minutes and at most `runCapMinutes`. Refusals:
+  `urlInvalid`, `urlUnknownAction`, `urlInvalidParameter`, `urlInvalidDuration`, `urlDurationOverLimit`. macOS gives a
+  URL to either CamLid process: the main one runs the `open-url` operation, the utility window process forwards it
+  (`UtilityUIEvent.openURL`). `camlid open-url <url>` takes the same path. A start goes through `startFromControl`
+  without `--replace` or `--closed-lid`; a refused link (parse or start) is recorded as `urlRefused` with the reason.
+  Toggle acts as ⌃⌥⌘K: stop when a session runs, else start Auto.
+- **Until (D3):** `DurationText.minutesUntil` finds the next occurrence of `HH:MM` in local time, rounds part minutes
+  up, and reads more than 480 minutes as 480; the session limit then caps it as any timer. Less than 5 minutes away is
+  `untilTooSoon`. `camlid start --until`, `camlid session duration --until`, the URL and the Shortcuts action use it.
+- **Hold (D4):** `camlid hold --pid|--parent` runs in the CLI (`CommandHold`), next to `run`. It reads the process
+  table (`sysctl KERN_PROC_PID`): owner uid, start time (tells a reused PID apart), zombie means exited. It admits as
+  `camlid hold`, renews every 10 s, polls every second, and finishes on exit or Ctrl-C/SIGTERM. ADR 0006 amendment 1.
+- **Shortcuts (D1):** `CamLidApp/CamLidIntents.swift` in the app target (macOS reads App Intents metadata from the app
+  binary): Start Auto Session, Start Timed Session (Minutes or Until), Stop Session, Adjust Session Time (± minutes,
+  as `session duration +Nm|-Nm`), Pause Session (30 minutes, 1 hour, until resumed), Resume Session, Get CamLid Status
+  (a line from `camlid status`, which now carries `session.endsAt`). Each runs the `camlid` command over the control
+  socket (`CommandLineTool.reply`), so it works whichever CamLid process runs it, and retries for about 3 s while a
+  just-launched CamLid opens its socket. Titles and dialogs are localized in `CamLidApp/Localizable.xcstrings`;
+  refusal text is the CLI's English hint. Siri phrases are English only.
+- **Source (FR-005):** `SessionSource` (`ui`, `cli`, `shortcuts`, `url`). `sessionStarted` rows carry `source:<name>`,
+  shown in Activity as "From …"; `camlid status` shows `session.source`. `camlid start --source shortcuts|url` sets
+  it; `ui` cannot be claimed from the command line.
+- **Tests:** `ShortcutsURLHoldTests` (CLI) and `URLAndSourceTests` (app).
 
 ## Out of scope
 

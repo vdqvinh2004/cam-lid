@@ -13,6 +13,15 @@ import Foundation
 // simulate read real files, event reads real stdin, and logs export writes
 // real bytes atomically (refusing overwrite without --force).
 public enum CommandLineTool {
+    /// One command against this copy's app, for Shortcuts actions (spec 039 D1): the same socket and checks as `camlid`.
+    /// It blocks on the socket, so call it off the main thread.
+    public static func reply(_ argv: [String]) -> CLIResult {
+        let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+        let locations = StateLocations.forCLI(executable: executable, controlOverride: nil)
+        return Commands.runWithRealIO(argv: argv, channel: locations.map { LocalControlChannel(directory: $0.control) as any IPCChannel },
+                                      settingsURL: locations?.settingsURL)
+    }
+
     public static func run() -> Never {
         let environment = ProcessInfo.processInfo.environment
         let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])

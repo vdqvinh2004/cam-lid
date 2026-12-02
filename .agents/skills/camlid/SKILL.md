@@ -35,12 +35,24 @@ Write durations with a unit: `45m`, `2h` or `infinite`. A bare number such as `6
 
 Example: `camlid run -- make test`
 
+## Keep a running process awake
+
+    camlid hold --pid <pid>        # a process of this user that is already running, such as a build in another terminal
+    camlid hold --parent           # from a script: the process that ran camlid
+
+- `hold` stays in the foreground until that process exits (within 10 seconds), or until Ctrl-C. The reply's `ended` is `processExited`, `interrupted` or `holdEnded` (a safety stop or the time limit, with its `reason`).
+- It uses the same Auto session and limits as `run`. A process of another user is refused with `processNotOwned`.
+- Prefer `run` for a command you start yourself.
+
 ## Keep the Mac awake for a session (only when asked)
 
     camlid start                                    # Auto
     camlid start --mode timed --duration 45m
     camlid start --mode timed --duration 45m --replace
+    camlid start --mode timed --until 18:30         # end at the next 18:30, local time
     camlid session duration 2h                      # change a running Timed session's timer
+    camlid session duration +15m                    # add to (or -15m take from) what is left
+    camlid session duration --until 18:30
     camlid session sleep-delay 5m                   # change a running Auto session's delay
     camlid stop
 

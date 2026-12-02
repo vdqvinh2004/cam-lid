@@ -10,7 +10,10 @@
 		0755EBE48DA89547576D793E /* CamLidCLI in Frameworks */ = {isa = PBXBuildFile; productRef = DE2EF5FA2893A95D392EFEF5 /* CamLidCLI */; };
 		1542FFBE8E851766FE2AE873 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B400E3C708DB8A58B6A78A8C /* main.swift */; };
 		6C006708F6368D5006CEAA93 /* CamLidApp in Frameworks */ = {isa = PBXBuildFile; productRef = 722ADDB3FC956AB9813C8912 /* CamLidApp */; };
+		779DE731ABACD0FB5442363B /* CamLidCLI in Frameworks */ = {isa = PBXBuildFile; productRef = BB64E8C35B799492FC569AAE /* CamLidCLI */; };
+		C04E0210221DF53EC5A53D79 /* CamLidIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA2FC1C76A589BC3530E5DEE /* CamLidIntents.swift */; };
 		C2D9C774E5327BAAA1427699 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 68CF5563D41618952DC2F60B /* Assets.xcassets */; };
+		DFA931D879813C33C79C5C5E /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 45B5214E6893616097E8C41E /* Localizable.xcstrings */; };
 		F58968A552C360AA462D5155 /* AppMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C22EA4963A70BEDF898AF67 /* AppMain.swift */; };
 /* End PBXBuildFile section */
 
@@ -18,8 +21,10 @@
 		0C22EA4963A70BEDF898AF67 /* AppMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMain.swift; sourceTree = "<group>"; };
 		0CC1708A4ECEC5EFCA9DD223 /* CamLid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CamLid.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D7D5469152380BE010A0513 /* camlid */ = {isa = PBXFileReference; includeInIndex = 0; path = camlid; sourceTree = BUILT_PRODUCTS_DIR; };
+		45B5214E6893616097E8C41E /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		68CF5563D41618952DC2F60B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B400E3C708DB8A58B6A78A8C /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		EA2FC1C76A589BC3530E5DEE /* CamLidIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamLidIntents.swift; sourceTree = "<group>"; };
 		EFBC03A506B4149C4107BEA4 /* CamLidCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CamLidCore; path = Packages/CamLidCore; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -37,6 +42,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6C006708F6368D5006CEAA93 /* CamLidApp in Frameworks */,
+				779DE731ABACD0FB5442363B /* CamLidCLI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -48,6 +54,8 @@
 			children = (
 				0C22EA4963A70BEDF898AF67 /* AppMain.swift */,
 				68CF5563D41618952DC2F60B /* Assets.xcassets */,
+				EA2FC1C76A589BC3530E5DEE /* CamLidIntents.swift */,
+				45B5214E6893616097E8C41E /* Localizable.xcstrings */,
 			);
 			path = CamLidApp;
 			sourceTree = "<group>";
@@ -107,6 +115,7 @@
 			name = CamLid;
 			packageProductDependencies = (
 				722ADDB3FC956AB9813C8912 /* CamLidApp */,
+				BB64E8C35B799492FC569AAE /* CamLidCLI */,
 			);
 			productName = CamLid;
 			productReference = 0CC1708A4ECEC5EFCA9DD223 /* CamLid.app */;
@@ -138,7 +147,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 				};
 			};
@@ -171,6 +180,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C2D9C774E5327BAAA1427699 /* Assets.xcassets in Resources */,
+				DFA931D879813C33C79C5C5E /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -212,6 +222,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F58968A552C360AA462D5155 /* AppMain.swift in Sources */,
+				C04E0210221DF53EC5A53D79 /* CamLidIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -458,6 +469,10 @@
 		722ADDB3FC956AB9813C8912 /* CamLidApp */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CamLidApp;
+		};
+		BB64E8C35B799492FC569AAE /* CamLidCLI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CamLidCLI;
 		};
 		DE2EF5FA2893A95D392EFEF5 /* CamLidCLI */ = {
 			isa = XCSwiftPackageProductDependency;

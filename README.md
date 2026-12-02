@@ -167,10 +167,12 @@ camlid commands                 # every command, its flags, reply fields and ref
 camlid status --json            # state, agents, health, helper lease
 camlid start --mode auto        # same path as the Dashboard; refuses with a reason code
 camlid start --mode timed --duration 45m --replace   # switch a running session; durations need a unit
-camlid session duration 2h      # change a running Timed session's timer
+camlid start --mode timed --until 18:30   # end at the next 18:30 local time (still capped by the session limit)
+camlid session duration 2h      # change a running Timed session's timer; +15m / -15m adds or takes away
 camlid pause --for 30m          # hold nothing for 30m or 1h (or --until-resumed); the Timed end does not move
 camlid resume                   # hold again, if a start would be allowed now
 camlid run -- make build        # keeps the Mac awake while this command runs; needs CamLid running
+camlid hold --pid 4242          # keeps it awake while a process of yours that is already running lives (--parent for scripts)
 camlid stop
 camlid config get --json
 camlid config set runCapMinutes 120   # one setting; an unchanged value writes nothing
@@ -179,6 +181,19 @@ camlid diagnose --json          # "Why is my Mac awake?"
 camlid logs export --redacted --output events.json
 camlid simulate --scenario scenario.json --use-current-config   # offline run with your saved settings
 ```
+
+### Shortcuts and links
+
+CamLid offers Shortcuts actions, also in Spotlight: Start Auto Session, Start Timed Session (minutes, or until a time),
+Stop Session, Adjust Session Time, Pause Session, Resume Session and Get CamLid Status. Use them in Shortcuts automations
+(when you join a Wi-Fi network, at a time of day, when a Focus starts) to start and stop CamLid without a built-in
+trigger engine. They go through the same checks as `camlid`.
+
+Any app or script can open a `camlid://` link: `camlid://start?mode=auto`, `camlid://start?mode=timed&minutes=45`
+(or `hours=2`, or `until=18:30`), `camlid://stop` and `camlid://toggle`. Because any web page can open a link, a link
+never changes a setting, never asks for the lid to stay closed, never replaces a running session, and never asks for
+longer than the session limit. Refused links are recorded in Activity with the reason. Activity and `camlid status`
+show where each session was started from: CamLid, the command line, Shortcuts or a link.
 
 `camlid commands` is the authoritative list. Contracts: [CLI v1](specs/003-native-foundation/contracts/cli.md) and
 [CLI v0.3](specs/031-cli-parity/contracts/cli-v0.3.md).

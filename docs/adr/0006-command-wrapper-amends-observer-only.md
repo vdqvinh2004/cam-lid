@@ -1,6 +1,6 @@
 # ADR 0006: `camlid run` may keep the Mac awake for an explicit command (amends ADR 0002)
 
-- **Status:** Accepted (owner decision Q2, 2026-11-05)
+- **Status:** Accepted (owner decision Q2, 2026-11-05); amended 2026-12-03 (spec 039, `camlid hold`)
 - **Affects:** `RunCommand`, `camlid run`, the admission IPC (`admitCommand`, `renewCommand`, `finishCommand`),
   `AppCoordinator`, Activity, spec 018
 - **Amends:** [ADR 0002](0002-observer-only-agent-activity.md), Decision 1 (no wrappers). Agents are still observed and
@@ -48,6 +48,21 @@ this with its CLI. CamLid had `camlid run`, which only sent observation events, 
 - Refusals come back as replies with a reason, as `camlid start` replies do. The wire keeps only the denial class, so a
   thrown reason would reach the CLI as `controlDenied`.
 - Renewal and finish are read before the options decode. Their payloads are not CLI options.
+
+## Amendment 1: `camlid hold` for a process the user names (2026-12-03, spec 039 D4)
+
+`camlid hold --pid <pid>` keeps the Mac awake while a process that already runs lives, and `camlid hold --parent` does
+so for the process that ran the CLI (for scripts). It changes nothing above:
+
+- The process is named by the user, never chosen by CamLid, and `hold` is never applied to an agent on its own.
+  Agents stay observed-only (ADR 0002).
+- The process must belong to the user running the CLI (the process table's uid), and must exist. CamLid does not
+  signal, inspect or attach to it: it reads only its owner, start time and whether it lives.
+- The admission is the one `run` uses: label `camlid hold`, owned by the CLI process, renewed every 10 seconds, at
+  most 20 at once, under the same safety policy. A safety stop or the time limit ends the hold, never the process.
+- The CLI polls the process table every second and finishes the admission when the process exits, so the hold ends
+  within 10 seconds. A reused PID is told apart by the process start time. Ctrl-C finishes the admission too.
+- Nothing about the process is persisted beyond what `run` records.
 
 ## Verification
 

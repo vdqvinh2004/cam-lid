@@ -468,6 +468,14 @@ enum ActivityPresentation {
 
     static func readableReason(_ code: String) -> String {
         if code.hasPrefix("exitStatus:") { return trf("Command exited with status %@", String(code.dropFirst("exitStatus:".count))) }
+        if code.hasPrefix("source:") {
+            switch code.dropFirst("source:".count) {
+            case "cli": return tr("From the command line")
+            case "shortcuts": return tr("From Shortcuts")
+            case "url": return tr("From a camlid:// link")
+            default: return tr("From CamLid")
+            }
+        }
         if code.hasPrefix("durationSeconds:") { return trf("Command ran for %@ s", String(code.dropFirst("durationSeconds:".count))) }
         switch code {
         case "agentToolFailed": return tr("Agent tool failed; turn outcome is separate")
@@ -491,6 +499,12 @@ enum ActivityPresentation {
         case "batteryFloor": return tr("Battery below minimum")
         case "sessionPaused": return tr("Session paused")
         case "sessionResumed": return tr("Session resumed")
+        case "urlRefused": return tr("camlid:// link refused")
+        case "urlInvalid": return tr("The link is not a CamLid link")
+        case "urlUnknownAction": return tr("The link asks for an action CamLid does not take")
+        case "urlInvalidParameter": return tr("The link has a parameter CamLid does not take")
+        case "urlInvalidDuration": return tr("The link's length is not 5 minutes to 8 hours")
+        case "urlDurationOverLimit": return tr("The link's length is over the session limit")
         case "paused": return tr("Paused")
         case "resumeRefused": return tr("Resume refused")
         case "pauseEnded": return tr("Pause ended")
