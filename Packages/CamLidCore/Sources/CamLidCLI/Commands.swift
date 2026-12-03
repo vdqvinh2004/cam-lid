@@ -956,7 +956,7 @@ public enum Commands {
         for key in [
             "mode", "closedLidOptIn", "completionDelayMinutes", "waitRetentionMinutes",
             "batteryFloorPercent", "chargingOnly", "batteryModeAllowed", "batteryEntryPercent", "batteryCapMinutes", "runCapMinutes", "cpuStopEnabled", "allowDisplaySleep",
-            "lowPowerWhileClosed", "adapterEnrollment", "orcaMetadataConsent", "launchAtLogin", "notificationCategories", "lifetimeRules", "powerMode",
+            "lowPowerWhileClosed", "muteOnLidClose", "adapterEnrollment", "orcaMetadataConsent", "launchAtLogin", "notificationCategories", "lifetimeRules", "powerMode",
         ] {
             if dict[key] is NSNull {
                 return .failure(fail(
@@ -1016,6 +1016,7 @@ private struct StrictConfigPatchDTO: Decodable {
     var runCapMinutes: Int?
     var allowDisplaySleep: Bool?
     var lowPowerWhileClosed: Bool?
+    var muteOnLidClose: Bool?
     var cpuStopEnabled: Bool?
     var adapterEnrollment: [String]?
     var orcaMetadataConsent: Bool?

@@ -26,6 +26,9 @@ public struct Configuration: Sendable, Codable, Equatable {
     /// Spec 038: Low Power Mode while closed on battery. Missing means on (owner decision 2026-12-02).
     public var lowPowerWhileClosed: Bool?
     public var lowPowerWhileClosedEnabled: Bool { lowPowerWhileClosed ?? true }
+    /// Spec 035 D4: mute the built-in speakers while closed during a closed-lid session. Missing means off.
+    public var muteOnLidClose: Bool?
+    public var muteOnLidCloseEnabled: Bool { muteOnLidClose ?? false }
     public var adapterEnrollment: [String]
     /// Retained for preference/CLI compatibility; Detect Orca now owns source enablement.
     public var orcaMetadataConsent: Bool?
@@ -52,6 +55,7 @@ public struct Configuration: Sendable, Codable, Equatable {
         cpuStopEnabled: Bool = false,
         allowDisplaySleep: Bool? = nil,
         lowPowerWhileClosed: Bool? = nil,
+        muteOnLidClose: Bool? = nil,
         adapterEnrollment: [String] = [],
         orcaMetadataConsent: Bool? = nil,
         launchAtLogin: Bool = false,
@@ -73,6 +77,7 @@ public struct Configuration: Sendable, Codable, Equatable {
         self.cpuStopEnabled = cpuStopEnabled
         self.allowDisplaySleep = allowDisplaySleep
         self.lowPowerWhileClosed = lowPowerWhileClosed
+        self.muteOnLidClose = muteOnLidClose
         self.adapterEnrollment = adapterEnrollment
         self.orcaMetadataConsent = orcaMetadataConsent
         self.launchAtLogin = launchAtLogin
@@ -133,6 +138,7 @@ public struct Configuration: Sendable, Codable, Equatable {
         if let value = patch.cpuStopEnabled { next.cpuStopEnabled = value }
         if let value = patch.allowDisplaySleep { next.allowDisplaySleep = value }
         if let value = patch.lowPowerWhileClosed { next.lowPowerWhileClosed = value }
+        if let value = patch.muteOnLidClose { next.muteOnLidClose = value }
         if let value = patch.adapterEnrollment { next.adapterEnrollment = value }
         if let value = patch.orcaMetadataConsent { next.orcaMetadataConsent = value }
         if let value = patch.launchAtLogin { next.launchAtLogin = value }
@@ -182,6 +188,7 @@ public struct Configuration: Sendable, Codable, Equatable {
         if let value = dictionary["cpuStopEnabled"] as? Bool { next.cpuStopEnabled = value }
         if let value = dictionary["allowDisplaySleep"] as? Bool { next.allowDisplaySleep = value }
         if let value = dictionary["lowPowerWhileClosed"] as? Bool { next.lowPowerWhileClosed = value }
+        if let value = dictionary["muteOnLidClose"] as? Bool { next.muteOnLidClose = value }
         if let value = dictionary["launchAtLogin"] as? Bool { next.launchAtLogin = value }
         if let categories = dictionary["notificationCategories"] {
             next.notificationCategories = try ConfigPatch(jsonDictionary: ["notificationCategories": categories]).notificationCategories
@@ -222,7 +229,7 @@ public struct Configuration: Sendable, Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case mode, closedLidOptIn, completionDelayMinutes, waitRetentionMinutes
         case batteryFloorPercent, chargingOnly, batteryModeAllowed, batteryEntryPercent, batteryCapMinutes
-        case runCapMinutes, timerMinutes, cpuStopEnabled, allowDisplaySleep, lowPowerWhileClosed, adapterEnrollment
+        case runCapMinutes, timerMinutes, cpuStopEnabled, allowDisplaySleep, lowPowerWhileClosed, muteOnLidClose, adapterEnrollment
         case orcaMetadataConsent, launchAtLogin, notificationCategories, lifetimeRules, powerMode
     }
 
@@ -242,6 +249,7 @@ public struct Configuration: Sendable, Codable, Equatable {
         cpuStopEnabled = try values.decode(Bool.self, forKey: .cpuStopEnabled)
         allowDisplaySleep = try values.decodeIfPresent(Bool.self, forKey: .allowDisplaySleep)
         lowPowerWhileClosed = try values.decodeIfPresent(Bool.self, forKey: .lowPowerWhileClosed)
+        muteOnLidClose = try values.decodeIfPresent(Bool.self, forKey: .muteOnLidClose)
         adapterEnrollment = try values.decode([String].self, forKey: .adapterEnrollment)
         orcaMetadataConsent = try values.decodeIfPresent(Bool.self, forKey: .orcaMetadataConsent)
         launchAtLogin = try values.decode(Bool.self, forKey: .launchAtLogin)
@@ -261,7 +269,7 @@ private func unknownKeysRemoved(_ dictionary: [String: Any]) -> Set<String> {
     let known: Set<String> = [
         "mode", "closedLidOptIn", "completionDelayMinutes", "waitRetentionMinutes",
         "batteryFloorPercent", "chargingOnly", "batteryModeAllowed", "batteryEntryPercent", "batteryCapMinutes", "runCapMinutes", "timerMinutes", "cpuStopEnabled", "allowDisplaySleep",
-        "lowPowerWhileClosed", "adapterEnrollment", "orcaMetadataConsent", "launchAtLogin", "notificationCategories", "lifetimeRules", "powerMode", "schemaVersion",
+        "lowPowerWhileClosed", "muteOnLidClose", "adapterEnrollment", "orcaMetadataConsent", "launchAtLogin", "notificationCategories", "lifetimeRules", "powerMode", "schemaVersion",
     ]
     return Set(dictionary.keys).subtracting(known)
 }
@@ -280,6 +288,7 @@ public struct ConfigPatch: Codable, Sendable, Equatable {
     public var timerMinutes: Int?
     public var allowDisplaySleep: Bool?
     public var lowPowerWhileClosed: Bool?
+    public var muteOnLidClose: Bool?
     public var cpuStopEnabled: Bool?
     public var adapterEnrollment: [String]?
     public var orcaMetadataConsent: Bool?
@@ -367,6 +376,10 @@ public struct ConfigPatch: Codable, Sendable, Equatable {
         if let raw = jsonDictionary["lowPowerWhileClosed"] {
             guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), let value = raw as? Bool else { throw .invalidType(key: "lowPowerWhileClosed") }
             self.lowPowerWhileClosed = value
+        }
+        if let raw = jsonDictionary["muteOnLidClose"] {
+            guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), let value = raw as? Bool else { throw .invalidType(key: "muteOnLidClose") }
+            self.muteOnLidClose = value
         }
         if let raw = jsonDictionary["cpuStopEnabled"] {
             guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), let value = raw as? Bool else { throw .invalidType(key: "cpuStopEnabled") }

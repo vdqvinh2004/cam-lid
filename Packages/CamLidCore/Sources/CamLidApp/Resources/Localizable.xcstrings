@@ -9361,6 +9361,12 @@
           }
         }
       }
-    }
+    },
+    "Mute speakers when the lid closes": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tắt tiếng loa khi gập máy"}}}},
+    "While the lid is closed during a session, mute the built-in speakers. Not while an external display is connected or sound goes to headphones. When the lid opens, CamLid unmutes them only if it muted them.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi gập máy trong một phiên, tắt tiếng loa trong. Không áp dụng khi đang nối màn hình ngoài hoặc âm thanh đang ra tai nghe. Khi mở máy, CamLid chỉ bật lại tiếng nếu chính nó đã tắt."}}}},
+    "Speakers muted by CamLid while the lid is closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã tắt tiếng loa khi gập máy"}}}},
+    "Speakers unmuted by CamLid": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã bật lại tiếng loa"}}}},
+    "Speakers couldn’t be muted": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không tắt được tiếng loa"}}}},
+    "Speakers couldn’t be unmuted; check the volume": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không bật lại được tiếng loa; hãy kiểm tra âm lượng"}}}}
   }
 }

@@ -585,6 +585,8 @@ extension AppCoordinator {
         ["version": appVersionObject(), "language": languageObject(),
          "music": MusicSource.allCases.map(musicObject),
          "audioHold": ["enabled": preferences.bool(forKey: Self.anyAudioKey), "holding": audioHoldingNow],
+         // Spec 035 FR-005: whether CamLid mutes on close, and whether it holds the speakers muted now.
+         "lidClose": ["muteEnabled": config.muteOnLidCloseEnabled, "muted": preferences.string(forKey: LidMute.ownedKey) != nil],
          "skill": skillObject(), "welcome": ["done": preferences.bool(forKey: Self.onboardedKey)]]
     }
 
