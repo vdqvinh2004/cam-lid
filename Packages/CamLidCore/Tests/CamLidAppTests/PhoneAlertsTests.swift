@@ -20,12 +20,11 @@ struct PhoneAlertsTests {
 
     @Test func eachWarningIsGivenOncePerSession() throws {
         var warnings = SessionWarnings()
-        func check(_ id: String = "a", timer: Int? = nil, left: Double? = nil, paused: Bool = false, health snapshot: HealthSnapshot) -> [SessionWarning] {
-            warnings.check(sessionID: id, timerMinutes: timer, secondsLeft: left, paused: paused, health: snapshot, floorPercent: 20)
+        func check(_ id: String = "a", timer: Int? = nil, left: Double? = nil, health snapshot: HealthSnapshot) -> [SessionWarning] {
+            warnings.check(sessionID: id, timerMinutes: timer, secondsLeft: left, health: snapshot, floorPercent: 20)
         }
         #expect(check(health: try health(battery: 25, power: .ac)).isEmpty)              // on power: no battery warning
         #expect(check(health: try health(battery: 26, power: .battery)).isEmpty)         // 6 points above the floor
-        #expect(check(paused: true, health: try health(battery: 25, power: .battery)).isEmpty)
         #expect(check(health: try health(battery: 25, power: .battery)) == [.batteryFloor])
         #expect(check(health: try health(battery: 22, power: .battery)).isEmpty)         // once
         #expect(check(timer: 20, left: 300, health: try health()).isEmpty)               // a 20-minute timer gets no end warning
@@ -242,7 +241,10 @@ struct PhoneAlertsTests {
         #expect(reasons.contains("phoneAlertDropped"))
         let everything = status + reasons.joined(separator: " ") + preferences.dump
         for secret in [Self.botToken, topic, "12345"] { #expect(!everything.contains(secret), "\(secret) leaked") }
-        #expect(app.utilityUIState().phoneAlerts.ntfyTopic == topic)   // Settings shows the topic, to subscribe to it
+        // Settings › Notifications shows the topic, to subscribe to it. With that pane closed the topic is not read, so a
+        // launch never brings up the keychain prompt.
+        #expect(app.utilityUIState().phoneAlerts.ntfyTopic == nil)
+        #expect(app.phoneAlertsState(showsTopic: true).ntfyTopic == topic)
     }
 
     @Test func theCLIRefusesASecretTypedOnTheCommandLine() {

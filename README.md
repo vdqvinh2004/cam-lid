@@ -19,8 +19,8 @@ version and the code hashes of the app, its root helper and its command-line too
    Security › Open Anyway*, or run `xattr -dr com.apple.quarantine /Applications/CamLid.app`.
 3. Continue with [Install and use](#install-and-use).
 
-Updating: *Check for Updates…* asks GitHub for the newest release when you click it and opens the Releases page. Settings
-› General can also check once a day (off by default). The check itself downloads nothing, and nothing is downloaded or installed unless you click *Update to <version>*. If a session is running, CamLid asks before it stops the session for the restart, and stops it only after the download and checks have passed. A release is signed with CamLid's own certificate, so the installed helper keeps
+Updating: *Check for Updates…* opens Settings › Updates, where *Check for Updates* asks GitHub for the newest release.
+The same tab can also check once a day (off by default). The check itself downloads nothing, and nothing is downloaded or installed unless you click *Update to <version>*. If a session is running, CamLid asks before it stops the session for the restart, and stops it only after the download and checks have passed. A release is signed with CamLid's own certificate, so the installed helper keeps
 working with the new app; CamLid asks you to reinstall the helper only when the helper itself changed, and the release
 notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** after every rebuild.
 
@@ -90,13 +90,10 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
   macOS thermal state only; Settings › Closed Lid › Details and `camlid status` (`health.heatProtection`) say which.
   If the chosen sensor stops answering with the lid closed, the session stops. The helper (from helper version 3) also
   stops its hold at 45 °C held for 60 seconds, as a backstop if the app's rule does not act.
-- **Pause** (Dashboard, status menu, `camlid pause`): for 30 minutes, 1 hour or until resumed, the session holds
-  nothing, so the Mac sleeps as usual. It resumes by itself at the end (after a wake if the Mac slept), only if a start
-  would be allowed then. A pause does not extend a Timed session.
 - **Session summary.** When a session ends, Activity gets one row: mode, duration, time with the lid closed, battery
-  used (on battery), agents seen, pauses and why it ended. A session cut short by a crash gets its row at the next
+  used (on battery), agents seen and why it ended. A session cut short by a crash gets its row at the next
   launch, marked "ended by recovery".
-- **Notifications and early warnings** (Settings › General › Notifications, each category off until you turn it on):
+- **Notifications and early warnings** (Settings › Notifications, each category off until you turn it on):
   work finished or failed, safety stops, recovery problems, and warnings before a stop: the battery within 5 points of
   its minimum, a Timed session (longer than 20 minutes) 10 minutes before it ends, the battery at 42 °C. Each warning
   comes once per session. Notifications name the agent and the reason. The same notices can reach your phone through
@@ -197,8 +194,6 @@ camlid start --mode auto        # same path as the Dashboard; refuses with a rea
 camlid start --mode timed --duration 45m --replace   # switch a running session; durations need a unit
 camlid start --mode timed --until 18:30   # end at the next 18:30 local time (still capped by the session limit)
 camlid session duration 2h      # change a running Timed session's timer; +15m / -15m adds or takes away
-camlid pause --for 30m          # hold nothing for 30m or 1h (or --until-resumed); the Timed end does not move
-camlid resume                   # hold again, if a start would be allowed now
 camlid run -- make build        # keeps the Mac awake while this command runs; needs CamLid running
 camlid alerts set ntfy on       # phone alerts; secrets come on stdin: printf %s "$T" | camlid alerts set telegram on --secret token
 camlid hold --pid 4242          # keeps it awake while a process of yours that is already running lives (--parent for scripts)
@@ -214,7 +209,7 @@ camlid simulate --scenario scenario.json --use-current-config   # offline run wi
 ### Shortcuts and links
 
 CamLid offers Shortcuts actions, also in Spotlight: Start Auto Session, Start Timed Session (minutes, or until a time),
-Stop Session, Adjust Session Time, Pause Session, Resume Session and Get CamLid Status. Use them in Shortcuts automations
+Stop Session, Adjust Session Time and Get CamLid Status. Use them in Shortcuts automations
 (when you join a Wi-Fi network, at a time of day, when a Focus starts) to start and stop CamLid without a built-in
 trigger engine. They go through the same checks as `camlid`.
 
@@ -247,7 +242,7 @@ skill writes a file on your Mac and sends nothing. The music and audio holds rea
 sound, never its content, and need no new permission. Only if you select VS Code in Settings › Agents does CamLid ask for
 Accessibility, to find the Cancel button of its chat; it reads button labels, never text.
 
-Phone alerts (Settings › General › Phone alerts, or `camlid alerts`) are off by default. If you turn on ntfy or a
+Phone alerts (Settings › Notifications › Phone alerts, or `camlid alerts`) are off by default. If you turn on ntfy or a
 Telegram bot, CamLid sends the text of each notification you chose (agent names and the reason, never paths, projects,
 prompts or session IDs) and the battery percent, over HTTPS, to that service only, at most 20 an hour, and by default
 only while the lid is closed or the screen is locked. The topic and tokens stay in your Keychain. See

@@ -319,6 +319,12 @@ public struct HelperInstaller: Sendable {
         return info.status == 0 ? Self.parseCDHash(info.output) : nil
     }
 
+    /// The helper version recorded at install, from a certificate pin; nil for an ad-hoc pin (each build is pinned exactly).
+    public func installedHelperVersion() -> Int? {
+        if case .signer(_, let version) = readPins() { return version }
+        return nil
+    }
+
     private enum Pins: Equatable { case exactBuilds(app: String, helper: String), signer(leaf: String, helperVersion: Int) }
 
     private func readPins() -> Pins? {

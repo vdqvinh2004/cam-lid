@@ -21,5 +21,5 @@
 
 ## Phase 4 — Checks
 
-- [ ] T030 SC-002 and SC-003, attended, recorded here. The lock call itself is checked (0.14 s, lock-feasibility.md); the full closed-lid run needs a release build.
+- [ ] T030 SC-002 and SC-003, attended, recorded here. The lock call itself is checked (0.14 s, lock-feasibility.md). *SC-002 passed 2026-12-03 (owner, test build 0.6.0, release-signed): the Mac asked for the password on open. SC-003 open.*
 - [x] T031 README and SECURITY.md updated.

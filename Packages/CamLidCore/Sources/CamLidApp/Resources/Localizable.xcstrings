@@ -8362,26 +8362,6 @@
         }
       }
     },
-    "1 pause": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 lần tạm dừng"
-          }
-        }
-      }
-    },
-    "%lld pauses": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld lần tạm dừng"
-          }
-        }
-      }
-    },
     "Session paused": {
       "localizations": {
         "vi": {
@@ -8418,86 +8398,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kết thúc khi khôi phục ở lần mở sau"
-          }
-        }
-      }
-    },
-    "Paused until resumed": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng đến khi tiếp tục"
-          }
-        }
-      }
-    },
-    "Paused until %@": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng đến %@"
-          }
-        }
-      }
-    },
-    "Resume": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục"
-          }
-        }
-      }
-    },
-    "Pause": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng"
-          }
-        }
-      }
-    },
-    "For 30 Minutes": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trong 30 phút"
-          }
-        }
-      }
-    },
-    "For 1 Hour": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trong 1 giờ"
-          }
-        }
-      }
-    },
-    "Until Resumed": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đến khi tiếp tục"
-          }
-        }
-      }
-    },
-    "Let the Mac sleep as usual for a while; the session and its settings stay": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cho máy ngủ như bình thường một lúc; phiên và cài đặt của nó vẫn giữ nguyên"
           }
         }
       }
@@ -9370,6 +9270,13 @@
     "Speakers couldn’t be unmuted; check the volume": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không bật lại được tiếng loa; hãy kiểm tra âm lượng"}}}},
     "When the lid closes, CamLid locks the screen.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi gập máy, CamLid khoá màn hình."}}}},
     "Screen locked by CamLid when the lid closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã khoá màn hình khi gập máy"}}}},
-    "The screen couldn’t be locked with the lid closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không khoá được màn hình khi gập máy"}}}}
+    "The screen couldn’t be locked with the lid closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không khoá được màn hình khi gập máy"}}}},
+    "The installed helper is older and can’t do this. Choose Reinstall helper… above.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Helper đang cài là bản cũ, chưa làm được việc này. Hãy chọn Cài lại helper… ở trên."}}}},
+    "A newer closed-lid helper is ready to install": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã có helper đóng nắp mới, sẵn sàng để cài"}}}},
+    "Battery safety limit: %lld min. Connect power to keep the Mac awake longer.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giới hạn an toàn của pin: %lld phút. Hãy cắm nguồn để giữ máy thức lâu hơn."}}}},
+    "Battery safety limit reached. Connect power to keep the Mac awake.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã chạm giới hạn an toàn của pin. Hãy cắm nguồn để giữ máy thức."}}}},
+    "Timed duration; on battery the choices stop at the battery time limit": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thời lượng Hẹn giờ; khi chạy pin, các lựa chọn dừng ở giới hạn thời gian pin"}}}},
+    "On this Mac": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trên máy Mac này"}}}},
+    "Opens Settings › Updates, where you can install it": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở Cài đặt › Cập nhật, nơi bạn có thể cài bản mới"}}}}
   }
 }

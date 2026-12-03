@@ -3,13 +3,20 @@ import SwiftUI
 import CamLidCore
 
 public enum SettingsSection: String, Codable, CaseIterable, Sendable {
-    // Three panes (owner-approved cleanup, 2026-11-01). A stored older pane name falls back to the default pane.
-    case general, agents, safety
+    // Three panes (owner-approved cleanup, 2026-11-01); Notifications split out of General and the Updates window moved
+    // here (owner, 2026-12-03). A stored older pane name falls back to the default pane.
+    case general, agents, notifications, safety, updates
     public var title: String {
-        switch self { case .general: tr("General"); case .agents: tr("Agents"); case .safety: tr("Closed Lid") }
+        switch self {
+        case .general: tr("General"); case .agents: tr("Agents"); case .notifications: tr("Notifications")
+        case .safety: tr("Closed Lid"); case .updates: tr("Updates")
+        }
     }
     public var symbol: String {
-        switch self { case .general: "gearshape"; case .agents: "terminal"; case .safety: "laptopcomputer" }
+        switch self {
+        case .general: "gearshape"; case .agents: "terminal"; case .notifications: "bell"; case .safety: "laptopcomputer"
+        case .updates: "arrow.down.circle"
+        }
     }
     /// One content height for every pane, so switching panes never moves the window. Closed Lid, the tallest pane by default,
     /// fits beside the picker; taller content (General) scrolls inside its pane.
@@ -58,6 +65,8 @@ public final class SettingsEditor: ObservableObject {
     @Published public var helperState = "unknown"
     @Published public var helperMessage = "Helper status has not been checked."
     @Published public var helperBusy = false
+    /// The installed helper predates this app's (spec 038 D5); Low Power Mode while closed needs a reinstall.
+    @Published public var helperOutdated = false
     @Published public var closedLidPermit = "notPermitted"
     /// This Mac has a Strict row (ADR 0003); without one Strict cannot be chosen.
     @Published public var strictTested = false
@@ -81,6 +90,14 @@ public final class SettingsEditor: ObservableObject {
     public var onApplyLogin: (() -> Void)?
     /// Specs 021 and 022: the persistent app owns these choices; the window only shows them and asks.
     @Published public var automaticUpdateChecks = false
+    /// Specs 021 and 026: what the last update check found, for Settings › Updates. The app checks and installs.
+    @Published public var updates = UpdateSnapshot(phase: .ready, reason: "manualCheckReady")
+    @Published public var canCheckUpdates = true
+    @Published public var canInstallUpdates = false
+    @Published public var updatesSessionActive = false
+    public var onCheckUpdates: (() -> Void)?
+    /// Called with `true` when the user agreed to end the running session for the install.
+    public var onInstallUpdate: ((Bool) -> Void)?
     @Published public var agentSkillPath: String?
     public var onSetAutomaticUpdateChecks: ((Bool) -> Void)?
     public var onSetAgentSkill: ((Bool) -> Void)?

@@ -93,7 +93,6 @@ public enum CLIReasons {
         "noSession": RefusalInfo(exit: 3, retryable: false, hint: "No session is running. Start one with `camlid start`."),
         "sessionStopped": RefusalInfo(exit: 3, retryable: false,
             hint: "The session already stopped (safety or time limit). Stop it with `camlid stop` and start a new one."),
-        "notPaused": RefusalInfo(exit: 3, retryable: false, hint: "The session is not paused. `camlid status` shows session.paused."),
         "closedLidNotPermitted": RefusalInfo(exit: 3, retryable: false,
             hint: "Closed-lid protection is not permitted on this Mac yet. Run `camlid doctor` and `camlid helper status`."),
         "batteryEntryLow": RefusalInfo(exit: 3, retryable: true,

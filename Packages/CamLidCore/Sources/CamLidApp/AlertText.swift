@@ -78,8 +78,7 @@ enum SessionWarning: String, CaseIterable, Sendable {
     case batteryHeat = "warningBatteryHeat"
 }
 
-/// Gives each warning at most once per session (FR-002). Nothing is given while the session is paused, since a paused
-/// session holds nothing and cannot be stopped.
+/// Gives each warning at most once per session (FR-002).
 struct SessionWarnings {
     static let batteryMarginPercent = 5
     static let timedEndSeconds = 600.0
@@ -89,10 +88,9 @@ struct SessionWarnings {
     private var sessionID: String?
     private var given: Set<SessionWarning> = []
 
-    mutating func check(sessionID: String, timerMinutes: Int?, secondsLeft: Double?, paused: Bool,
+    mutating func check(sessionID: String, timerMinutes: Int?, secondsLeft: Double?,
                         health: HealthSnapshot, floorPercent: Int) -> [SessionWarning] {
         if sessionID != self.sessionID { self.sessionID = sessionID; given = [] }
-        guard !paused else { return [] }
         var due: [SessionWarning] = []
         if health.powerSource == .battery, let percent = health.batteryPercent,
            percent <= Double(floorPercent + Self.batteryMarginPercent) { due.append(.batteryFloor) }

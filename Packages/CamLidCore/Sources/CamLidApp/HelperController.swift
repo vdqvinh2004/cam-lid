@@ -1,5 +1,6 @@
 import AppKit
 import CamLidCore
+import CamLidPowerWire
 
 /// Reports the Standard-mode helper's real install state and runs the fixed install/remove commands behind
 /// the macOS administrator prompt. The privileged work is the app's own executable run with `--helper-admin`
@@ -8,17 +9,26 @@ import CamLidCore
     public private(set) var state = "unknown"
     public private(set) var message = "Helper status has not been checked."
     public private(set) var busy = false
+    /// Spec 038 D5: the installed helper is older than the one this app ships, so newer features (Low Power Mode while
+    /// closed) need a reinstall. Closed lid itself still works.
+    public private(set) var outdated = false
     /// Other keep-awake apps currently running or loaded (spec 014 FR-019).
     public private(set) var keepAwakeApps: [KeepAwakeApp] = []
     private let readStatus: @Sendable () -> HelperInstallStatus
+    private let readInstalledVersion: @Sendable () -> Int?
     private let readKeepAwakeApps: @Sendable () -> [KeepAwakeApp]
     private let runAdmin: @Sendable (String) -> HelperOperationResult
     private var onChange: () -> Void = {}
 
     public init(status: (@Sendable () -> HelperInstallStatus)? = nil,
                 runAdmin: (@Sendable (String) -> HelperOperationResult)? = nil,
-                keepAwakeApps: (@Sendable () -> [KeepAwakeApp])? = nil) {
+                keepAwakeApps: (@Sendable () -> [KeepAwakeApp])? = nil,
+                installedVersion: (@Sendable () -> Int?)? = nil) {
         readStatus = status ?? { HelperInstaller().status(appBundle: Bundle.main.bundleURL) }
+        // A test that fakes the status never reads this Mac's real pins.
+        if let installedVersion { readInstalledVersion = installedVersion }
+        else if status == nil { readInstalledVersion = { HelperInstaller().installedHelperVersion() } }
+        else { readInstalledVersion = { nil } }
         readKeepAwakeApps = keepAwakeApps ?? { HelperController.detectKeepAwakeApps() }
         self.runAdmin = runAdmin ?? { HelperController.runWithAdministratorPrompt(operation: $0) }
     }
@@ -28,13 +38,15 @@ import CamLidCore
     public func refresh() {
         guard !busy else { return }
         let read = readStatus
+        let readVersion = readInstalledVersion
         let readKeepAwakeApps = readKeepAwakeApps
         Task { [weak self] in
             let status = await Task.detached { read() }.value
+            let version = await Task.detached { readVersion() }.value
             let apps = await Task.detached { readKeepAwakeApps() }.value
             await MainActor.run {
                 self?.keepAwakeApps = apps
-                self?.apply(status)
+                self?.apply(status, installedVersion: version)
             }
         }
     }
@@ -49,25 +61,29 @@ import CamLidCore
         onChange()
         let run = runAdmin
         let read = readStatus
+        let readVersion = readInstalledVersion
         Task { [weak self] in
             let result = await Task.detached { run(operation) }.value
             let status = await Task.detached { read() }.value
+            let version = await Task.detached { readVersion() }.value
             await MainActor.run {
                 guard let self else { return }
                 self.busy = false
-                self.apply(status)
+                self.apply(status, installedVersion: version)
                 if !result.accepted { self.message = HelperController.describe(result) }
                 self.onChange()
             }
         }
     }
 
-    private func apply(_ status: HelperInstallStatus) {
+    private func apply(_ status: HelperInstallStatus, installedVersion: Int?) {
+        outdated = false
         switch status {
         case .notInstalled: state = "notInstalled"; message = "The closed-lid helper is not installed."
         case .installed(let loaded):
             state = loaded ? "installed" : "installedNotLoaded"
             message = loaded ? "Installed and running." : "Installed but not running. Reinstall or restart the Mac."
+            outdated = (installedVersion ?? PowerHelperVersion.current) < PowerHelperVersion.current
         case .needsReauthorization:
             state = "needsReauthorization"; message = "This build of CamLid changed since the helper was installed. Reinstall to authorize it."
         case .needsHelperUpdate:

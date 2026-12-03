@@ -61,7 +61,7 @@ default, and chose to always lock on lid close:
 - [Session-file writes and GPU time as activity signals (037)](037-agent-signal-accuracy/spec.md) — **Draft.** Re-measure first; local-model chips.
 - [Low Power Mode while closed on battery (038)](038-closed-lid-low-power/spec.md) — **Draft.** On by default; helper allowlist grows (ADR 0008).
 - [Shortcuts actions, URL scheme, hold for a process or until a time (039)](039-shortcuts-url-and-hold/spec.md) — **Draft.**
-- [Pause a session, per-session summary (040)](040-session-pause-and-summary/spec.md) — **Draft.**
+- [Pause a session, per-session summary (040)](040-session-pause-and-summary/spec.md) — summary implemented; pause removed 2026-12-03.
 - [Closed lid without an administrator password (041)](041-closed-lid-without-admin/spec.md) — **Research.** Go/no-go before any product spec.
 
 Each folder contains its scoped spec/plan/tasks; supporting research/model/quickstart/checklists

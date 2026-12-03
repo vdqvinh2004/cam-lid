@@ -232,14 +232,11 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
     /// Since when every reading has been back after a latch that only missing readings caused; the engine ends the latch
     /// itself once this is old enough. Nil otherwise.
     public var unknownClearSinceMonotonic: Double?
-    /// Spec 040: while paused nothing is held. `pausedUntilMonotonic` is nil for "until resumed".
-    public var paused = false
-    public var pausedUntilMonotonic: Double?
 
     private enum CodingKeys: String, CodingKey {
         case id, requestedMode, effectiveState, armedClosedLid, taskIDs,
             startedAtMonotonic, capDeadlineMonotonic, graceDeadlineMonotonic,
-            latchedSafetyStop, stopReasons, stateRevision, unknownClearSinceMonotonic, paused, pausedUntilMonotonic
+            latchedSafetyStop, stopReasons, stateRevision, unknownClearSinceMonotonic
     }
 
     /// Decoding validates the session/run IDs exactly like the throwing
@@ -259,12 +256,7 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
         let stopReasons = try container.decode([String].self, forKey: .stopReasons)
         let stateRevision = try container.decode(Int.self, forKey: .stateRevision)
         let unknownClearSince = try container.decodeIfPresent(Double.self, forKey: .unknownClearSinceMonotonic)
-        let paused = try container.decodeIfPresent(Bool.self, forKey: .paused) ?? false
-        let pausedUntil = try container.decodeIfPresent(Double.self, forKey: .pausedUntilMonotonic)
         do {
-            if let pausedUntil, !pausedUntil.isFinite || pausedUntil < 0 {
-                throw ValidationError.outOfRange(field: "pausedUntilMonotonic", value: pausedUntil)
-            }
             try validateID(id)
             for taskID in taskIDs { try validateID(taskID) }
             try Self.validateTimes(start: startedAt, cap: capDeadline, grace: graceDeadline, mode: requestedMode)
@@ -293,8 +285,6 @@ public struct ProtectionSession: Sendable, Codable, Equatable {
         self.stopReasons = stopReasons
         self.stateRevision = stateRevision
         self.unknownClearSinceMonotonic = unknownClearSince
-        self.paused = paused
-        self.pausedUntilMonotonic = paused ? pausedUntil : nil
     }
 
     public init(

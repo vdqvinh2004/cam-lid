@@ -27,7 +27,7 @@ awake for a process that is already running, or until a clock time.
 ## Decisions
 
 - **D1. Shortcuts actions.** Start Auto; Start Timed (duration, or until a time); Stop; Adjust Time (add or remove
-  minutes); Pause and Resume (spec 040); Get Status (mode, remaining time, reason, agents working). Offered as App
+  minutes); Get Status (mode, remaining time, reason, agents working). Offered as App
   Shortcuts so they show in Spotlight. Every action goes through the same command path as the Dashboard and the CLI.
 - **D2. URL scheme.** `camlid://start?mode=auto`, `camlid://start?mode=timed&minutes=N` (or `hours=`, or
   `until=HH:MM`), `camlid://stop`, `camlid://toggle`. Any app or web page can open a URL, so the scheme never changes
@@ -79,7 +79,7 @@ awake for a process that is already running, or until a clock time.
   `camlid hold`, renews every 10 s, polls every second, and finishes on exit or Ctrl-C/SIGTERM. ADR 0006 amendment 1.
 - **Shortcuts (D1):** `CamLidApp/CamLidIntents.swift` in the app target (macOS reads App Intents metadata from the app
   binary): Start Auto Session, Start Timed Session (Minutes or Until), Stop Session, Adjust Session Time (± minutes,
-  as `session duration +Nm|-Nm`), Pause Session (30 minutes, 1 hour, until resumed), Resume Session, Get CamLid Status
+  as `session duration +Nm|-Nm`), Get CamLid Status
   (a line from `camlid status`, which now carries `session.endsAt`). Each runs the `camlid` command over the control
   socket (`CommandLineTool.reply`), so it works whichever CamLid process runs it, and retries for about 3 s while a
   just-launched CamLid opens its socket. Titles and dialogs are localized in `CamLidApp/Localizable.xcstrings`;

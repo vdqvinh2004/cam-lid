@@ -48,9 +48,16 @@ import CamLidCore
                       width: 640, named: "vi-activity-\(suffix).png", dark: dark)
             try write(OnboardingView(agents: [], isObserving: true, onFinish: { true }, onCancel: {}, onPageChange: { _ in }),
                       width: 520, named: "vi-onboarding-\(suffix).png", dark: dark)
-            try write(UpdatesView(snapshot: UpdateSnapshot(phase: .available, reason: "updateAvailable", version: "0.2.0"),
-                                  canCheck: true, canInstall: true, installedVersion: "0.1.0", onCheck: {}),
-                      width: 460, named: "vi-updates-\(suffix).png", dark: dark)
+            // Settings › Updates (no window of its own since 2026-12-03) and Settings › Notifications.
+            let updates = SettingsEditor(configuration: try Configuration(), revision: 1, section: .updates)
+            updates.updates = UpdateSnapshot(phase: .available, reason: "updateAvailable", version: "0.2.0")
+            updates.canInstallUpdates = true
+            let notifications = SettingsEditor(configuration: try Configuration(), revision: 1, section: .notifications)
+            for (name, pane) in [("updates", updates), ("notifications", notifications)] {
+                try write(SettingsView(editor: pane, statusSummary: "Preview", onCommit: { _, revision in .saved(revision: revision + 1) },
+                                       onClose: {}, onOpenActivityLog: {}).frame(height: 620),
+                          width: 620, named: "vi-settings-\(name)-\(suffix).png", dark: dark)
+            }
         }
     }
 

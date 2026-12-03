@@ -4,7 +4,7 @@ import CamLidCore
 
 /// A view-only subprocess owns heavyweight UI framework caches. The persistent
 /// process remains the sole policy, preference, history and CLI authority.
-enum UtilitySurface: String, Codable, Sendable { case dashboard, settings, activity, onboarding, updates, sleepDiagnostics }
+enum UtilitySurface: String, Codable, Sendable { case dashboard, settings, activity, onboarding, sleepDiagnostics }
 struct UtilityUIState: Codable, Sendable {
     var dashboard: DashboardData
     var configuration: Configuration
@@ -28,6 +28,7 @@ struct UtilityUIState: Codable, Sendable {
     var helperState = "unknown"
     var helperMessage = "Helper status has not been checked."
     var helperBusy = false
+    var helperOutdated = false
     var closedLidPermit = "notPermitted"
     var strictTested = false
     var systemModel = ""
@@ -60,9 +61,6 @@ enum UtilityUIEvent: Codable, Sendable {
     case activateMode(RequestedMode, Int)
     case timerDuration(Int, Int)
     case sleepDelay(Int, Int)
-    /// Spec 040: minutes, or nil for until resumed.
-    case pause(Int?)
-    case resume
     /// Spec 039: a `camlid://` URL macOS gave this process; the main process acts on it.
     case openURL(String)
     /// Spec 036: a change to phone alerts from Settings.
