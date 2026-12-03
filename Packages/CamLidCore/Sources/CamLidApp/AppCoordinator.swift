@@ -185,6 +185,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// Spec 035: the lid mute's CoreAudio access (a fake in tests), and whether this closing was already decided.
     var lidAudio = LidAudio.live
     private var lidMuteTriedThisClosing = false
+    /// Spec 035 D2: the lock on lid close (a fake in tests), its read-back deadline, and the session it failed in.
+    var lidLock = LidLock.live
+    private var lidLockDoneThisClosing = false
+    private var lidLockDeadline: Double?
+    private var lidLockFailedSession: String?
     private let sampleActivityNow: @Sendable (_ reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double)
     private var installationSnapshot: AgentInstallationSnapshot?
     /// Installed CLIs and apps change rarely, so they are checked at most every five minutes, not on every process scan.
@@ -931,7 +936,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
          "consoleUserChanged": tr("The signed-in user changed"),
          "externalDisplayConnected": tr("An external display is connected"),
          "externalDisplayUnknown": tr("External display state is unavailable"),
-         "safetyReadSlow": tr("A safety reading was too slow to trust")][code]
+         "safetyReadSlow": tr("A safety reading was too slow to trust"),
+         "lidLockFailed": tr("The screen couldn’t be locked with the lid closed")][code]
     }
 
     static func helperReasonText(_ reason: String) -> String {
@@ -1017,7 +1023,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             health: health, config: config, cpuStop: cpuEvaluation.stop, now: now)
         // The helper's refusal or stop ends a closed-lid session; the app never works around it.
         let signal = SafetySignal(reasons: baseSignal.reasons + Self.holdSafetyReasons(
-            lidState: latestHealth?.lidState, holdStops: holdReconciler.stopReasons))
+            lidState: latestHealth?.lidState, holdStops: holdReconciler.stopReasons) + lidLockStopReasons)
         let lifetime = updateLifetimePolicy(now: now)
         // Music is read while a source is watched, with or without a session, so the Dashboard can show it as it plays.
         let music = musicHoldReason(now: now)
@@ -1065,7 +1071,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             if session != nil { giveWarnings(active, health: health, now: now) }
         }
         driveHold(now: now)
-        driveLidMute(closedAwake: health.lidState == .closed && session != nil && holdReconciler.status == .held)
+        let closedAwake = health.lidState == .closed && session != nil && holdReconciler.status == .held
+        driveLidLock(closedAwake: closedAwake, now: now)
+        driveLidMute(closedAwake: closedAwake)
         displayChoice.observe(sessionActive: session != nil, displaySleepAllowed: config.displaySleepAllowed)
         keepAwake.reconcile(wanted: keepAwakeDesired, now: now)
         displayAwake.reconcile(wanted: keepAwakeDesired && displayChoice.keepsDisplayOn, now: now)
@@ -2533,6 +2541,37 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
         guard value != before, let reason else { return }
         record(category: .configuration, newState: sessionStateForRecord(), reasons: [reason])
+    }
+
+    /// Spec 035 D2–D3: once per closing during a session that keeps the Mac awake, lock the screen unless it is locked
+    /// already, then check that it reads locked within `LidLock.verifySeconds`. If not, the session stops as a safety stop
+    /// and the Mac sleeps, which locks it.
+    func driveLidLock(closedAwake: Bool, now: Double) {
+        guard closedAwake, let id = session?.id else {
+            lidLockDoneThisClosing = false
+            lidLockDeadline = nil
+            return
+        }
+        if let deadline = lidLockDeadline {
+            if lidLock.isLocked() {
+                lidLockDeadline = nil
+                record(category: .configuration, newState: sessionStateForRecord(), reasons: ["lidCloseLocked"])
+            } else if now >= deadline {
+                lidLockDeadline = nil
+                lidLockFailedSession = id
+            }
+            return
+        }
+        guard !lidLockDoneThisClosing else { return }
+        lidLockDoneThisClosing = true
+        guard !lidLock.isLocked() else { return }
+        lidLock.lock()
+        lidLockDeadline = now + LidLock.verifySeconds
+    }
+
+    /// The stop reason while this session's lock on lid close failed.
+    var lidLockStopReasons: [String] {
+        lidLockFailedSession != nil && lidLockFailedSession == session?.id ? ["lidLockFailed"] : []
     }
 
     /// Spec 035 D4: mutes the built-in speakers once per closing while the setting is on, and unmutes them when the lid

@@ -511,6 +511,7 @@ enum ActivityPresentation {
         case "phoneAlertDropped": return tr("Phone alert not sent")
         case "phoneAlertsOn": return tr("Phone alerts turned on")
         case "lowPowerOn": return tr("Low Power Mode turned on by CamLid")
+        case "lidCloseLocked": return tr("Screen locked by CamLid when the lid closed")
         case "lidCloseMuted": return tr("Speakers muted by CamLid while the lid is closed")
         case "lidOpenUnmuted": return tr("Speakers unmuted by CamLid")
         case "lidMuteFailed": return tr("Speakers couldn’t be muted")

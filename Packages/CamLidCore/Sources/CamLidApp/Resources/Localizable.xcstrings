@@ -9367,6 +9367,9 @@
     "Speakers muted by CamLid while the lid is closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã tắt tiếng loa khi gập máy"}}}},
     "Speakers unmuted by CamLid": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã bật lại tiếng loa"}}}},
     "Speakers couldn’t be muted": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không tắt được tiếng loa"}}}},
-    "Speakers couldn’t be unmuted; check the volume": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không bật lại được tiếng loa; hãy kiểm tra âm lượng"}}}}
+    "Speakers couldn’t be unmuted; check the volume": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không bật lại được tiếng loa; hãy kiểm tra âm lượng"}}}},
+    "When the lid closes, CamLid locks the screen.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi gập máy, CamLid khoá màn hình."}}}},
+    "Screen locked by CamLid when the lid closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "CamLid đã khoá màn hình khi gập máy"}}}},
+    "The screen couldn’t be locked with the lid closed": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không khoá được màn hình khi gập máy"}}}}
   }
 }

@@ -20,6 +20,10 @@ within about a week.
 - The helper writing Low Power Mode other than as ADR 0008 allows: the AC profile, a value other than 0 or 1, without a
   lease, on the charger, with the lid open, over a value the user set, or left on after the session.
 - The installer or uninstaller doing more than its fixed operations, or touching files it should not.
+- The lock on lid close (spec 035) locking the screen other than once per lid closing during a session that keeps the
+  Mac awake, or leaving a closed Mac unlocked. It calls the private `SACLockScreenImmediate` (the call behind the Apple
+  menu's Lock Screen). If the screen does not read locked within 2 seconds, the session must stop so the Mac sleeps.
+  The optional speaker mute touches only the built-in speakers' mute, and unmutes only what it muted.
 - The music and audio holds reading anything but CoreAudio's per-process output flag (no audio content, no new permission).
 - The VS Code chat reader doing more than it says. With the Accessibility permission, which CamLid asks for only while VS
   Code is selected in Settings › Agents and never at launch, it reads the role and description of buttons in VS Code's
