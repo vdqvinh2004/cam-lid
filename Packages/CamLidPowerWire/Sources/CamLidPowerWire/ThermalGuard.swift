@@ -32,3 +32,21 @@ public struct ThermalGuard: Sendable {
         }
     }
 }
+
+/// Spec 034 D6: the helper's battery heat backstop with the lid closed. The app stops first (45 °C held `holdSeconds`
+/// / 2) and also stops on an unknown reading; the helper stops only on a reading at the stop value held twice as long,
+/// so it acts when the app's rule did not. A missing reading never stops here: the app's lease covers that.
+public struct BatteryHeatBackstop: Sendable {
+    public static let stopCelsius = 45.0
+    public static let holdSeconds = 60.0
+    private var hotSince: Double?
+
+    public init() {}
+
+    public mutating func stopReason(celsius: Double?, lidClosed: Bool, now: Double) -> String? {
+        guard lidClosed, let celsius, celsius >= Self.stopCelsius else { hotSince = nil; return nil }
+        let since = hotSince ?? now
+        hotSince = since
+        return now - since >= Self.holdSeconds ? "batteryHot" : nil
+    }
+}

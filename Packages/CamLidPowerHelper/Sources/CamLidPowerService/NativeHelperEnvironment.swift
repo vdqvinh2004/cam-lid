@@ -5,6 +5,7 @@ import IOKit.ps
 import CoreGraphics
 import SystemConfiguration
 import LidRecoveryJournal
+import CamLidSensors
 
 public enum NativeHelperEnvironment {
     private static let secondsPerTick: Double = {
@@ -103,7 +104,8 @@ public enum NativeHelperEnvironment {
             batteryPercent: current.doubleValue / maximum.doubleValue * 100,
             thermal: ThermalLevel(ProcessInfo.processInfo.thermalState),
             consoleUID: consoleUID, lidClosed: closed,
-            externalDisplays: online.filter { CGDisplayIsBuiltin($0) == 0 }.count)
+            externalDisplays: online.filter { CGDisplayIsBuiltin($0) == 0 }.count,
+            batteryCelsius: BatteryHeat.firstValidCelsius())
     }
 
     public static func sleepNow() {

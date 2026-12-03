@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import CamLidCore
+import CamLidSensors
 
 @testable import CamLidApp
 

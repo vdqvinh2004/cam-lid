@@ -6,7 +6,7 @@ import Security
 /// is older than `minimumCompatible` asks for a reinstall before any closed-lid session. A helper between the two
 /// still works and lacks only the newer features, which the app asks for when a setting needs them (spec 038 D5).
 public enum PowerHelperVersion {
-    public static let current = 3   // 3: Low Power Mode while closed on battery (spec 038)
+    public static let current = 3   // 3: Low Power Mode while closed on battery (spec 038); battery heat backstop (spec 034)
     public static let minimumCompatible = 2
 }
 

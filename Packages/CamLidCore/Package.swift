@@ -12,6 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CamLidPowerWire"),
+        .package(path: "../CamLidSensors"),
     ],
     targets: [
         .target(
@@ -26,7 +27,8 @@ let package = Package(
         ),
         .target(
             name: "CamLidApp",
-            dependencies: ["CamLidCore", "CamLidCLI", .product(name: "CamLidPowerWire", package: "CamLidPowerWire")],
+            dependencies: ["CamLidCore", "CamLidCLI", .product(name: "CamLidPowerWire", package: "CamLidPowerWire"),
+                           .product(name: "CamLidSensors", package: "CamLidSensors")],
             path: "Sources/CamLidApp",
             resources: [.process("Resources")]
         ),
@@ -47,7 +49,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CamLidAppTests",
-            dependencies: ["CamLidApp"],
+            dependencies: ["CamLidApp", .product(name: "CamLidSensors", package: "CamLidSensors")],
             path: "Tests/CamLidAppTests"
         ),
     ]

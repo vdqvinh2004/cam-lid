@@ -70,4 +70,36 @@ import Testing
         #expect(second.accepted)
         #expect(f.service.handle(PowerRequest(operation: .renew, token: second.token, sequence: 2), owner: f.owner, uid: 501).accepted)
     }
+
+    /// Spec 034 D6: with the lid closed, 45 °C held 60 s stops the hold as `batteryHot`; a missing reading, a cooler
+    /// one or an open lid never does (the app's own rule covers those).
+    @Test func batteryHeatBackstopStopsOnlyAHotClosedLidHeldSixtySeconds() {
+        func battery(_ celsius: Double?, closed: Bool = true) -> HelperSafety {
+            HelperSafety(onAC: true, batteryPercent: 80, thermal: .nominal, consoleUID: 501, lidClosed: closed,
+                         externalDisplays: 0, batteryCelsius: celsius)
+        }
+        let f = Fixture()
+        let held = f.acquire()
+        #expect(held.accepted)
+        var sequence: UInt64 = 1
+        func renew() -> PowerReply {
+            sequence += 1
+            return f.service.handle(PowerRequest(operation: .renew, token: held.token, sequence: sequence), owner: f.owner, uid: 501)
+        }
+        f.safety = battery(nil)
+        f.time += 10; #expect(renew().accepted)
+        f.safety = battery(50, closed: false)
+        f.time += 10; #expect(renew().accepted)
+        f.safety = battery(45)                                      // the hot run starts here
+        f.time += 10; #expect(renew().accepted)
+        f.safety = battery(44.9)                                    // a dip restarts it
+        f.time += 10; #expect(renew().accepted)
+        f.safety = battery(46)
+        for _ in 0..<6 { f.time += 10; #expect(renew().accepted) }  // 0 to 50 s hot
+        f.time += 9; f.service.poll()                               // 59 s
+        #expect(f.service.state == "active")
+        f.time += 1; f.service.poll()                               // 60 s
+        #expect(f.service.state != "active" && f.service.reason == "batteryHot")
+        #expect(!renew().accepted)
+    }
 }
