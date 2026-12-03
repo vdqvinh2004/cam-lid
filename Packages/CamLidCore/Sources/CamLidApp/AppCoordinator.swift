@@ -180,6 +180,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// Spec 015: outside-observed working/idle tasks for directly run agents, by provider.
     private var activityTasks: [String: [AgentTask]] = [:]
     private var activityMemory: [String: AgentActivityMemory] = [:]
+    /// Spec 037 FR-005: which signal last decided "working" for each provider (cpu, gpu, files, ui).
+    private(set) var activitySignals: [String: String] = [:]
     private let sampleActivityNow: @Sendable (_ reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double)
     private var installationSnapshot: AgentInstallationSnapshot?
     /// Installed CLIs and apps change rarely, so they are checked at most every five minutes, not on every process scan.
@@ -1827,9 +1829,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         for info in AgentProviderCatalog.providers where observed.contains(info.id) {
             for name in info.processNames { byName[name] = info.id }
         }
-        return (list.activityProcesses(providerByName: byName, ideHosts: AgentProviderCatalog.ideHosts,
-                                       editors: AgentProviderCatalog.editorCPUHosts)
+        let sample = (list.activityProcesses(providerByName: byName, ideHosts: AgentProviderCatalog.ideHosts,
+                                             editors: AgentProviderCatalog.editorCPUHosts,
+                                             localModels: AgentProviderCatalog.localModelProviderIDs,
+                                             gpu: GPUUsageReader.secondsByProcess)
                     .applyingOrcaReports(reportedProviders: reportedOrcaProviders), ContinuousTime.now)
+        return NativeProcessList.readingSessionFiles(sample)
     }
 
     /// Classifies each observed agent process and keeps the result as `activity` tasks. A process that is gone has
@@ -1837,29 +1842,46 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     func receiveActivity(_ processes: [AgentActivityProcess], at: Double) {
         var tasks: [String: [AgentTask]] = [:]
         var memory: [String: AgentActivityMemory] = [:]
+        var signals: [String: String] = [:]
         let previous = Dictionary(activityTasks.values.flatMap { $0 }.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
         for process in processes where !process.orcaHosted {
             let key = "activity-\(process.reportedProvider)-\(process.pid)-\(String(process.startTime.bitPattern, radix: 16))"
             var state = activityMemory[key] ?? AgentActivityMemory()
             var result = AgentActivityClassifier.step(&state, AgentActivitySample(at: at, alive: true, cpuSeconds: process.cpuSeconds,
-                processAgeSeconds: Date().timeIntervalSince1970 - process.startTime),
+                processAgeSeconds: Date().timeIntervalSince1970 - process.startTime,
+                readsGPU: process.readsGPU, gpuSeconds: process.gpuSeconds),
                 threshold: process.threshold ?? AgentActivityClassifier.busyThreshold(for: process.provider))
             // The editor's chat shows its Cancel button: an answer is being written, whatever the CPU says (it can be waiting
             // on the network). The usual quiet window then keeps the state after the button goes.
             if process.uiBusy { state.noteWork(at: at); result = (.working, "ui") }
+            // Spec 037 D2: a step of the turn was just written to the agent's own session file (either signal is enough).
+            // Not while starting: a launch writes its session file without any work.
+            if process.filesBusy, result.reason != "starting" {
+                state.noteWork(at: at)
+                if result.state != .working { result = (.working, "files") }
+            }
             memory[key] = state
             guard let task = try? AgentTask(id: key, sessionID: "activity-\(process.reportedProvider)", runID: key,
                 state: result.state, evidenceKind: .activity, confidence: .inferred,
                 unknownUntilMonotonic: result.state == .unknown ? AgentActivityClassifier.unknownHoldDeadline(state) : nil) else { continue }
             tasks[process.reportedProvider, default: []].append(task)
-            // History keeps the start and end of work only (sampling noise between idle and unknown is not news).
+            // History keeps the start and end of work only (sampling noise between idle and unknown is not news). The start
+            // names the signal that decided it (spec 037 FR-005): cpu, gpu, files or ui.
             if (previous[key] == .working) != (result.state == .working) {
                 record(category: .stateTransition, newState: sessionStateForRecord(),
-                       reasons: ["agentStateChanged", "\(process.reportedProvider):\(result.state.rawValue)"])
+                       reasons: ["agentStateChanged", "\(process.reportedProvider):\(result.state.rawValue)"]
+                        + (result.state == .working && result.reason != "recent" ? ["signal:" + result.reason] : []))
             }
+            if result.state == .working, result.reason != "recent" { signals[process.reportedProvider] = result.reason }
         }
         activityMemory = memory
         activityTasks = tasks
+        // The last deciding signal of each provider still working (`camlid status`); a provider no longer working drops it.
+        activitySignals = Dictionary(uniqueKeysWithValues: tasks.keys.compactMap { provider in
+            guard tasks[provider]?.contains(where: { $0.state == .working }) == true,
+                  let signal = signals[provider] ?? activitySignals[provider] else { return nil }
+            return (provider, signal)
+        })
         editorProcessCounts = Dictionary(processes.filter { $0.threshold != nil }.map { ($0.reportedProvider, 1) }, uniquingKeysWith: +)
     }
 

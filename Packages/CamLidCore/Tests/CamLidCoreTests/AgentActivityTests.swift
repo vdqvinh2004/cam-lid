@@ -108,4 +108,36 @@ import Testing
         _ = C.step(&idle, sample(5, cpu: 1 + 0.008 * 5), threshold: threshold)
         #expect(C.step(&idle, sample(10, cpu: 1 + 0.008 * 10), threshold: threshold) == (.idle, "quiet"))
     }
+
+    // Spec 037 FR-003: a local model server is judged by GPU time as well as CPU.
+    private func gpuSample(_ at: Double, cpu: Double = 1, gpu: Double?) -> AgentActivitySample {
+        AgentActivitySample(at: at, alive: true, cpuSeconds: cpu, readsGPU: true, gpuSeconds: gpu)
+    }
+
+    @Test func gpuGrowthWithIdleCPUIsWorking() {
+        var m = AgentActivityMemory()
+        _ = C.step(&m, gpuSample(0, gpu: 10))
+        _ = C.step(&m, gpuSample(5, gpu: 14))                                     // 0.8 of the GPU, CPU flat (measured: Ollama)
+        #expect(C.step(&m, gpuSample(10, gpu: 18)) == (.working, "gpu"))
+    }
+
+    @Test func gpuBelowTheThresholdIsIdleAndEitherSignalIsEnough() {
+        var idle = AgentActivityMemory()
+        _ = C.step(&idle, gpuSample(0, gpu: 10))
+        _ = C.step(&idle, gpuSample(5, gpu: 10 + 0.04 * 5))
+        #expect(C.step(&idle, gpuSample(10, gpu: 10 + 0.04 * 10)) == (.idle, "quiet"))
+        var cpuOnly = AgentActivityMemory()
+        _ = C.step(&cpuOnly, gpuSample(0, cpu: 0, gpu: 3))
+        _ = C.step(&cpuOnly, gpuSample(5, cpu: 1, gpu: 3))
+        #expect(C.step(&cpuOnly, gpuSample(10, cpu: 2, gpu: 3)) == (.working, "cpu"))
+    }
+
+    @Test func unreadableGPUIsUnknownOnlyForAProcessJudgedByIt() {
+        var m = AgentActivityMemory()
+        #expect(C.step(&m, gpuSample(0, gpu: nil)) == (.unknown, "unreadable"))
+        #expect(C.step(&m, gpuSample(5, gpu: .nan)) == (.unknown, "unreadable"))
+        var agent = AgentActivityMemory()
+        _ = C.step(&agent, AgentActivitySample(at: 0, alive: true, cpuSeconds: 1, gpuSeconds: nil))
+        #expect(C.step(&agent, AgentActivitySample(at: 5, alive: true, cpuSeconds: 1)) == (.idle, "quiet"))
+    }
 }

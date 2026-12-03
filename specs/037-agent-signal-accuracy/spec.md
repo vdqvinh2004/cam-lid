@@ -1,6 +1,7 @@
 # Feature Specification: More accurate agent activity: session-file writes and GPU time
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 7 and 9). Not implemented.
+**Status:** Implemented 2026-12-03. SC-002 is not met for a single long answer (see As built). From the competitor
+review of 2026-12-02 (items 7 and 9).
 
 ## Goal
 
@@ -29,6 +30,8 @@ with little CPU (Pi, Copilot CLI, a long model answer), and a local model that r
   versions: during a turn, does the newest modification time under the agent's own session folder advance at least
   every 60 seconds, and stop when the agent is idle? The session-file signal comes back only for agents where it
   does. The result is recorded in this folder, as spec 015's calibration was.
+  **Result (2026-12-03, [calibration](calibration.md)):** on for Claude Code, Codex and Pi; off for OpenCode (one
+  database shared by every session) and Gemini CLI and Copilot CLI (not installed, not measured).
 - **D2. How it combines.** Session-file activity counts as "working" alongside CPU (either one is enough), only for the
   agents D1 passes. It never reads file contents. Confidence stays "inferred", as ADR 0002 requires.
 - **D3. GPU signal.** For a process already counted as an agent or a watched program, a rise in its
@@ -58,6 +61,29 @@ with little CPU (Pi, Copilot CLI, a long model answer), and a local model that r
   end. Recorded here.
 - **SC-004** Unit tests: OR rule, per-agent enablement, GPU delta threshold, parse of the `IOUserClientCreator` and
   `AppUsage` values, unreadable registry gives "unknown", not "idle".
+
+## As built (2026-12-03)
+
+- **Session files** (`SessionFileActivity`, `NativeProcessList.readingSessionFiles`):
+  - Claude Code and Pi: the newest `*.jsonl` in their folder for the process's working directory.
+  - Codex: the rollout files the process holds open under `~/.codex/sessions/`.
+  - A write within 10 s counts as work. Only modification times are read, never contents.
+  - A file write counts for no agent run under Orca (Orca reports those) and for no editor's chat panel.
+  - A file write is ignored in the 25 s start-up window.
+- **GPU** (`GPUUsageReader`): reads the user clients of each `IOAccelerator` in the I/O Registry.
+  - Read only when a local-model process is running, and summed over its subtree. Ollama's GPU client is its
+    `llama-server` child.
+  - Injected into the sampler as a closure (`gpu:`), so tests pass a fake without a protocol.
+  - An unreadable registry gives "unknown" for a local model and changes nothing for other agents.
+- **Local models:** three new opt-in chips, judged by GPU or CPU: Ollama, LM Studio and llama.cpp server.
+  - They are sampled without a terminal, because they run as services.
+  - A local-model process started by another one counts as the parent's work.
+  - LM Studio was not measured.
+- **Deciding signal:** Activity says "Working (CPU|GPU|session files|chat panel)", and `camlid status` gives
+  `workingSignal` per agent. History stores only the signal name.
+- **SC-002 is not met for a single long answer.** The agents write between steps, not while one answer streams. A
+  turn with tool calls is covered, and so is about the first 45–55 s of one answer. README Limits keeps the rest.
+- **SC-003:** derived from the measured timeline, not watched in the running app.
 
 ## Out of scope
 

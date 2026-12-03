@@ -9,15 +9,22 @@ public struct AgentActivitySample: Sendable, Equatable {
     public let cpuSeconds: Double?
     /// Seconds since the agent process started; nil when unknown.
     public let processAgeSeconds: Double?
+    /// Spec 037: a process judged by GPU time as well (local model servers). Its `gpuSeconds` (cumulative, the process
+    /// and its descendants) is then required: nil means the registry could not be read, which is unknown, never idle.
+    public let readsGPU: Bool
+    public let gpuSeconds: Double?
 
-    public init(at: Double, alive: Bool, cpuSeconds: Double?, processAgeSeconds: Double? = nil) {
+    public init(at: Double, alive: Bool, cpuSeconds: Double?, processAgeSeconds: Double? = nil,
+                readsGPU: Bool = false, gpuSeconds: Double? = nil) {
         self.at = at; self.alive = alive; self.cpuSeconds = cpuSeconds; self.processAgeSeconds = processAgeSeconds
+        self.readsGPU = readsGPU; self.gpuSeconds = gpuSeconds
     }
 }
 
 /// Per-process memory between samples.
 public struct AgentActivityMemory: Sendable, Equatable {
     var lastCPU: Double?
+    var lastGPU: Double?
     var lastAt: Double?
     var lastActiveAt: Double?
     var busyStreak = 0
@@ -43,6 +50,9 @@ public enum AgentActivityClassifier {
     public static func busyThreshold(for provider: String) -> Double {
         busyCPUFractionByProvider[provider] ?? busyCPUFraction
     }
+    /// GPU-time growth per wall second that counts as activity (spec 037 T010, 2026-12-03): Ollama's `llama-server` used
+    /// 0.94–0.97 of the GPU while generating and exactly 0 while idle with the model loaded.
+    public static let busyGPUFraction = 0.05
     /// How long an unknown result keeps holding (the policy bounds unknown holds with this).
     public static let unknownHoldSeconds = 15.0
     /// An unknown reading holds for `unknownHoldSeconds` after the process was last seen working. Repeated unknown
@@ -63,18 +73,25 @@ public enum AgentActivityClassifier {
         guard sample.at.isFinite else { return (.unknown, "unreadable") }
         guard sample.alive else { return (.completed, "exited") }
         if let lastAt = memory.lastAt, sample.at < lastAt { memory = AgentActivityMemory() }   // clock went back
-        guard let cpu = sample.cpuSeconds, cpu.isFinite, cpu >= 0 else {
-            memory.lastCPU = nil; memory.lastAt = sample.at
+        let gpu = sample.readsGPU ? sample.gpuSeconds : nil
+        guard let cpu = sample.cpuSeconds, cpu.isFinite, cpu >= 0,
+              !sample.readsGPU || gpu.map({ $0.isFinite && $0 >= 0 }) == true else {
+            memory.lastCPU = nil; memory.lastGPU = nil; memory.lastAt = sample.at
             return (.unknown, "unreadable")
         }
         var busy: Bool?
+        var gpuBusy = false
         if let lastCPU = memory.lastCPU, let lastAt = memory.lastAt, sample.at > lastAt {
             // A drop (a child such as Claude Code's caffeinate exited) has no usable delta: it restarts the baseline
             // and counts as not busy, so an idle agent stays idle instead of turning unknown. So does a long gap.
-            busy = cpu >= lastCPU && sample.at - lastAt <= maximumSampleGapSeconds
-                && (cpu - lastCPU) / (sample.at - lastAt) >= threshold
+            let usable = sample.at - lastAt <= maximumSampleGapSeconds
+            if let gpu, let lastGPU = memory.lastGPU {
+                gpuBusy = usable && gpu >= lastGPU && (gpu - lastGPU) / (sample.at - lastAt) >= busyGPUFraction
+            }
+            busy = gpuBusy || cpu >= lastCPU && usable && (cpu - lastCPU) / (sample.at - lastAt) >= threshold
         }
         memory.lastCPU = cpu
+        memory.lastGPU = gpu
         memory.lastAt = sample.at
         if let age = sample.processAgeSeconds, age >= 0, age < startupSeconds { return (.idle, "starting") }
         memory.busyStreak = busy == true ? memory.busyStreak + 1 : 0
@@ -84,7 +101,7 @@ public enum AgentActivityClassifier {
         let recentlyActive = memory.lastActiveAt.map { sample.at - $0 < quietSeconds } ?? false
         if busy == true, memory.busyStreak >= 2 || recentlyActive {
             memory.lastActiveAt = sample.at
-            return (.working, "cpu")
+            return (.working, gpuBusy ? "gpu" : "cpu")
         }
         if recentlyActive { return (.working, "recent") }
         return busy == nil ? (.unknown, "warmingUp") : (.idle, "quiet")
