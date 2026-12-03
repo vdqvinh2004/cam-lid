@@ -28,6 +28,9 @@ struct AgentProviderInfo: Sendable, Equatable {
     /// Accessibility description. Read with the Accessibility permission, for a selected editor only; where it is found the
     /// editor is working whatever its CPU says, and where it is not the CPU estimate stands.
     var editorCancelLabelPrefixes: [String] = []
+    /// A local model server (spec 037 D4): it runs as a service with no terminal and stays running while idle, so it is
+    /// sampled without a terminal and judged by GPU time as well as CPU.
+    var localModel = false
 
     var supportsDetection: Bool {
         !cliNames.isEmpty || !processNames.isEmpty || !applicationBundleIDs.isEmpty
@@ -204,7 +207,24 @@ enum AgentProviderCatalog {
         AgentProviderInfo(
             id: "codebuff", title: "Codebuff",
             cliNames: ["codebuff"], processNames: ["codebuff", "cb"],
-            applicationBundleIDs: [], assetName: "agent-codebuff", symbolName: "terminal.fill", monogram: nil)
+            applicationBundleIDs: [], assetName: "agent-codebuff", symbolName: "terminal.fill", monogram: nil),
+        // Local model servers (spec 037 D4), measured 2026-12-03 with Ollama 0.40.19: the model runs in a `llama-server`
+        // child that used 0.94–0.97 of the GPU while generating and exactly 0 while idle with the model loaded.
+        AgentProviderInfo(
+            id: "ollama", title: "Ollama",
+            cliNames: ["ollama"], processNames: ["ollama"],
+            applicationBundleIDs: ["com.electron.ollama"], assetName: nil, symbolName: "cpu", monogram: nil, localModel: true),
+        AgentProviderInfo(
+            // shortcut: not measured on a real install (the threshold is Ollama's); process name and bundle ID from
+            // LM Studio's documentation. Measure on a live install before relying on it.
+            id: "lm-studio", title: "LM Studio",
+            cliNames: ["lms"], processNames: ["lm studio"],
+            applicationBundleIDs: ["ai.elementlabs.lmstudio"], assetName: nil, symbolName: "cpu", monogram: nil, localModel: true),
+        AgentProviderInfo(
+            // llama.cpp's own server; one started by Ollama or LM Studio counts under them, not here.
+            id: "llama-cpp", title: "llama.cpp server",
+            cliNames: ["llama-server"], processNames: ["llama-server"],
+            applicationBundleIDs: [], assetName: nil, symbolName: "cpu", monogram: nil, localModel: true)
     ]
 
     static let byID: [String: AgentProviderInfo] = Dictionary(
@@ -222,6 +242,9 @@ enum AgentProviderCatalog {
     static var activityProviderIDs: Set<String> {
         Set(providers.filter { !$0.processNames.isEmpty && !presenceOnly.contains($0.id) }.map(\.id))
     }
+
+    /// Local model servers (see `AgentProviderInfo.localModel`).
+    static var localModelProviderIDs: Set<String> { Set(providers.filter(\.localModel).map(\.id)) }
 
     /// Editors whose own agents are counted under the editor's chip, and the helper-process name prefixes that identify them.
     static var ideHostProviderIDs: Set<String> { Set(providers.filter { !$0.ideHostPrefixes.isEmpty }.map(\.id)) }

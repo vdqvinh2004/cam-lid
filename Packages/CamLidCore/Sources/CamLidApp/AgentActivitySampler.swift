@@ -18,6 +18,11 @@ struct AgentActivityProcess: Sendable, Equatable {
     var threshold: Double?
     /// The editor's chat shows its Cancel button, so an answer is being written whatever the CPU says (read through Accessibility).
     var uiBusy = false
+    /// Spec 037: a local model server, judged by GPU time as well; `gpuSeconds` is its subtree's, nil when unreadable.
+    var readsGPU = false
+    var gpuSeconds: Double?
+    /// Spec 037: its own session file was written within `SessionFileActivity.windowSeconds`.
+    var filesBusy = false
     /// Anything running under Orca is counted as Orca, then an editor's own agent as that editor, under no other provider.
     var reportedProvider: String { underOrca ? "orca" : (underIDE ?? provider) }
 }
@@ -128,6 +133,22 @@ extension NativeProcessList {
         return (marked, sample.at)
     }
 
+    /// Marks each process of an agent whose session file was written within `SessionFileActivity.windowSeconds`
+    /// (spec 037 D2). Paths and modification times only.
+    static func readingSessionFiles(_ sample: (processes: [AgentActivityProcess], at: Double),
+                                    providers: Set<String> = SessionFileActivity.providers,
+                                    secondsSinceWrite: (String, Int32) -> Double? = { SessionFileActivity.secondsSinceWrite(provider: $0, pid: $1) })
+        -> (processes: [AgentActivityProcess], at: Double) {
+        let marked = sample.processes.map { process -> AgentActivityProcess in
+            guard !process.orcaHosted, process.threshold == nil, providers.contains(process.provider),
+                  let age = secondsSinceWrite(process.provider, process.pid) else { return process }
+            var result = process
+            result.filesBusy = age <= SessionFileActivity.windowSeconds
+            return result
+        }
+        return (marked, sample.at)
+    }
+
     /// Whether a process is an application's main executable (`…/X.app/Contents/MacOS/X`), not a command that shares its name.
     static func isApplicationProcess(_ pid: Int32) -> Bool {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
@@ -155,9 +176,13 @@ extension NativeProcessList {
 
     /// Outermost process of each agent (by process name), with the CPU time of it and every descendant. Agents under an
     /// Orca process are marked `underOrca`; `applyingOrcaReports` decides whether Orca's report covers them.
+    /// `localModels` (spec 037 D4) run as services, so they are sampled without a terminal, with the GPU time of their
+    /// subtree from `gpu` (read once, only when one is running). One started by another local model server is its.
     func activityProcesses(providerByName: [String: String],
                            ideHosts: [(prefix: String, provider: String)] = [],
-                           editors: [EditorCPUHost] = []) -> [AgentActivityProcess] {
+                           editors: [EditorCPUHost] = [],
+                           localModels: Set<String> = [],
+                           gpu: () -> [Int32: Double]? = { nil }) -> [AgentActivityProcess] {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [] }
         let capacity = min(Self.maximumProcesses, Int(count) + 32)
@@ -206,6 +231,20 @@ extension NativeProcessList {
             }
             return total
         }
+        var gpuByPID: [Int32: Double]??
+        func subtreeGPU(_ root: Int32) -> Double? {
+            if gpuByPID == nil { gpuByPID = .some(gpu()) }
+            guard let map = gpuByPID ?? nil else { return nil }
+            var total = 0.0
+            var stack = [root]
+            var visited = 0
+            while let pid = stack.popLast(), visited < 512 {
+                visited += 1
+                total += map[pid] ?? 0
+                stack.append(contentsOf: children[pid] ?? [])
+            }
+            return total
+        }
         var result: [AgentActivityProcess] = []
         for (pid, entry) in entries {
             // Agents someone opened run in a terminal; a headless agent started by a daemon or plugin (a memory
@@ -214,11 +253,16 @@ extension NativeProcessList {
             // under the editor's helper process, and the chat panel is the owner's work.
             guard let provider = providerByName[entry.name] else { continue }
             let above = ancestors(pid)
-            let editor = entry.hasTerminal ? nil : AgentProviderCatalog.ideProvider(forAncestors: above, hosts: ideHosts)
-            guard entry.hasTerminal || editor != nil else { continue }
+            let localModel = localModels.contains(provider)
+            let editor = entry.hasTerminal || localModel ? nil : AgentProviderCatalog.ideProvider(forAncestors: above, hosts: ideHosts)
+            guard entry.hasTerminal || editor != nil || localModel else { continue }
             guard !above.contains(where: { providerByName[$0] == provider }) else { continue }
-            result.append(AgentActivityProcess(provider: provider, pid: pid, startTime: entry.start,
-                cpuSeconds: subtreeCPU(pid), underOrca: above.contains(where: { $0.hasPrefix("orca") }), underIDE: editor))
+            // Ollama runs its models in a `llama-server` child: that one is Ollama's work, not a second server.
+            guard !localModel || !above.contains(where: { providerByName[$0].map(localModels.contains) == true }) else { continue }
+            var process = AgentActivityProcess(provider: provider, pid: pid, startTime: entry.start,
+                cpuSeconds: subtreeCPU(pid), underOrca: above.contains(where: { $0.hasPrefix("orca") }), underIDE: editor)
+            if localModel { process.readsGPU = true; process.gpuSeconds = subtreeGPU(pid) }
+            result.append(process)
             if result.count >= 64 { break }
         }
         // An editor's own work, for the agent panels that have no process of their own (Copilot Chat, Cursor's agent…):

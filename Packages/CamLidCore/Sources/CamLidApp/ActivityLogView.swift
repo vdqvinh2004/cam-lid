@@ -411,7 +411,16 @@ enum ActivityPresentation {
         let parts = record.reasonCodes[1].split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         let name = AgentProviderCatalog.info(for: parts[0])?.title ?? parts[0].capitalized
-        return name + ": " + parts[1].capitalized
+        // Spec 037 FR-005: the signal that decided "working".
+        let signal = record.reasonCodes.first { $0.hasPrefix("signal:") }.map { String($0.dropFirst("signal:".count)) }
+        let label: String? = switch signal {
+        case "cpu": tr("CPU")
+        case "gpu": tr("GPU")
+        case "files": tr("session files")
+        case "ui": tr("chat panel")
+        default: nil
+        }
+        return name + ": " + parts[1].capitalized + (label.map { " (" + $0 + ")" } ?? "")
     }
     static func isAttention(_ record: StoredTransition) -> Bool {
         record.category == .safetyStop || record.category == .capExpiry || record.category == .recovery

@@ -374,7 +374,9 @@ extension AppCoordinator {
          "readiness": agent.readiness, "workingCount": agent.workingCount, "waitingCount": agent.waitingCount,
          "unknownCount": agent.unknownCount, "processCount": jsonInt(agent.processCount),
          "confidence": agent.confidence, "evidenceAgeSeconds": jsonDouble(agent.evidenceAgeSeconds),
-         "cliDetected": jsonBool(agent.cliDetected), "appDetected": jsonBool(agent.appDetected)]
+         "cliDetected": jsonBool(agent.cliDetected), "appDetected": jsonBool(agent.appDetected),
+         // Spec 037 FR-005: what decided "working" (cpu, gpu, files or ui); null while not working.
+         "workingSignal": activitySignals[agent.provider] as Any? ?? NSNull()]
     }
 
     // MARK: - Language, skill, updates

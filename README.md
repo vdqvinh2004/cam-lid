@@ -39,6 +39,13 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
     measured for Claude Code, Codex and OpenCode; the others use the same threshold, unmeasured. CPU in an agent's
     first 25 seconds after launch is not counted as work. Only agents you select in Settings › Agents can keep the
     Mac awake.
+  - Claude Code, Codex and Pi also count as working for a moment after they write their own session file. CamLid
+    reads only the file's modification time, never its contents
+    ([spec 037](specs/037-agent-signal-accuracy/calibration.md)). Activity shows which signal decided "working":
+    CPU, GPU, session files or chat panel.
+  - Local models: Ollama, LM Studio and llama.cpp server (`llama-server`) are judged by the GPU time of the server and
+    its child processes, as well as by CPU. The GPU time is read from the I/O Registry, which needs no permission. This
+    was measured with Ollama only.
   - An agent run in an IDE's integrated terminal (VS Code, Cursor, JetBrains, Zed…) is a terminal agent and counts under
     its own name.
   - An IDE's own agent shows as a chip of that IDE (VS Code, Cursor, Windsurf, Antigravity). The Claude Code and Codex
@@ -257,7 +264,9 @@ only while the lid is closed or the screen is locked. The topic and tokens stay 
   Code, Codex, OpenCode, Antigravity, Pi, Copilot CLI and Kiro CLI were measured while working on 2026-11-28 (Copilot has its own,
   lower threshold because it waits on the network); for the others only an idle agent was measured (signed out) and
   Codebuff read above the threshold, so a Codebuff left open may hold the Mac awake: deselect it in Settings › Agents
-  if it does. A long answer from a network-bound agent such as Pi can show almost no CPU and look idle.
+  if it does. A long answer from a network-bound agent such as Pi can show almost no CPU and look idle. The session-file
+  signal covers a turn's steps and about the first 45 seconds of one answer, because these agents write between steps
+  and not while an answer streams. Two Claude Code or Pi sessions in the same folder count each other's writes.
 - Not notarized: macOS asks you to approve the first launch. From 0.3 on, an in-app update is checked against CamLid's own release certificate, not against Apple.
 - Apple silicon only.
 - No fan or charging control.
