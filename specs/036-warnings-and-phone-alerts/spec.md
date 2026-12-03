@@ -1,7 +1,7 @@
 # Feature Specification: Early warnings, clearer notifications and phone alerts
 
 **Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 5, 6 and 19). Phone alerts approved by
-the owner on 2026-12-02, channels ntfy and Telegram bot. Not implemented.
+the owner on 2026-12-02, channels ntfy and Telegram bot. Implemented 2026-12-03, except SC-003 (attended).
 
 ## Goal
 
@@ -70,6 +70,33 @@ away from the Mac can get the same notices on their phone.
   any log or export.
 - **SC-003** On the owner's phone: a Test alert and a real battery-floor warning arrive through both ntfy and Telegram.
   Recorded here.
+
+## As built (2026-12-03)
+
+- **Warnings (D1):** `SessionWarnings` (each once per session, none while paused): battery on battery power at or below
+  the floor + 5; Timed timer over 20 minutes with 10 minutes or less left; battery temperature at or above
+  `SafetyPolicy.batteryWarningCelsius` (42 °C) with any lid state. Activity rows `warningBatteryFloor`,
+  `warningTimedEnd`, `warningBatteryHeat`. The `warning` category is off until chosen, like the other four: the
+  categories were never on by default, so FR-001's "on by default like the others" is read as "like the others".
+- **Text (D2):** `AlertText` builds every notification from templates, catalog agent titles (an unknown provider id is
+  dropped) and `ActivityPresentation.readableReason`. `OutcomeNotifications.content(category:)` is gone.
+- **Phone (D3–D7):** `PhoneAlerts` with `KeychainSecretStore` (service `com.camlid.CamLid.alerts`, a QA copy has its
+  own) and `URLSessionPhoneTransport` (ephemeral). ntfy uses the JSON publish to the server root, so a Vietnamese title
+  needs no header encoding. Telegram uses `sendMessage`; *Find* calls `getUpdates` once. Notifications reach the phone
+  through `OutcomeNotifications.onAdmitted`, which passes the category check and a budget of its own (so a Mac
+  notification macOS refuses does not use up the phone's), whatever the Mac's notification permission. A failed send
+  is retried once after 30 s unless it is a configuration error; the drop is recorded as `phoneAlertDropped` with
+  `<channel>:<code>`.
+- **Settings (FR-008):** Settings › General › Phone alerts, under Notifications: ntfy (topic with Copy and New Topic,
+  server, optional token, test), Telegram (bot token, chat ID with Find, test), away-only switch, last result. Tokens are
+  write-only in the window; the topic is shown, since the user subscribes to it.
+- **CLI (FR-009):** `camlid alerts status|set|test|clear`. `alerts set <ntfy|telegram|away-only> <on|off> [--server]
+  [--secret topic|token|chat-id] [--find-chat]`; the CLI reads the secret from standard input and refuses `--secret
+  kind=value`. `test` and `--find-chat` return at once (the control socket answers within 3 s); `alerts status` shows
+  `lastResult`.
+- **Docs:** [ADR 0007](../../docs/adr/0007-opt-in-phone-alerts.md), README (features, Privacy, Command line), SECURITY.md.
+- **Tests:** `PhoneAlertsTests` (warnings, text, requests, away-only, rate limit, retry, chat lookup, no secret in
+  preferences, Activity or CLI replies); `OutcomeNotificationsTests` updated.
 
 ## Out of scope
 

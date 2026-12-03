@@ -88,6 +88,11 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
 - **Session summary.** When a session ends, Activity gets one row: mode, duration, time with the lid closed, battery
   used (on battery), agents seen, pauses and why it ended. A session cut short by a crash gets its row at the next
   launch, marked "ended by recovery".
+- **Notifications and early warnings** (Settings › General › Notifications, each category off until you turn it on):
+  work finished or failed, safety stops, recovery problems, and warnings before a stop: the battery within 5 points of
+  its minimum, a Timed session (longer than 20 minutes) 10 minutes before it ends, the battery at 42 °C. Each warning
+  comes once per session. Notifications name the agent and the reason. The same notices can reach your phone through
+  ntfy or a Telegram bot (see Privacy).
 - **When a session ends with the lid closed, the Mac sleeps** (unless an external display is connected).
 - **Lid open.** A session keeps the Mac awake while the lid is open, through a verified power assertion, without the
   helper. The closed-lid option still needs the helper.
@@ -172,6 +177,7 @@ camlid session duration 2h      # change a running Timed session's timer; +15m /
 camlid pause --for 30m          # hold nothing for 30m or 1h (or --until-resumed); the Timed end does not move
 camlid resume                   # hold again, if a start would be allowed now
 camlid run -- make build        # keeps the Mac awake while this command runs; needs CamLid running
+camlid alerts set ntfy on       # phone alerts; secrets come on stdin: printf %s "$T" | camlid alerts set telegram on --secret token
 camlid hold --pid 4242          # keeps it awake while a process of yours that is already running lives (--parent for scripts)
 camlid stop
 camlid config get --json
@@ -218,6 +224,12 @@ skill writes a file on your Mac and sends nothing. The music and audio holds rea
 sound, never its content, and need no new permission. Only if you select VS Code in Settings › Agents does CamLid ask for
 Accessibility, to find the Cancel button of its chat; it reads button labels, never text.
 
+Phone alerts (Settings › General › Phone alerts, or `camlid alerts`) are off by default. If you turn on ntfy or a
+Telegram bot, CamLid sends the text of each notification you chose (agent names and the reason, never paths, projects,
+prompts or session IDs) and the battery percent, over HTTPS, to that service only, at most 20 an hour, and by default
+only while the lid is closed or the screen is locked. The topic and tokens stay in your Keychain. See
+[ADR 0007](docs/adr/0007-opt-in-phone-alerts.md).
+
 ## Project documents
 
 - [Specs by milestone](specs/README.md) with tasks and status.
@@ -226,7 +238,8 @@ Accessibility, to find the Cancel button of its chat; it reads button labels, ne
   [ADR 0003](docs/adr/0003-strict-mode-lid-only-on-the-persistent-helper.md),
   [ADR 0004](docs/adr/0004-distribution-through-github-releases.md),
   [ADR 0005](docs/adr/0005-stable-signing-certificate-for-the-helper-pin.md),
-  [ADR 0006](docs/adr/0006-command-wrapper-amends-observer-only.md).
+  [ADR 0006](docs/adr/0006-command-wrapper-amends-observer-only.md),
+  [ADR 0007](docs/adr/0007-opt-in-phone-alerts.md).
 - [Security policy](SECURITY.md) and [contributing](CONTRIBUTING.md); `scripts/release.sh` builds a release.
 - [Constitution](.specify/memory/constitution.md).
 

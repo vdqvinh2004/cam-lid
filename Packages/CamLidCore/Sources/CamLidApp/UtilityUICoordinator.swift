@@ -105,6 +105,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         settingsEditor?.agentSkillPath = state.agentSkillPath
         settingsEditor?.watchedMusic = state.watchedMusic
         settingsEditor?.anyAudioHold = state.anyAudioHold
+        settingsEditor?.phoneAlerts = state.phoneAlerts
         if popover?.isShown == true { dashboard(show: false) }
         if onboardingWindow?.isVisible == true { showOnboarding(show: false) }
         if updatesWindow?.isVisible == true { showUpdates(show: false) }
@@ -273,6 +274,8 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         editor.onSetAgentSkill = { [weak self] in self?.setAgentSkill($0) }
         editor.watchedMusic = state.watchedMusic
         editor.anyAudioHold = state.anyAudioHold
+        editor.phoneAlerts = state.phoneAlerts
+        editor.onPhoneAlerts = { [weak self] change in self?.send(.phoneAlerts(change)) }
         editor.onSetMusicSource = { [weak self] source, on in self?.send(.setMusicSource(source, on)) }
         editor.onSetAnyAudioHold = { [weak self] on in self?.send(.setAnyAudioHold(on)) }
         editor.onSetLanguage = { [weak self] choice in self?.send(.setLanguage(choice)) }

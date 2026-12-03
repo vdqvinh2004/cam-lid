@@ -312,6 +312,7 @@ private struct SettingsGeneralPane: View {
         } header: {
             Text(tr("Notifications"))
         }
+        SettingsPhoneAlertsSection(editor: editor)
         Section {
             Toggle(tr("Check for new releases once a day"), isOn: Binding(get: { editor.automaticUpdateChecks },
                 set: { editor.setAutomaticUpdateChecks($0) }))
