@@ -21,5 +21,5 @@
 
 ## Phase 4 — Checks
 
-- [ ] T030 SC-002 and SC-003, attended, recorded here.
+- [ ] T030 SC-002 and SC-003, attended, recorded here. The lock call itself is checked (0.14 s, lock-feasibility.md); the full closed-lid run needs a release build.
 - [x] T031 README and SECURITY.md updated.
