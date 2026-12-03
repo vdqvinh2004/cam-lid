@@ -64,6 +64,8 @@ HELPER="$APP/Contents/Library/LaunchServices/camlid-power-helper"
 
 echo "== Verifying the bundle"
 fail() { echo "FAILED: $1" >&2; exit 1; }
+CONFIGURATION=Release SRCROOT="$PWD" sh scripts/embed-helper.sh --seal-app "$APP" >>"$BUILD/build.log" 2>&1 \
+  || { tail -5 "$BUILD/build.log" >&2; fail "sealing the app after the Shortcuts metadata"; }
 # SHA-1 of the leaf certificate: what the helper pins, taken from the designated requirement.
 leaf() { codesign -d -r- "$1" 2>&1 | sed -n 's/.*certificate leaf = H"\([0-9a-f]*\)".*/\1/p' | head -1; }
 verify() {
@@ -90,7 +92,7 @@ verify "$APP"
 APP_CDHASH="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CDHash=//p')"
 HELPER_CDHASH="$(codesign -dvvv "$HELPER" 2>&1 | sed -n 's/^CDHash=//p')"
 [ -n "$APP_CDHASH" ] && [ -n "$HELPER_CDHASH" ] && [ "$APP_CDHASH" != "$HELPER_CDHASH" ] || fail "code hashes"
-HELPER_VERSION="$(sed -n 's/^    public static let current = \([0-9][0-9]*\)$/\1/p' Packages/CamLidPowerWire/Sources/CamLidPowerWire/LocalIdentityPins.swift | head -1)"
+HELPER_VERSION="$(sed -n 's|^    public static let current = \([0-9][0-9]*\)\( *//.*\)\{0,1\}$|\1|p' Packages/CamLidPowerWire/Sources/CamLidPowerWire/LocalIdentityPins.swift | head -1)"
 [ -n "$HELPER_VERSION" ] || fail "helper version not found"
 
 echo "== Zipping"

@@ -12,6 +12,19 @@ sign() {
   if [ -n "${CAMLID_SIGN_KEYCHAIN:-}" ]; then codesign --force --sign "$SIGN" --keychain "$CAMLID_SIGN_KEYCHAIN" "$@"
   else codesign --force --sign "$SIGN" "$@"; fi
 }
+# Only a Debug build needs the library-validation exception (Xcode's debug dylib carries another ad-hoc signature);
+# a Release app has no nested code, so it is signed with no entitlements at all.
+seal_app() {
+  if [ "${CONFIGURATION:-Debug}" = "Debug" ]; then
+    sign --options runtime --entitlements "${SRCROOT}/Config/CamLid.dev-signing.entitlements" \
+      --identifier com.camlid.CamLid "$1"
+  else
+    sign --options runtime --identifier com.camlid.CamLid "$1"
+  fi
+}
+# `--seal-app <app>`: sign the app again, nothing else. Xcode writes the Shortcuts actions metadata (spec 039) into the
+# bundle after every build phase, which breaks the seal made below, so release.sh seals the finished app once more.
+if [ "${1:-}" = "--seal-app" ]; then seal_app "$2"; exit 0; fi
 APP="${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}"
 SCRATCH="${DERIVED_FILE_DIR}/helper-build"
 CONFIG=release
@@ -43,11 +56,4 @@ ln -s ../MacOS/CamLid "${APP}/Contents/Helpers/camlid"
 # The agent skill ships inside the app, so the Settings button also works for a downloaded build (spec 022).
 mkdir -p "${APP}/Contents/Resources"
 cp "${SRCROOT}/.agents/skills/camlid/SKILL.md" "${APP}/Contents/Resources/SKILL.md"
-# Only a Debug build needs the library-validation exception (Xcode's debug dylib carries another ad-hoc signature);
-# a Release app has no nested code, so it is signed with no entitlements at all.
-if [ "${CONFIGURATION:-Debug}" = "Debug" ]; then
-  sign --options runtime --entitlements "${SRCROOT}/Config/CamLid.dev-signing.entitlements" \
-    --identifier com.camlid.CamLid "$APP"
-else
-  sign --options runtime --identifier com.camlid.CamLid "$APP"
-fi
+seal_app "$APP"
