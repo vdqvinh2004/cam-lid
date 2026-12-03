@@ -1,7 +1,7 @@
 # Feature Specification: Battery heat stop with the lid closed ("bag mode")
 
-**Status:** Battery rule implemented 2026-12-02 (sources 1–3, FR-001 to FR-005 for the app). Open: T001 (root
-readability, then the helper rule of D6), T004 (die-proxy thresholds, then source 4 joins the chain) and the attended
+**Status:** Battery rule implemented 2026-12-02 (sources 1–3, FR-001 to FR-005 for the app); the helper backstop of D6
+on 2026-12-03 (T001, T014). Open: T004 (die-proxy thresholds, then source 4 joins the chain) and the attended
 SC-003. From the competitor review of 2026-12-02 (item 3). Owner decisions 2026-12-02: battery thresholds 42/45 °C
 confirmed; a source chain so Macs without a battery sensor keep closed lid (D1, D4).
 
@@ -64,6 +64,13 @@ heats its battery first. Thermal pressure on Apple silicon rises late because it
 - **D6. Helper.** The app enforces the rule. If the root daemon can read the app's chosen source, the helper also stops
   at that source's stop value held for twice the app's hold time (wider, so the app acts first). That is decided by T001, not assumed. If the app dies, the 30-second
   lease ends the session anyway.
+  T001 result (2026-12-03, Mac17,3, macOS 27.0.1, owner ran `sudo`): a root LaunchDaemon in the system domain (uid 0,
+  parent launchd, its own audit session) read source 1 at 31.3 °C and source 3 at 31.3 °C, the same as the app; source
+  2 is absent here as it is for the app. As built: the readers moved to a shared package, `CamLidSensors`, used by the
+  app and the helper. The helper reads the first valid source in the chain's order on each safety read and stops its
+  hold as `batteryHot` at 45 °C held 60 s with the lid closed (`BatteryHeatBackstop` in `CamLidPowerWire`, whose limits
+  the app's rule takes, halving the hold). A missing reading never stops the helper: the app stops on it, and the lease
+  covers a dead app. It ships in helper version 3, so it reaches a Mac when the helper is reinstalled with that version.
 
 ## Requirements
 

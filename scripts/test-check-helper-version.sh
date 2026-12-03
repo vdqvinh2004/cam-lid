@@ -34,4 +34,6 @@ check 0 "changed sources with a version bump pass"
 check 0 "recording the bumped version" --record
 printf 'public enum PowerHelperVersion {\n    public static let current = 1\n}\n' > "$work/version.swift"
 check 1 "a lower version than recorded fails"
+printf 'public enum PowerHelperVersion {\n    public static let current = 2   // 2: a note\n}\n' > "$work/version.swift"
+check 0 "a version with a trailing comment is read"
 exit $status

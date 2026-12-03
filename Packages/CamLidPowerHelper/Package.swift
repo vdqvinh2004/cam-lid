@@ -13,12 +13,14 @@ let package = Package(
         .package(path: "../CamLidPowerWire"),
         .package(path: "../LidRecoveryJournal"),
         .package(path: "../LidNativeAdapter"),
+        .package(path: "../CamLidSensors"),
     ],
     targets: [
         .target(name: "CamLidPowerService", dependencies: [
             .product(name: "CamLidPowerWire", package: "CamLidPowerWire"),
             .product(name: "LidRecoveryJournal", package: "LidRecoveryJournal"),
             .product(name: "LidNativeAdapter", package: "LidNativeAdapter"),
+            .product(name: "CamLidSensors", package: "CamLidSensors"),
         ]),
         .executableTarget(name: "camlid-power-helper", dependencies: ["CamLidPowerService"]),
         .executableTarget(name: "camlid-power-qa", dependencies: ["CamLidPowerService"]),

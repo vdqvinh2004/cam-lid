@@ -62,8 +62,9 @@ public struct SafetyPolicy: Sendable {
 /// before thermal pressure rises. No source (`unsupported`) never blocks (D4); a chosen source that goes stale or fails
 /// stops. After a stop, closed lid stays refused until the battery cools below `reentryCelsius`.
 struct BatteryHeatGuard: Sendable {
-    static let stopCelsius = 45.0
-    static let holdSeconds = 30.0
+    static let stopCelsius = BatteryHeatBackstop.stopCelsius
+    /// Half the helper's backstop hold, so the app acts first (D6).
+    static let holdSeconds = BatteryHeatBackstop.holdSeconds / 2
     static let reentryCelsius = 40.0
 
     private var hotSince: Double?

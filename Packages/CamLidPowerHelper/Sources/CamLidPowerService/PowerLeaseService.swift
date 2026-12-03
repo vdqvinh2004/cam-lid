@@ -10,15 +10,18 @@ public struct HelperSafety: Sendable {
     public let consoleUID: UInt32?
     public let lidClosed: Bool?
     public let externalDisplays: Int?
+    /// Spec 034 D6: the battery temperature, nil when no source reads. Judged by the service (`BatteryHeatBackstop`).
+    public let batteryCelsius: Double?
 
     public init(onAC: Bool, batteryPercent: Double?, thermal: ThermalLevel, consoleUID: UInt32?,
-                lidClosed: Bool?, externalDisplays: Int?) {
+                lidClosed: Bool?, externalDisplays: Int?, batteryCelsius: Double? = nil) {
         self.onAC = onAC
         self.batteryPercent = batteryPercent
         self.thermal = thermal
         self.consoleUID = consoleUID
         self.lidClosed = lidClosed
         self.externalDisplays = externalDisplays
+        self.batteryCelsius = batteryCelsius
     }
 
     /// The first reason this reading does not permit a hold, or nil. Thermal is judged by the service, because the
@@ -89,6 +92,8 @@ public final class PowerLeaseService {
     private var terminalEventReason: String?
     /// The shared thermal rule, restarted with each hold: a serious run is measured from this hold's first reading.
     private var thermalGuard = ThermalGuard()
+    /// Spec 034 D6, restarted with each hold like the thermal rule.
+    private var batteryHeat = BatteryHeatBackstop()
     /// Why the last lease ended, given to a renewal that arrives after it; cleared by the next acquire.
     private var lastStop: String?
     /// Diagnostic sink for state transitions only (never request payloads); a no-op unless the host sets it.
@@ -143,6 +148,9 @@ public final class PowerLeaseService {
         let after = try now()
         guard after - before <= Self.maximumSafetyReadSeconds else { return "safetyReadSlow" }
         if let thermal = thermalGuard.stopReason(for: reading.thermal, now: after) { return thermal }
+        if let hot = batteryHeat.stopReason(celsius: reading.batteryCelsius, lidClosed: reading.lidClosed == true, now: after) {
+            return hot
+        }
         return reading.blocker(uid, batteryFloor: batteryFloor, requiresOpen: requiresOpen)
     }
 
@@ -301,6 +309,7 @@ public final class PowerLeaseService {
                 let start = try now()
                 let floor = request.batteryFloorPercent
                 thermalGuard = ThermalGuard()
+                batteryHeat = BatteryHeatBackstop()
                 if let blocker = try unsafeReason(uid: uid, batteryFloor: floor, requiresOpen: true) { return reply(false, blocker) }
                 guard try mechanism.admissionAllowed() else { return reply(false, "preexistingOverride") }
                 guard try now() < start + mechanism.leaseSeconds else { return reply(false, "admissionExpired") }

@@ -7,16 +7,18 @@
 # The paths can be overridden for tests: CAMLID_HELPER_SOURCES, CAMLID_HELPER_VERSION_FILE, CAMLID_HELPER_BASELINE.
 set -eu
 cd "$(dirname "$0")/.."
-SOURCES="${CAMLID_HELPER_SOURCES:-Packages/CamLidPowerHelper/Sources}"
+# The helper also compiles the shared sensor readers (spec 034 D6), so they count as helper sources.
+SOURCES="${CAMLID_HELPER_SOURCES:-Packages/CamLidPowerHelper/Sources Packages/CamLidSensors/Sources}"
 VERSION_FILE="${CAMLID_HELPER_VERSION_FILE:-Packages/CamLidPowerWire/Sources/CamLidPowerWire/LocalIdentityPins.swift}"
 BASELINE="${CAMLID_HELPER_BASELINE:-scripts/helper-version.baseline}"
 
-current_version="$(sed -n 's/^    public static let current = \([0-9][0-9]*\)$/\1/p' "$VERSION_FILE" | head -1)"
+current_version="$(sed -n 's|^    public static let current = \([0-9][0-9]*\)\( *//.*\)\{0,1\}$|\1|p' "$VERSION_FILE" | head -1)"
 if [ -z "$current_version" ]; then
   echo "PowerHelperVersion.current was not found in $VERSION_FILE." >&2
   exit 2
 fi
-fingerprint="$(find "$SOURCES" -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
+# shellcheck disable=SC2086 # SOURCES is a space-separated list of folders.
+fingerprint="$(find $SOURCES -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
 
 if [ "${1:-}" = "--record" ]; then
   printf 'version=%s\nfingerprint=%s\n' "$current_version" "$fingerprint" > "$BASELINE"

@@ -88,7 +88,8 @@ notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** afte
   the battery from the first source this Mac has: the battery's own sensors, the `AppleSmartBattery` registry value,
   then the SMC battery keys, all without administrator rights. A Mac with none of them keeps closed lid, protected by
   macOS thermal state only; Settings › Closed Lid › Details and `camlid status` (`health.heatProtection`) say which.
-  If the chosen sensor stops answering with the lid closed, the session stops. The helper does not apply this rule yet.
+  If the chosen sensor stops answering with the lid closed, the session stops. The helper (from helper version 3) also
+  stops its hold at 45 °C held for 60 seconds, as a backstop if the app's rule does not act.
 - **Pause** (Dashboard, status menu, `camlid pause`): for 30 minutes, 1 hour or until resumed, the session holds
   nothing, so the Mac sleeps as usual. It resumes by itself at the end (after a wake if the Mac slept), only if a start
   would be allowed then. A pause does not extend a Timed session.
