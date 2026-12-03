@@ -137,7 +137,7 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
   is not verified.
 - **Sleep diagnostics.** CamLid's own power assertion is labelled "CamLid is active" and is not counted as another app.
 - **Agents.** Terminal agents (Claude Code, Codex, OpenCode, Freebuff, Codebuff, Pi, Copilot CLI, Gemini CLI, Qwen Code, Cursor CLI, Kiro CLI, Droid, Crush, Auggie, Continue CLI, Kilo Code CLI, Cline CLI, OpenHands, Mistral Vibe, Aider, Amp, Goose, Antigravity's \`agy\`), also inside an IDE's terminal, are estimated from CPU activity. An IDE's own agent (the Claude Code and Codex extensions, VS Code's Copilot) shows as a chip of that IDE, and for VS Code, Cursor, Devin, Kiro and Zed the editor's own CPU is read as an estimate for panels that have no process. With the Accessibility permission (asked for only while VS Code is selected), VS Code's chat Cancel button is read as certain evidence that an answer is being written. Orca is read from its CLI.
-- **Update check (new in 0.2, off by default).** Settings › General can ask GitHub once a day whether a newer release exists. It never downloads or installs anything.
+- **Update check (new in 0.2, off by default).** Settings › Updates can ask GitHub once a day whether a newer release exists. It never downloads or installs anything.
 - **Agent skill (new in 0.2).** Settings › General › *Let AI agents use CamLid* writes one skill file, \`~/.agents/skills/camlid/SKILL.md\`, in your home folder. Turning it off removes that file unless you changed it.
 - **Display option (new in 0.2).** Settings › General › New sessions: "Let the display sleep during sessions" is on by default. Turn it off to keep the display on while a session holds the Mac awake. It applies to the next session.
 - **Copy diagnostics (new in 0.2).** The Sleep diagnostics window copies a plain-text report. It holds no prompts, transcripts, command output or environment values.
@@ -160,6 +160,7 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 - Any audio is not yet checked live on each app (Spotify, Apple Music, Firefox, Chrome, Safari). It stays off by default until it is.
 - The Settings installer verifies a root-only copy of the app before running it as root; \`sudo camlid helper install\` in Terminal does not, so check the app first (SECURITY.md, Known limits).
 - Apple silicon only, macOS 14 or later.
+- Phone alert secrets live in the login keychain. CamLid has no Apple Team ID, so after each update macOS asks once for the keychain password when CamLid first reads them (opening Settings › Notifications, or sending an alert). Choose **Always Allow**.
 - The lid-open hold and \`camlid run\` were checked on one Mac only.
 - Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle.
 - The music hold was checked in full CamLid runs on macOS 27.0.1 for Chrome, Brave, Safari, Spotify and Apple Music. Muted Safari playback keeps the Mac awake (checked 2026-11-16); muted playback in other sources is not yet checked, and a track that starts muted is not detected. The hold ends about 5 seconds after pause in the Safari test. Other Chromium browsers, Firefox and other macOS versions are not checked.
