@@ -67,6 +67,8 @@ public final class PowerLeaseService {
         var sequence: UInt64
         /// Battery allowed down to this percent for this lease; nil means the charger is required.
         var batteryFloor: Int? = nil
+        /// Spec 038: the client asks for Low Power Mode while the lid is closed on battery.
+        var lowPower = false
     }
     /// The floors a client may ask for; below 10% the helper never holds.
     public static let batteryFloorRange = 10...50
@@ -95,6 +97,10 @@ public final class PowerLeaseService {
     /// (macOS sleeps on the lid-close event; trial 8 stayed awake 4 min), so every restore with the lid closed and no
     /// external display ends with this request, whether the app released, died or a guard tripped.
     public var sleepSystem: () -> Void = {}
+    /// Spec 038: Low Power Mode while closed on battery; nil where the helper does not offer it (lid-specific modes).
+    public var lowPower: LowPowerControl?
+    /// The last safety reading, for the Low Power Mode rule (lid and power source).
+    private var lastReading: HelperSafety?
     public private(set) var state = "starting"
     public private(set) var reason = "notStarted"
     public private(set) var mutationAttempted = false
@@ -133,6 +139,7 @@ public final class PowerLeaseService {
     private func unsafeReason(uid: UInt32, batteryFloor: Int?, requiresOpen: Bool = false) throws -> String? {
         let before = try now()
         let reading = try safety()
+        lastReading = reading
         let after = try now()
         guard after - before <= Self.maximumSafetyReadSeconds else { return "safetyReadSlow" }
         if let thermal = thermalGuard.stopReason(for: reading.thermal, now: after) { return thermal }
@@ -152,6 +159,7 @@ public final class PowerLeaseService {
         do {
             guard !bootID.isEmpty else { throw PowerServiceFailure.clock }
             _ = try now()
+            lowPower?.recover()   // no lease survives a start
             record = try store.load()
             if let record {
                 guard let owner = mechanism(for: record) else { throw PowerServiceFailure.journal }
@@ -224,6 +232,21 @@ public final class PowerLeaseService {
     /// another boot, and only for a policy that survives reboot. Uncertain journal entries are left
     /// for inspection. A racing journal writer makes the restore fail and the caller retries.
     public func recoverOrphanedPolicy(graceSeconds: Double) -> OrphanRecovery {
+        let outcome = recoverOrphanedSleepPolicy(graceSeconds: graceSeconds)
+        // Low Power Mode is put back only when no lease is live: nothing recorded, or a finished restore.
+        // shortcut: an acquire racing this check by milliseconds may lose its Low Power Mode for that closing (the
+        // helper then reports `changedElsewhere`); the setting is never left on, which is the side that matters.
+        let noLease: Bool
+        switch Result(catching: { try store.load() }) {
+        case .success(nil): noLease = true
+        case .success(let entry?): noLease = entry.intent == .restoreLidPolicy && entry.disposition == .acknowledged
+        case .failure: noLease = false
+        }
+        if outcome == .restored || noLease { lowPower?.recover() }
+        return outcome
+    }
+
+    private func recoverOrphanedSleepPolicy(graceSeconds: Double) -> OrphanRecovery {
         guard state == "starting" else { return .nothingToRecover }
         do {
             let current = try now()
@@ -284,8 +307,9 @@ public final class PowerLeaseService {
                 let token = UUID()
                 let pending = Lease(token: token, owner: owner, uid: uid, cap: start + Double(seconds),
                                     deadline: min(start + mechanism.leaseSeconds, start + Double(seconds)), sequence: 1,
-                                    batteryFloor: floor)
+                                    batteryFloor: floor, lowPower: request.lowPowerWhileClosed == true)
                 restoreAttempted = false
+                lowPower?.begin()
                 try save(intent: .enableLidOverride, disposition: .pending, lease: pending)
                 // A slow fsync/safety check must not authorize an already expired mutation.
                 guard terminalEventReason == nil, try now() < pending.deadline,
@@ -362,6 +386,7 @@ public final class PowerLeaseService {
                     try restore(reason: terminalEventReason ?? "renewalExpiredDuringCommit")
                     return reply(false, terminalEventReason ?? "renewalExpiredDuringCommit")
                 }
+                if let wanted = request.lowPowerWhileClosed { current.lowPower = wanted }
                 lease = current
                 return reply(true, "leaseRenewed", token: current.token)
             case .release:
@@ -439,6 +464,9 @@ public final class PowerLeaseService {
                 }
             }
         } catch { stopReason = "monitorFailed" }
+        if stopReason == nil, let reading = lastReading {
+            lowPower?.drive(want: lease?.lowPower == true && reading.lidClosed == true && !reading.onAC)
+        }
         if let stopReason {
             log("poll stop reason=\(stopReason)")
             do { try restore(reason: stopReason) }
@@ -481,6 +509,7 @@ public final class PowerLeaseService {
 
     private func restore(reason stopReason: String) throws {
         log("restore begin reason=\(stopReason)")
+        lowPower?.end()   // its own journal; never blocks the sleep-setting restore below
         defer { log("restore end state=\(state) reason=\(reason)") }
         guard let record else { throw PowerServiceFailure.journal }
         // Only completed enables or this process's retained success authorize a write.
@@ -600,7 +629,7 @@ public final class PowerLeaseService {
         return PowerReply(accepted: accepted, state: state, reason: reason, token: token,
             leaseRemainingSeconds: valid ? lease.map { max(0, $0.deadline - time) } : nil,
             sessionRemainingSeconds: valid ? lease.map { max(0, $0.cap - time) } : nil,
-            mutationAttempted: mutationAttempted, mechanismFamily: mechanism.family)
+            mutationAttempted: mutationAttempted, mechanismFamily: mechanism.family, lowPower: lowPower?.report.rawValue)
     }
 }
 

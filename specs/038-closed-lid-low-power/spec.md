@@ -1,7 +1,7 @@
 # Feature Specification: Low Power Mode while closed on battery
 
 **Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 8 and 18). Approved by the owner on
-2026-12-02, on by default. Not implemented.
+2026-12-02, on by default. Implemented 2026-12-03, except T002 and SC-003 (attended).
 
 ## Goal
 
@@ -56,6 +56,33 @@ and puts it back afterwards. It never stops a session because the user chose Low
   had it on; never a stop reason.
 - **SC-003** Attended on this Mac, after setting Battery Power `lowpowermode` to 0 for the test and back afterwards:
   close the lid on battery during a session; Low Power Mode turns on; open the lid; it turns off. Recorded here.
+
+## As built (2026-12-03)
+
+- **Helper (FR-001 to FR-004):** `LowPowerControl` in `CamLidPowerService`. `PMSetBackend` gained exactly three
+  commands: `pmset -g custom` (read; the `lowpowermode` row under `Battery Power:`, a missing row is a failure) and
+  `pmset -b lowpowermode 1|0`. Ownership lives in its own `DurableRecoveryJournal` at
+  `/private/var/db/CamLidPowerHelper/lowpower`: pending before the write, acknowledged after the read-back, put back
+  when the journal says CamLid wrote it. `PowerLeaseService.poll` (every second) drives it while a lease is active,
+  from the same safety reading (lid, power source); `restore` (every lease end) puts it back first, before the sleep
+  setting; `start` and the recovery job (only while no lease is live) put back a leftover value.
+- **Wire:** `PowerRequest.lowPowerWhileClosed` on `acquire` and `renew` (so a changed setting reaches the current
+  lease); `PowerReply.lowPower` is `on`, `off`, `userOn`, `changedElsewhere` or `unavailable`, absent from an older
+  helper.
+- **Version (D5):** `PowerHelperVersion.current` 3, `minimumCompatible` 2: `HelperInstaller.status` asks for a
+  reinstall only below the minimum. An installed version 2 helper keeps working; with the setting on, Activity says once
+  per session that the helper needs a reinstall for Low Power Mode.
+- **App (FR-005 to FR-007):** setting `lowPowerWhileClosed` (missing means on) in Settings › Closed Lid › Battery,
+  shown while battery sessions are allowed, and in `camlid config`. Activity rows `lowPowerOn`, `lowPowerOff`,
+  `lowPowerChangedElsewhere`, `lowPowerUnavailable`, `lowPowerNeedsHelperUpdate`; `camlid status` has
+  `lowPowerByCamLid`. The app learns the state from the next renewal (at most 10 s after the lid closes).
+- **Docs:** [ADR 0008](../../docs/adr/0008-helper-low-power-mode-while-closed.md), README (How closed lid works),
+  SECURITY.md.
+- **Tests:** `LowPowerTests` (helper: decoding, journal order, every restore path, the user's own value, a change by
+  someone else, no retry after a failure, start and recovery job); `lowPowerModeRidesOnTheLeaseAndActivityRecordsIt`,
+  `actionsMapToTheHelpersRequestShapes`, `lowPowerWhileClosedIsOnByDefault`, `aDifferentSignerOrANewerHelperNeedsTheOwner`.
+- **On this Mac:** the battery profile already has `lowpowermode 1` (2026-12-02), so CamLid leaves it alone here;
+  T002 and SC-003 need it set to 0 for the trial and back afterwards, with the owner.
 
 ## Out of scope
 

@@ -13,6 +13,13 @@ private final class FakeHoldTransport: PowerHoldTransport, @unchecked Sendable {
     private var closes = 0
     var closed: Bool { lock.withLock { closes > 0 } }
     var actions: [HoldAction] { lock.withLock { recorded } }
+    private var flags: [Bool] = []
+    /// The `lowPowerWhileClosed` sent with each action (spec 038).
+    var lowPowerFlags: [Bool] { lock.withLock { flags } }
+    func send(_ action: HoldAction, lowPowerWhileClosed: Bool) async -> HoldReply? {
+        lock.withLock { flags.append(lowPowerWhileClosed) }
+        return await send(action)
+    }
     func send(_ action: HoldAction) async -> HoldReply? {
         lock.withLock { recorded.append(action) }
         switch action {
@@ -133,6 +140,33 @@ struct PowerHoldIntegrationTests {
         if case .acquire(_, _, let floor)? = transport.actions.last(where: { if case .acquire = $0 { true } else { false } }) {
             #expect(floor == 25)
         } else { Issue.record("no second acquire") }
+    }
+
+    /// Spec 038 SC-002 (app half): the setting rides on the lease, on by default; Activity records what the helper did.
+    @Test @MainActor func lowPowerModeRidesOnTheLeaseAndActivityRecordsIt() async throws {
+        let (app, transport, support) = try await rig(row: "test-row")
+        defer { support.cleanup() }
+        await app.startPreviewSession()
+        await settle { transport.actions.contains { if case .acquire = $0 { true } else { false } } }
+        #expect(transport.lowPowerFlags.first == true)
+        for value in ["off", "on", "on", "off", "userOn", "on", "changedElsewhere"] {
+            app.observeLowPower(HoldReply(accepted: true, state: "active", reason: "leaseRenewed", lowPower: value))
+        }
+        // The fake's acquire reply has no `lowPower`, like an older helper: named once per session, not on every reply.
+        app.observeLowPower(HoldReply(accepted: true, state: "active", reason: "leaseRenewed"))
+        let reasons = (await app.history.transitions() ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lowPower") }
+        #expect(reasons == ["lowPowerNeedsHelperUpdate", "lowPowerOn", "lowPowerOff", "lowPowerOn", "lowPowerChangedElsewhere"])
+        #expect(app.session?.effectiveState == .protected)   // never a stop reason
+
+        app.menuBarStopProtection()
+        await settle { transport.actions.contains { if case .release = $0 { true } else { false } } }
+        var patch = ConfigPatch(); patch.lowPowerWhileClosed = false
+        if case .conflict(_, let revision) = app.applySettingsPatch(patch, expectedRevision: 1) {
+            _ = app.applySettingsPatch(patch, expectedRevision: revision)
+        }
+        await app.startPreviewSession()
+        await settle { transport.actions.filter { if case .acquire = $0 { true } else { false } }.count == 2 }
+        #expect(transport.lowPowerFlags.last == false)
     }
 
     @Test @MainActor func aHelperRefusalKeepsTheLidOpenSessionAndOutranksTheLidRunNotice() async throws {

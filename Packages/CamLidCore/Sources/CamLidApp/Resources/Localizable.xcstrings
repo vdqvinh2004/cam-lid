@@ -9251,6 +9251,76 @@
           }
         }
       }
+    },
+    "Low Power Mode while closed on battery": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chế độ Nguồn điện thấp khi gập máy chạy pin"
+          }
+        }
+      }
+    },
+    "While the lid is closed on battery, turn on Low Power Mode if it is off, and turn it off again when the lid opens, the charger is connected or the session ends. If you turned it on yourself, CamLid leaves it alone.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi gập nắp và chạy pin, bật Chế độ Nguồn điện thấp nếu nó đang tắt, rồi tắt lại khi mở nắp, cắm sạc hoặc phiên kết thúc. Nếu bạn tự bật nó, CamLid để nguyên."
+          }
+        }
+      }
+    },
+    "Low Power Mode turned on by CamLid": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CamLid đã bật Chế độ Nguồn điện thấp"
+          }
+        }
+      }
+    },
+    "Low Power Mode turned off by CamLid": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CamLid đã tắt Chế độ Nguồn điện thấp"
+          }
+        }
+      }
+    },
+    "Low Power Mode was turned off elsewhere; CamLid left it": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chế độ Nguồn điện thấp đã bị tắt ở nơi khác; CamLid để nguyên"
+          }
+        }
+      }
+    },
+    "Low Power Mode couldn’t be changed on this Mac": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể đổi Chế độ Nguồn điện thấp trên máy Mac này"
+          }
+        }
+      }
+    },
+    "Reinstall the closed-lid helper to use Low Power Mode while closed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cài lại trình trợ giúp gập nắp để dùng Chế độ Nguồn điện thấp khi gập máy"
+          }
+        }
+      }
     }
   }
 }

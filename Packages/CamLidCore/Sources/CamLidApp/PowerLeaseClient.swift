@@ -17,7 +17,11 @@ public final class XPCPowerHoldTransport: PowerHoldTransport, @unchecked Sendabl
     }
 
     public func send(_ action: HoldAction) async -> HoldReply? {
-        await exchange(Self.request(for: action))
+        await send(action, lowPowerWhileClosed: false)
+    }
+
+    public func send(_ action: HoldAction, lowPowerWhileClosed: Bool) async -> HoldReply? {
+        await exchange(Self.request(for: action, lowPowerWhileClosed: lowPowerWhileClosed))
     }
 
     /// Read-only state query; never changes the sleep setting.
@@ -70,19 +74,21 @@ public final class XPCPowerHoldTransport: PowerHoldTransport, @unchecked Sendabl
         if wasCurrent { dead.invalidate() }
     }
 
-    static func request(for action: HoldAction) -> PowerRequest {
+    static func request(for action: HoldAction, lowPowerWhileClosed: Bool = false) -> PowerRequest {
         switch action {
         case .acquire(let seconds, let strict, let batteryFloor):
             PowerRequest(operation: .acquire, sequence: 1, sessionSeconds: seconds, mechanism: strict ? .strict : nil,
-                         batteryFloorPercent: batteryFloor)
-        case .renew(let token, let sequence): PowerRequest(operation: .renew, token: token, sequence: sequence)
+                         batteryFloorPercent: batteryFloor, lowPowerWhileClosed: lowPowerWhileClosed)
+        case .renew(let token, let sequence):
+            PowerRequest(operation: .renew, token: token, sequence: sequence, lowPowerWhileClosed: lowPowerWhileClosed)
         case .release(let token): PowerRequest(operation: .release, token: token)
         }
     }
 
     static func holdReply(from data: Data) -> HoldReply? {
         guard data.count <= 4096, let reply = try? JSONDecoder().decode(PowerReply.self, from: data) else { return nil }
-        return HoldReply(accepted: reply.accepted, state: reply.state, reason: reply.reason, token: reply.token)
+        return HoldReply(accepted: reply.accepted, state: reply.state, reason: reply.reason, token: reply.token,
+                         lowPower: reply.lowPower)
     }
 
     /// Resumes exactly once; a late reply or error after a timeout is ignored. `resume` reports whether this

@@ -2,10 +2,12 @@ import Foundation
 import Darwin
 import Security
 
-/// Bumped whenever the helper's behavior changes. The pins record the version installed; an app that ships a higher
-/// one asks for a reinstall, an app that ships the same one never does.
+/// Bumped whenever the helper's behavior changes. The pins record the version installed; an app whose installed helper
+/// is older than `minimumCompatible` asks for a reinstall before any closed-lid session. A helper between the two
+/// still works and lacks only the newer features, which the app asks for when a setting needs them (spec 038 D5).
 public enum PowerHelperVersion {
-    public static let current = 2
+    public static let current = 3   // 3: Low Power Mode while closed on battery (spec 038)
+    public static let minimumCompatible = 2
 }
 
 /// Explicit local trust, installed by root out-of-band, not a UID-only fallback.

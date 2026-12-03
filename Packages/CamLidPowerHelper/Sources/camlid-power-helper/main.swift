@@ -53,11 +53,14 @@ if launchMode == .recovery || launchMode == .release {
     do {
         let storage = try HelperStorage(name: "CamLidPowerHelper", holdsHelperLock: false)
         let runner = NativePMSetRunner()
-        let service = PowerLeaseService(backend: PMSetBackend(execute: runner.execute,
-            read: NativeHelperEnvironment.globalSleepDisabled), store: storage.journal,
-            bootID: try NativeHelperEnvironment.bootID(), clock: { NativeHelperEnvironment.now },
+        let backend = PMSetBackend(execute: runner.execute, read: NativeHelperEnvironment.globalSleepDisabled)
+        let bootID = try NativeHelperEnvironment.bootID()
+        let service = PowerLeaseService(backend: backend, store: storage.journal,
+            bootID: bootID, clock: { NativeHelperEnvironment.now },
             safety: NativeHelperEnvironment.safety, strict: ClamshellBitMechanism())
         service.log = logLine
+        service.lowPower = storage.lowPowerJournal.map { LowPowerControl(backend: backend, store: $0, bootID: bootID) }
+        service.lowPower?.log = logLine
         if launchMode == .recovery { service.sleepSystem = NativeHelperEnvironment.sleepNow }   // never while uninstalling
         let outcome = service.recoverOrphanedPolicy(graceSeconds: launchMode == .release ? -.infinity : 10)
         if outcome != .nothingToRecover { logLine("recovery outcome=\(outcome)") }
@@ -85,9 +88,12 @@ do {
     } else {
         let runner = NativePMSetRunner()
         let backend = PMSetBackend(execute: runner.execute, read: NativeHelperEnvironment.globalSleepDisabled)
+        let bootID = try NativeHelperEnvironment.bootID()
         controller = PowerLeaseService(backend: backend, store: storage.journal,
-            bootID: try NativeHelperEnvironment.bootID(), clock: { NativeHelperEnvironment.now },
+            bootID: bootID, clock: { NativeHelperEnvironment.now },
             safety: NativeHelperEnvironment.safety, strict: ClamshellBitMechanism())
+        controller.lowPower = storage.lowPowerJournal.map { LowPowerControl(backend: backend, store: $0, bootID: bootID) }
+        controller.lowPower?.log = logLine
     }
     controller.log = logLine
     controller.sleepSystem = NativeHelperEnvironment.sleepNow

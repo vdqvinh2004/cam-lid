@@ -42,6 +42,16 @@ struct BatteryModeTests {
         #expect(clamped.batteryEntryPercent == 51 && clamped.batteryCapMinutes == 240)
     }
 
+    /// Spec 038 FR-006: Low Power Mode while closed is on by default, kept when saved, and a strict boolean.
+    @Test func lowPowerWhileClosedIsOnByDefault() throws {
+        #expect(try Configuration().lowPowerWhileClosedEnabled)
+        let off = try Configuration().applying(ConfigPatch(jsonDictionary: ["lowPowerWhileClosed": false]))
+        #expect(!off.lowPowerWhileClosedEnabled)
+        #expect(try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(off)) == off)
+        #expect(try !Configuration.migrate(from: ["lowPowerWhileClosed": false]).lowPowerWhileClosedEnabled)
+        #expect(throws: ConfigError.self) { try ConfigPatch(jsonDictionary: ["lowPowerWhileClosed": 1]) }
+    }
+
     @Test func strictPatchRejectsWrongTypesAndInvalidBounds() throws {
         for value: Any in [1, "true", NSNull()] {
             #expect(throws: ConfigError.self) { try ConfigPatch(jsonDictionary: ["batteryModeAllowed": value]) }

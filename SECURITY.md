@@ -17,6 +17,8 @@ within about a week.
   certificate under the identifier `com.camlid.CamLid`, or, for an ad-hoc local build, only the exact code hashes it
   was installed with.
 - A way to leave the sleep setting changed after a session, an app crash, a helper crash or a restart.
+- The helper writing Low Power Mode other than as ADR 0008 allows: the AC profile, a value other than 0 or 1, without a
+  lease, on the charger, with the lid open, over a value the user set, or left on after the session.
 - The installer or uninstaller doing more than its fixed operations, or touching files it should not.
 - The music and audio holds reading anything but CoreAudio's per-process output flag (no audio content, no new permission).
 - The VS Code chat reader doing more than it says. With the Accessibility permission, which CamLid asks for only while VS
@@ -33,8 +35,10 @@ within about a week.
 ## What the helper is meant to guarantee
 It accepts a fixed set of operations (inspect, acquire, renew, release) from the pinned app only; it holds a 30-second
 lease that the app renews every 10 seconds and restores the sleep setting when the lease lapses; an independent
-recovery job restores it if the helper itself is gone; and a restart clears the Strict mechanism. The design is in
-[ADR 0001](docs/adr/0001-persistent-helper-and-strict-experimental-mode.md) and
+recovery job restores it if the helper itself is gone; and a restart clears the Strict mechanism. Besides the sleep
+setting it writes only the battery profile's Low Power Mode, to exactly 0 or 1, while a lease holds a closed Mac on
+battery and the value was 0, and puts back only a value it wrote ([ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md)).
+The design is in [ADR 0001](docs/adr/0001-persistent-helper-and-strict-experimental-mode.md) and
 [ADR 0003](docs/adr/0003-strict-mode-lid-only-on-the-persistent-helper.md); the trials that tested it are in
 [specs/014-persistent-helper/g2-trial.md](specs/014-persistent-helper/g2-trial.md).
 

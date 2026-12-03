@@ -189,6 +189,9 @@ public final class RootDomainGeneralInterestObserver {
 /// Retained lock cannot provide independent recovery while this daemon is suspended.
 public final class HelperStorage {
     public let journal: DurableRecoveryJournal
+    /// Spec 038: which Low Power Mode value CamLid wrote, in its own directory under the Standard storage (nil for the
+    /// lid-specific storage, whose modes do not offer it).
+    public let lowPowerJournal: DurableRecoveryJournal?
     private let lockFD: Int32
 
     /// `holdsHelperLock: false` is for the independent recovery job: it must read and restore while a
@@ -213,8 +216,10 @@ public final class HelperStorage {
         guard fstat(directory, &information) == 0, information.st_uid == 0,
               information.st_mode & 0o777 == 0o700 else { throw JournalFailure.unsafeStorage }
         try requireNoExtendedACL(fd: directory)
+        let lowPowerDirectory = URL(fileURLWithPath: "/private/var/db/\(name)/lowpower")
         if !holdsHelperLock {
             journal = try DurableRecoveryJournal(directory: URL(fileURLWithPath: "/private/var/db/\(name)"))
+            lowPowerJournal = name == "CamLidPowerHelper" ? try DurableRecoveryJournal(directory: lowPowerDirectory) : nil
             lockFD = -1
             return
         }
@@ -230,6 +235,7 @@ public final class HelperStorage {
         do {
             try requireNoExtendedACL(fd: fd)
             journal = try DurableRecoveryJournal(directory: URL(fileURLWithPath: "/private/var/db/\(name)"))
+            lowPowerJournal = name == "CamLidPowerHelper" ? try DurableRecoveryJournal(directory: lowPowerDirectory) : nil
             lockFD = fd
         } catch {
             close(fd)

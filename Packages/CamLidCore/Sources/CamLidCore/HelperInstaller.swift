@@ -86,17 +86,21 @@ public struct HelperInstaller: Sendable {
     private let runner: any HelperCommandRunning
     private let isAdministrator: Bool
     private let applyOwnership: Bool
-    /// The helper version this app ships; tests give another to stand for a newer app.
+    /// The helper version this app ships (recorded in the pins at install); tests give another to stand for a newer app.
     private let bundledHelperVersion: Int
+    /// The oldest installed helper this app works with.
+    private let minimumHelperVersion: Int
 
     public init(paths: HelperInstallPaths = HelperInstallPaths(), runner: any HelperCommandRunning = ProcessCommandRunner(),
                 isAdministrator: Bool = geteuid() == 0, applyOwnership: Bool = true,
-                bundledHelperVersion: Int = PowerHelperVersion.current) {
+                bundledHelperVersion: Int = PowerHelperVersion.current,
+                minimumHelperVersion: Int = PowerHelperVersion.minimumCompatible) {
         self.paths = paths
         self.runner = runner
         self.isAdministrator = isAdministrator
         self.applyOwnership = applyOwnership
         self.bundledHelperVersion = bundledHelperVersion
+        self.minimumHelperVersion = min(minimumHelperVersion, bundledHelperVersion)
     }
 
     // MARK: Status
@@ -114,10 +118,11 @@ public struct HelperInstaller: Sendable {
             guard let helperHash = cdHash(of: paths.helperBinary), helperHash == helper else { return .helperIdentityMismatch }
             guard let appHash = cdHash(of: appBundle), appHash == app else { return .needsReauthorization }
         case .signer(let leaf, let helperVersion):
-            // A certificate pin survives app updates: only a different signer, or a newer helper, needs the owner.
+            // A certificate pin survives app updates: only a different signer, or a helper this app cannot use, needs
+            // the owner.
             guard signerLeaf(of: paths.helperBinary) == leaf else { return .helperIdentityMismatch }
             guard signerLeaf(of: appBundle) == leaf else { return .needsReauthorization }
-            guard bundledHelperVersion <= helperVersion else { return .needsHelperUpdate }
+            guard minimumHelperVersion <= helperVersion else { return .needsHelperUpdate }
         }
         return .installed(loaded: isServiceLoaded(HelperInstallPaths.helperLabel))
     }
