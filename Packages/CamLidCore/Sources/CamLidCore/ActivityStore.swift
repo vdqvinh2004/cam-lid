@@ -98,16 +98,15 @@ public struct SessionSummary: Sendable, Codable, Equatable {
     public var batteryStartPercent: Int?
     public var batteryEndPercent: Int?
     public var agents: [String]
-    public var pauses: Int
     /// The reason the session ended (`sessionStopped`, `capReached`, a safety code, …, or `endedByRecovery`).
     public var endReason: String
 
     public init(mode: RequestedMode, startedAt: Date, endedAt: Date, durationSeconds: Int, lidClosedSeconds: Int = 0,
-                batteryStartPercent: Int? = nil, batteryEndPercent: Int? = nil, agents: [String] = [], pauses: Int = 0,
+                batteryStartPercent: Int? = nil, batteryEndPercent: Int? = nil, agents: [String] = [],
                 endReason: String) {
         self.mode = mode; self.startedAt = startedAt; self.endedAt = endedAt; self.durationSeconds = durationSeconds
         self.lidClosedSeconds = lidClosedSeconds; self.batteryStartPercent = batteryStartPercent
-        self.batteryEndPercent = batteryEndPercent; self.agents = agents; self.pauses = pauses; self.endReason = endReason
+        self.batteryEndPercent = batteryEndPercent; self.agents = agents; self.endReason = endReason
     }
 }
 
@@ -121,7 +120,6 @@ public struct SessionTally: Sendable, Codable, Equatable {
     public private(set) var batteryStartPercent: Int?
     public private(set) var batteryEndPercent: Int?
     public private(set) var agents: [String] = []
-    public private(set) var pauses = 0
     private var lastMonotonic: Double
     private var lidClosed = false
 
@@ -145,13 +143,11 @@ public struct SessionTally: Sendable, Codable, Equatable {
         for agent in workingAgents where !agents.contains(agent) && agents.count < 16 { agents.append(agent) }
     }
 
-    public mutating func paused() { pauses += 1 }
-
     public func summary(endedAt: Date, endReason: String) -> SessionSummary {
         SessionSummary(mode: mode, startedAt: startedAt, endedAt: endedAt,
                        durationSeconds: max(0, Int(endedAt.timeIntervalSince(startedAt).rounded())),
                        lidClosedSeconds: Int(lidClosedSeconds.rounded()), batteryStartPercent: batteryStartPercent,
-                       batteryEndPercent: batteryEndPercent, agents: agents.sorted(), pauses: pauses, endReason: endReason)
+                       batteryEndPercent: batteryEndPercent, agents: agents.sorted(), endReason: endReason)
     }
 }
 

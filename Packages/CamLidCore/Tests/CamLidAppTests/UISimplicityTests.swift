@@ -76,7 +76,7 @@ struct UISimplicityTests {
         #expect(shortened["id"] as? String != auto["id"] as? String)
         #expect(shortened["capDeadlineMonotonic"] as? Double == (shortened["startedAtMonotonic"] as? Double ?? 0) + 300)
         // Owner-approved cleanup (2026-11-01): three panes.
-        #expect(SettingsSection.allCases.map(\.title) == ["General", "Agents", "Closed Lid"])
+        #expect(SettingsSection.allCases.map(\.title) == ["General", "Agents", "Notifications", "Closed Lid", "Updates"])
     }
     @Test @MainActor func statusMenuHasNoDashboardItemAndTimedUsesTheSettingsDuration() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
@@ -160,10 +160,23 @@ struct UISimplicityTests {
         let health = try HealthSnapshot(thermalPressure: .critical,
             lid: LidObservation(state: .closed, sampledAtMonotonic: 100).projected(now: 110), temperature: temperature)
         let metrics = DashboardMetric.from(health)
-        #expect(metrics.first { $0.id == "thermal" }?.value == "Critical")
-        #expect(metrics.first { $0.id == "temperature" }?.value == "53.3°C")
+        #expect(metrics.first { $0.id == "thermal" }?.value == "Critical · 53.3°C")   // one heat chip
+        #expect(!metrics.contains { $0.id == "temperature" })
         #expect(metrics.first { $0.id == "lid" }?.value == "Unknown")
-        #expect(metrics.first { $0.id == "temperature" }?.detail.contains("SoC") == true)
+        #expect(metrics.first { $0.id == "thermal" }?.detail.contains("SoC: 53.3°C") == true)
+    }
+
+    /// The battery chip carries the battery's temperature ("90% · 43.0°C"), with no separate chip, and warms at 42 °C.
+    @Test func batteryTemperatureSharesTheBatteryChip() throws {
+        let heat = TemperatureObservation(valueCelsius: 43, sensorID: "fixture-battery", displayName: "Battery",
+            source: "qualified-test", sampledAtMonotonic: 100, availability: "available", reasonCode: nil)
+        let health = try HealthSnapshot(batteryPercent: 90, powerSource: .battery, thermalPressure: .nominal,
+            lidState: .open, batteryTemperature: heat)
+        let metrics = DashboardMetric.from(health)
+        let battery = try #require(metrics.first { $0.id == "battery" })
+        #expect(battery.value == "90% · 43.0°C")
+        #expect(battery.attention)
+        #expect(!metrics.contains { $0.id == "batteryTemperature" })
     }
 
     @Test func enrollmentSelectionDoesNotInventWork() throws {

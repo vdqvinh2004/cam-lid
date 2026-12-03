@@ -1,5 +1,12 @@
 # Feature Specification: Pause a session, and a summary of each session in Activity
 
+**Pause removed 2026-12-03 (owner).** It added little: Auto already lets the Mac sleep when the work ends, stopping and
+starting again loses nothing that Settings does not keep, a pause did not extend a Timed session (D3), and a closed lid
+waited for the lid to open before resuming (D2), so the "carry it closed for a while" case did not work either. The
+Dashboard row, the status menu item, `camlid pause` / `camlid resume`, the Pause and Resume Shortcuts actions, the
+session's `paused` fields and the summary's pause count are gone. Only the summary (D4) remains. D1–D3, FR-001 to
+FR-003, SC-001 and SC-003 below are history. Older Activity rows keep their readable pause reasons.
+
 **Status:** Implemented 2026-12-02, except the Shortcuts actions (spec 039) and the attended SC-003. From the
 competitor review of 2026-12-02 (items 14 and 15).
 

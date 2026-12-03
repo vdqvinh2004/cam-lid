@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import CamLidCore
 @testable import CamLidApp
 
 /// Opt-in visual check (spec 027): renders Dashboard states to PNG files in CAMLID_RENDER_DIR. Skipped otherwise.
@@ -43,6 +44,15 @@ import Testing
                      named: "dashboard-update-and-turn-on.png")
     }
 
+    /// An app update that ships a newer helper says so until the helper is reinstalled.
+    @Test func theDashboardShowsAHelperUpdate() throws {
+        let data = DashboardData(mode: .auto, state: .ready, reasonText: "", helperUpdateAvailable: true)
+        for dark in [false, true] {
+            try writeHostedPNG(DashboardView(data: data, onOpenLog: {}, onClose: {}, onCapabilityAction: { _ in }),
+                               named: "dashboard-helper-update-\(dark ? "dark" : "light").png", dark: dark)
+        }
+    }
+
     @Test func theDashboardWithoutAnUpdateShowsNoNotice() throws {
         let data = DashboardData(mode: .auto, state: .ready, reasonText: "")
         try writePNG(DashboardView(data: data, onOpenLog: {}, onClose: {}, onCapabilityAction: { _ in }, onOpenUpdates: {}),
@@ -59,6 +69,28 @@ import Testing
                                              durationMinutes: 60, onDurationChange: { _ in }, onOpenAgents: {}),
                                named: "dashboard-timed-row-\(dark ? "dark" : "light").png", dark: dark)
         }
+    }
+
+    /// Owner review 2026-12-03: the battery chip carries its temperature; Auto names the battery limit; Timed on battery
+    /// offers no Infinite and no limit line.
+    @Test func batteryChipAutoLimitAndTimedOnBattery() throws {
+        let heat = TemperatureObservation(valueCelsius: 31.8, sensorID: "b", displayName: "Battery", source: "t",
+            sampledAtMonotonic: 1, availability: "available", reasonCode: nil)
+        let soc = TemperatureObservation(valueCelsius: 44.4, sensorID: "s", displayName: "SoC", source: "t",
+            sampledAtMonotonic: 1, availability: "available", reasonCode: nil)
+        let health = try HealthSnapshot(batteryPercent: 90, powerSource: .battery, thermalPressure: .nominal,
+            cpuPercent: 12, lidState: .open, temperature: soc, batteryTemperature: heat)
+        let agent = AgentBadgeState(provider: "codex", enabled: true, tasks: [])
+        let auto = DashboardData(mode: .auto, state: .protected, reasonText: "", stopEnabled: true,
+            metrics: DashboardMetric.from(health), agents: [agent], batteryLimitText: "Battery safety limit: 60 min · 42 min remaining.")
+        let timed = DashboardData(mode: .timed, state: .protected, reasonText: "", capRemainingSeconds: 1800, stopEnabled: true,
+            metrics: DashboardMetric.from(health), agents: [agent], timerMinutes: 0, timerMaximumMinutes: 60, timerAllowsInfinite: false)
+        try writeHostedPNG(DashboardView(data: auto, onOpenLog: {}, onClose: {}, onModeChange: { _ in },
+                                         onSleepDelayChange: { _ in }, onOpenAgents: {}),
+                           named: "dashboard-auto-battery.png", dark: false)
+        try writeHostedPNG(DashboardView(data: timed, onOpenLog: {}, onClose: {}, onModeChange: { _ in },
+                                         durationMinutes: 0, onDurationChange: { _ in }, maximumDurationMinutes: 60, onOpenAgents: {}),
+                           named: "dashboard-timed-battery.png", dark: true)
     }
 
     /// With no agent enabled, Auto is dimmed and the line under the mode buttons says why.

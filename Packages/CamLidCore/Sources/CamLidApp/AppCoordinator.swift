@@ -97,7 +97,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var terminationConfirmed = false
     private var terminationDeferredHistory: [StoredTransition] = []
 
-    /// Set only here and in `AppCoordinator+Pause.swift`.
+    /// Set only here and in `AppCoordinator+SessionSummary.swift`.
     var session: ProtectionSession? {
         didSet { if oldValue?.id != session?.id { sessionReplaced(old: oldValue) } }
     }
@@ -184,7 +184,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private(set) var activitySignals: [String: String] = [:]
     /// Spec 035: the lid mute's CoreAudio access (a fake in tests), and whether this closing was already decided.
     var lidAudio = LidAudio.live
-    private var lidMuteTriedThisClosing = false
+    /// The output device already judged in this closing ("" when none could be read). Judged again when it changes, so
+    /// headphones that disconnect with the lid closed do not hand the sound to unmuted speakers.
+    private var lidMuteJudgedOutput: String?
     /// Spec 035 D2: the lock on lid close (a fake in tests), its read-back deadline, and the session it failed in.
     var lidLock = LidLock.live
     private var lidLockDoneThisClosing = false
@@ -644,21 +646,23 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// shrinking remaining time, so the picker always has a valid selection.
     /// Unknown power is treated conservatively as battery.
     private func timerMaximumMinutes(now: Double) -> Int {
-        if sessionBatteryDeadline != nil || latestHealth?.powerSource != .ac {
-            return min(config.runCapMinutes, config.batteryCapMinutes)
-        }
-        return config.runCapMinutes
+        batteryLimited ? min(config.runCapMinutes, config.batteryCapMinutes) : config.runCapMinutes
     }
 
-    private func timerLimitText(now: Double) -> String? {
-        let power = latestHealth?.powerSource ?? .unknown
+    /// Battery exposure (or unknown power) bounds the session by the battery time limit.
+    private var batteryLimited: Bool { sessionBatteryDeadline != nil || latestHealth?.powerSource != .ac }
+
+    /// Auto only: how long Auto may still keep the Mac awake depends on the agents, so the battery limit is shown there.
+    /// Timed needs no line: its choices already stop at that limit.
+    private func batteryLimitText(now: Double) -> String? {
+        guard session?.requestedMode == .auto else { return nil }
         let maximum = timerMaximumMinutes(now: now)
         guard let deadline = sessionBatteryDeadline else {
-            guard power != .ac, maximum < config.runCapMinutes else { return nil }
-            return trf("Battery safety limit: %lld min. Connect power for a longer timer.", maximum)
+            guard latestHealth?.powerSource != .ac, maximum < config.runCapMinutes else { return nil }
+            return trf("Battery safety limit: %lld min. Connect power to keep the Mac awake longer.", maximum)
         }
         let remaining = max(0, Int((deadline - now) / 60))
-        if remaining <= 0 { return tr("Battery safety limit reached. Connect power to start another timer.") }
+        if remaining <= 0 { return tr("Battery safety limit reached. Connect power to keep the Mac awake.") }
         return trf("Battery safety limit: %lld min · %lld min remaining.", maximum, remaining)
     }
 
@@ -1052,7 +1056,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 lifetimeCompletionSuppressed: lifetime?.suppressesAutoCompletion ?? hasLifetimeRules,
                 nowMonotonic: now)
             let changed = decision.state != active.effectiveState
-            let resumed = active.paused && !decision.session.paused && decision.state != .expired
             graceUnclear = decision.reasons.contains("workUncertain")
             active = decision.session
             session = active
@@ -1062,10 +1065,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                         : decision.state == .completionGrace ? .grace
                         : decision.state == .expired ? .capExpiry : .stateTransition,
                     newState: decision.state, reasons: decision.reasons)
-            }
-            if resumed {
-                record(category: .stateTransition, newState: decision.state, reasons: ["sessionResumed", "pauseEnded"])
-                endIfResumeRefused()
             }
             observeSessionTally(health: health, badges: badges, now: now)
             if session != nil { giveWarnings(active, health: health, now: now) }
@@ -1269,7 +1268,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if agents.lastRejection == "enrollmentFull" { return tr("Agent capacity reached: 20 holding tasks are already tracked.") }
         if agents.lastRejection == "retirementHistoryFull" { return tr("Detection history full; new agent evidence is unavailable.") }
         if session == nil { return Self.noSessionReason }
-        if let paused = pausedText(now: uptime()) { return paused }
         if !signal.reasons.isEmpty { return Self.safetyReasonText(signal.reasons) }
         if session?.requestedMode == .auto, !musicHolding.isEmpty { return Self.musicReasonText(musicHolding) }
         if session?.requestedMode == .auto, !anyAudioNames.isEmpty { return Self.audioReasonText(anyAudioNames) }
@@ -1326,7 +1324,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             loginState: loginItem.state, loginMessage: loginItem.message,
             notificationPermission: outcomeNotifications.permissionState,
             accessibilityPermission: permissions.accessibility, permissionSettingsError: permissions.settingsError,
-            helperState: helper.state, helperMessage: helper.message, helperBusy: helper.busy,
+            helperState: helper.state, helperMessage: helper.message, helperBusy: helper.busy, helperOutdated: helper.outdated,
             closedLidPermit: closedLidPermit().statusCode, strictTested: strictRow != nil,
             systemModel: systemIdentity().model ?? "unknown", systemBuild: systemIdentity().osBuild ?? "unknown",
             keepAwakeApps: helper.keepAwakeApps, capabilityText: closedLidCapabilityText,
@@ -1402,8 +1400,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .timerDuration(let minutes, let revision): changeTimerDuration(minutes, expectedRevision: revision)
         case .sleepDelay(let minutes, let revision): changeSleepDelay(minutes, expectedRevision: revision)
         case .stop: menuBarStopProtection()
-        case .pause(let minutes): pauseSession(minutes: minutes)
-        case .resume: _ = resumeSession()
         case .openURL(let text): Task { await openURL(text) }
         case .sleepDiagnostics: menuBarOpenSleepDiagnostics()
         case .activity: showActivityLog()
@@ -1431,7 +1427,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .quit:
             // Leave the pipe's main-queue callback before AppKit's terminateLater loop.
             NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.2)
-        case .section(let section): preferences.set(section.rawValue, forKey: "CamLidSettingsSection")
+        case .section(let section):
+            preferences.set(section.rawValue, forKey: "CamLidSettingsSection")
+            if section == .notifications { refresh() }   // the ntfy topic is read only for this pane
         case .settings(let section):
             preferences.set(section.rawValue, forKey: "CamLidSettingsSection"); showSettings()
         case .activityOutcome(let outcome): activityOutcome = outcome; showActivityLog(show: false)
@@ -1486,6 +1484,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             lidDisplayText: summary.lidDisplay,
             capabilityText: closedLidCapabilityText, capabilityAction: closedLidCapabilityAction,
             updateVersion: updates.snapshot.phase == .available ? updates.snapshot.version : nil,
+            helperUpdateAvailable: helper.outdated,
             tasks: allObservedTasks(now: now).map {
                 DashboardTaskRow(id: $0.id, provider: agents.provider(for: $0.id) ?? activityProvider(for: $0.id) ?? "agent",
                     stateText: $0.state.rawValue, confidenceText: $0.confidence.rawValue)
@@ -1505,12 +1504,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             stopEnabled: active != nil, startEnabled: menuBarCanStart && menuBarAutoAvailable, metrics: DashboardMetric.from(health), agents: badges,
             timerMinutes: active == nil ? nil : sessionTimerMinutes,
             timerMaximumMinutes: active == nil ? nil : timerMaximumMinutes(now: now),
-            timerLimitText: active == nil ? nil : timerLimitText(now: now),
+            timerAllowsInfinite: active == nil || !batteryLimited,
+            batteryLimitText: active == nil ? nil : batteryLimitText(now: now),
             sleepDelayMinutes: active == nil ? nil : sessionSleepDelayMinutes,
             keepingAwakeWithLidOpen: state == .protected && !holdReconciler.leaseVerified(now: now)
                 && keepAwake.verified && health?.lidState == .open,
-            playingMusic: MusicSource.allCases.filter { musicHolding.contains($0) },
-            pausedText: pausedText(now: now), canPause: menuBarCanPause)
+            playingMusic: MusicSource.allCases.filter { musicHolding.contains($0) })
         return data
     }
 
@@ -1615,8 +1614,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         return !hasPendingSettingsWork
     }
 
+    /// The update check and install live in Settings › Updates (owner, 2026-12-03: no separate window).
     public func menuBarOpenUpdates() {
-        showUtility(.updates)
+        showSettingsPane(.updates)
     }
 
     private func updateSafetyContext() -> UpdateSafetyContext {
@@ -2156,10 +2156,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             }
             if let session {
                 var sessionObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as! [String: Any]
-                // Spec 040: the wall-clock end of a timed pause, and the line the menu shows.
-                sessionObject["pausedUntil"] = session.pausedUntilMonotonic
-                    .map { ISO8601DateFormatter().string(from: Date().addingTimeInterval(max(0, $0 - uptime()))) } as Any? ?? NSNull()
-                sessionObject["pausedText"] = pausedText(now: uptime()) as Any? ?? NSNull()
                 sessionObject["source"] = sessionSource.rawValue
                 // Spec 039: the wall-clock end of the timer or limit, for Shortcuts' Get Status.
                 sessionObject["endsAt"] = session.capDeadlineMonotonic
@@ -2578,19 +2574,22 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// opens, the session ends or the setting goes off, only if CamLid muted them and they are still muted. The device is
     /// journaled before it is muted, so a crash is put right at the next launch.
     func driveLidMute(closedAwake: Bool) {
-        if !closedAwake { lidMuteTriedThisClosing = false }
+        if !closedAwake { lidMuteJudgedOutput = nil }
         let owned = preferences.string(forKey: LidMute.ownedKey)
         let enabled = config.muteOnLidCloseEnabled
-        guard owned != nil || (enabled && closedAwake && !lidMuteTriedThisClosing) else { return }
+        guard owned != nil || (enabled && closedAwake) else { return }
+        let output = owned == nil ? lidAudio.output() : nil
+        if owned == nil {
+            guard (output?.uid ?? "") != lidMuteJudgedOutput else { return }
+            lidMuteJudgedOutput = output?.uid ?? ""
+        }
         let action = LidMute.decide(enabled: enabled, closedAwake: closedAwake,
                                     externalDisplay: owned == nil ? lidAudio.externalDisplay() : nil,
-                                    output: owned == nil ? lidAudio.output() : nil,
-                                    owned: owned, ownedStillMuted: owned.flatMap(lidAudio.isMuted))
+                                    output: output, owned: owned, ownedStillMuted: owned.flatMap(lidAudio.isMuted))
         switch action {
         case .none:
-            lidMuteTriedThisClosing = owned == nil && closedAwake
+            break
         case .mute(let uid):
-            lidMuteTriedThisClosing = true
             preferences.set(uid, forKey: LidMute.ownedKey)
             if lidAudio.setMuted(uid, true) {
                 record(category: .configuration, newState: sessionStateForRecord(), reasons: ["lidCloseMuted"])
@@ -2648,7 +2647,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let timed = active.requestedMode == .timed || active.requestedMode == .manual
         let left = timed ? active.capDeadlineMonotonic.map { $0 - now } : nil
         for warning in sessionWarnings.check(sessionID: active.id, timerMinutes: timed ? sessionTimerMinutes : nil, secondsLeft: left,
-                                             paused: active.paused, health: health, floorPercent: config.batteryFloorPercent) {
+                                             health: health, floorPercent: config.batteryFloorPercent) {
             record(category: .stateTransition, newState: active.effectiveState, reasons: [warning.rawValue])
             outcomeNotifications.emit(category: .warning, session: active.id, event: warning.rawValue, reason: warning.rawValue, now: now,
                 message: AlertText.warning(warning, health: health, floorPercent: config.batteryFloorPercent,

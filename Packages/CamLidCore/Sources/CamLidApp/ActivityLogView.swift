@@ -449,7 +449,7 @@ enum ActivityPresentation {
         }
     }
 
-    /// Spec 040: "Auto · 1h 12m · lid closed 48m · battery 80% → 62% · Claude Code · 1 pause · Stopped".
+    /// Spec 040: "Auto · 1h 12m · lid closed 48m · battery 80% → 62% · Claude Code · Stopped".
     static func summaryText(_ summary: SessionSummary) -> String {
         func duration(_ seconds: Int) -> String {
             seconds >= 3_600 ? trf("%lldh %lldm", seconds / 3_600, seconds % 3_600 / 60) : trf("%lld min", seconds / 60)
@@ -460,7 +460,6 @@ enum ActivityPresentation {
             parts.append(trf("battery %lld%% → %lld%%", start, end))
         }
         if !summary.agents.isEmpty { parts.append(summary.agents.joined(separator: ", ")) }
-        if summary.pauses > 0 { parts.append(summary.pauses == 1 ? tr("1 pause") : trf("%lld pauses", summary.pauses)) }
         parts.append(readableReason(summary.endReason))
         return parts.joined(separator: " · ")
     }
@@ -506,6 +505,7 @@ enum ActivityPresentation {
         case "lidAvailabilityChanged": return tr("Lid reading availability changed")
         case "temperatureAvailabilityChanged": return tr("Temperature availability changed")
         case "batteryFloor": return tr("Battery below minimum")
+        // Pause was removed (2026-12-03); these names stay readable in older history (kept 14 days).
         case "sessionPaused": return tr("Session paused")
         case "sessionResumed": return tr("Session resumed")
         case "phoneAlertDropped": return tr("Phone alert not sent")

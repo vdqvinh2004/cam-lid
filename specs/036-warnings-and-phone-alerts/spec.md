@@ -73,7 +73,7 @@ away from the Mac can get the same notices on their phone.
 
 ## As built (2026-12-03)
 
-- **Warnings (D1):** `SessionWarnings` (each once per session, none while paused): battery on battery power at or below
+- **Warnings (D1):** `SessionWarnings` (each once per session): battery on battery power at or below
   the floor + 5; Timed timer over 20 minutes with 10 minutes or less left; battery temperature at or above
   `SafetyPolicy.batteryWarningCelsius` (42 °C) with any lid state. Activity rows `warningBatteryFloor`,
   `warningTimedEnd`, `warningBatteryHeat`. The `warning` category is off until chosen, like the other four: the
@@ -87,7 +87,7 @@ away from the Mac can get the same notices on their phone.
   notification macOS refuses does not use up the phone's), whatever the Mac's notification permission. A failed send
   is retried once after 30 s unless it is a configuration error; the drop is recorded as `phoneAlertDropped` with
   `<channel>:<code>`.
-- **Settings (FR-008):** Settings › General › Phone alerts, under Notifications: ntfy (topic with Copy and New Topic,
+- **Settings (FR-008):** Settings › Notifications › Phone alerts (General until 2026-12-03): ntfy (topic with Copy and New Topic,
   server, optional token, test), Telegram (bot token, chat ID with Find, test), away-only switch, last result. Tokens are
   write-only in the window; the topic is shown, since the user subscribes to it.
 - **CLI (FR-009):** `camlid alerts status|set|test|clear`. `alerts set <ntfy|telegram|away-only> <on|off> [--server]

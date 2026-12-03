@@ -71,7 +71,10 @@ and puts it back afterwards. It never stops a session because the user chose Low
   helper.
 - **Version (D5):** `PowerHelperVersion.current` 3, `minimumCompatible` 2: `HelperInstaller.status` asks for a
   reinstall only below the minimum. An installed version 2 helper keeps working; with the setting on, Activity says once
-  per session that the helper needs a reinstall for Low Power Mode.
+  per session that the helper needs a reinstall for Low Power Mode. Since 2026-12-03 Settings also says it under the
+  toggle, and the Dashboard shows "A newer closed-lid helper is ready to install" with the reinstall action whenever an
+  app update ships a newer helper (owner's request), both from `HelperController.outdated` (the version in the helper's pins): the owner's first trial on battery saw no
+  Low Power Mode with a version 2 helper, and the Activity line alone was missed.
 - **App (FR-005 to FR-007):** setting `lowPowerWhileClosed` (missing means on) in Settings › Closed Lid › Battery,
   shown while battery sessions are allowed, and in `camlid config`. Activity rows `lowPowerOn`, `lowPowerOff`,
   `lowPowerChangedElsewhere`, `lowPowerUnavailable`, `lowPowerNeedsHelperUpdate`; `camlid status` has

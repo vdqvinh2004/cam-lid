@@ -110,6 +110,31 @@ struct LidMuteTests {
         #expect(reasons == ["lidCloseLocked"])
     }
 
+    /// Headphones at closing are left alone; if they disconnect with the lid still closed, the sound moves to the
+    /// built-in speakers, which are then muted.
+    @Test @MainActor func headphonesThatDisconnectWhileClosedHandOverToMutedSpeakers() throws {
+        let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let app = fixture.makeCoordinator()
+        var patch = ConfigPatch(); patch.muteOnLidClose = true
+        if case .conflict(_, let revision) = app.applySettingsPatch(patch, expectedRevision: 1) {
+            _ = app.applySettingsPatch(patch, expectedRevision: revision)
+        }
+        var device = "headphones"
+        var muted: [String: Bool] = [:]
+        var reads = 0
+        app.lidAudio = LidAudio(output: { reads += 1; return LidMute.Output(uid: device, builtInSpeaker: device == "spk", muted: muted[device] ?? false) },
+                                isMuted: { muted[$0] }, setMuted: { muted[$0] = $1; return true }, externalDisplay: { false })
+        app.driveLidMute(closedAwake: true)
+        app.driveLidMute(closedAwake: true)
+        #expect(muted.isEmpty && fixture.preferences.string(forKey: LidMute.ownedKey) == nil)
+        device = "spk"                                                            // the headphones disconnect
+        app.driveLidMute(closedAwake: true)
+        #expect(muted["spk"] == true && fixture.preferences.string(forKey: LidMute.ownedKey) == "spk")
+        app.driveLidMute(closedAwake: false)
+        #expect(muted["spk"] == false && fixture.preferences.string(forKey: LidMute.ownedKey) == nil)
+        #expect(reads == 3)
+    }
+
     @Test func muteOnLidCloseIsOffByDefaultAndStrictlyTyped() throws {
         #expect(try !Configuration().muteOnLidCloseEnabled)
         #expect(try Configuration().applying(ConfigPatch(jsonDictionary: ["muteOnLidClose": true])).muteOnLidCloseEnabled)

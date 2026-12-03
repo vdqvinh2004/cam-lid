@@ -116,8 +116,15 @@ extension AppCoordinator {
 
 extension AppCoordinator {
     /// What Settings shows: the topic (to subscribe in the ntfy app), never a token. A refused change shows as the result.
+    /// The topic is read only while Settings › Notifications is open: reading a secret can bring up the keychain's
+    /// password prompt (a new build is a new app to the keychain), which must not appear at every launch.
     func phoneAlertsState() -> PhoneAlertsStatus {
-        var status = phoneAlerts.status(showTopic: true)
+        phoneAlertsState(showsTopic: utilityUI?.settingsVisible == true
+            && SettingsSection(rawValue: preferences.string(forKey: "CamLidSettingsSection") ?? "") == .notifications)
+    }
+
+    func phoneAlertsState(showsTopic: Bool) -> PhoneAlertsStatus {
+        var status = phoneAlerts.status(showTopic: showsTopic)
         if let notice = phoneAlertsNotice { status.lastResult = "settings:" + notice; phoneAlertsNotice = nil }
         return status
     }

@@ -52,28 +52,32 @@ public struct DashboardMetric: Codable, Sendable, Equatable, Identifiable {
         case .closed: "Closed"
         default: "Unknown"
         }
-        var rows: [Self] = [
+        // The battery's temperature (spec 034) shares the battery chip: "90% · 31.8°C".
+        let batteryHeat = h.flatMap { $0.batteryTemperature.availability == "available" ? $0.batteryTemperature.valueCelsius : nil }
+        let heatText = batteryHeat.map { String(format: "%.1f°C", $0) }
+        let chipHeat = h.flatMap { $0.temperature.availability == "available" ? $0.temperature.valueCelsius : nil }
+        let rows: [Self] = [
             Self(id: "battery", symbol: Self.batterySymbol(percent: h?.batteryPercent, onCharger: h?.powerSource == .ac),
-                value: h?.batteryPercent.map { String(format: "%.0f%%", $0) } ?? "Unknown",
+                value: [h?.batteryPercent.map { String(format: "%.0f%%", $0) } ?? "Unknown", heatText].compactMap { $0 }
+                    .joined(separator: " · "),
                 detail: tr("Battery: ") + (h?.batteryPercent.map { String(format: "%.0f%%", $0) } ?? tr("Unknown")) + ", "
-                    + (h?.powerSource == .ac ? tr("on charger") : h?.powerSource == .battery ? tr("on battery") : tr("power source unknown")),
-                attention: h?.batteryPercent == nil),
+                    + (h?.powerSource == .ac ? tr("on charger") : h?.powerSource == .battery ? tr("on battery") : tr("power source unknown"))
+                    + (heatText.map { "; " + tr("Battery temperature: ") + $0 } ?? ""),
+                attention: h?.batteryPercent == nil || (batteryHeat ?? 0) >= SafetyPolicy.batteryWarningCelsius),
             Self(id: "cpu", symbol: "cpu", value: h?.cpuPercent.map { String(format: "%.0f%%", $0) } ?? "Unknown",
                 detail: tr("CPU: ") + (h?.cpuPercent.map { String(format: "%.1f%%", $0) } ?? tr("Unknown")), attention: h?.cpuPercent == nil),
-            Self(id: "thermal", symbol: "flame", value: pressure,
-                detail: tr("Thermal pressure: ") + tr(pressure),
+            // The chip temperature shares the heat chip, as the battery's shares the battery chip. "Normal" is left out
+            // beside a temperature ("44.4°C"), which keeps the four chips on one row; any other level is named
+            // ("Serious · 88.0°C"), and the help and VoiceOver always name it.
+            Self(id: "thermal", symbol: "flame",
+                value: [pressure == "Normal" && chipHeat != nil ? nil : pressure, chipHeat.map { String(format: "%.1f°C", $0) }]
+                    .compactMap { $0 }.joined(separator: " · "),
+                detail: tr("Thermal pressure: ") + tr(pressure)
+                    + (chipHeat.map { "; " + tr(h?.temperature.displayName ?? "Temperature") + ": " + String(format: "%.1f°C", $0) } ?? ""),
                 attention: pressure == "Serious" || pressure == "Critical" || pressure == "Unknown"),
             Self(id: "lid", symbol: "laptopcomputer", value: lid,
                 detail: tr("Lid: ") + tr(lid), attention: lid == "Unknown")
         ]
-        if let t = h?.temperature, t.availability == "available", let value = t.valueCelsius {
-            rows.append(Self(id: "temperature", symbol: "thermometer", value: String(format: "%.1f°C", value),
-                detail: tr(t.displayName ?? "Temperature") + ": " + String(format: "%.1f°C", value), attention: false))
-        }
-        if let t = h?.batteryTemperature, t.availability == "available", let value = t.valueCelsius {
-            rows.append(Self(id: "batteryTemperature", symbol: "thermometer.medium", value: String(format: "%.1f°C", value),
-                detail: tr("Battery temperature: ") + String(format: "%.1f°C", value), attention: value >= SafetyPolicy.batteryWarningCelsius))
-        }
         return rows
     }
 }
@@ -138,6 +142,8 @@ public struct DashboardData: Codable, Sendable, Equatable {
     public let powerActuationAvailable: Bool
     /// Spec 027: the version of a newer release that the last check found. Nil when there is none.
     public let updateVersion: String?
+    /// The installed closed-lid helper is older than the one this app ships (an app update brought a newer helper).
+    public let helperUpdateAvailable: Bool
     public let leaseVerified: Bool
     public let lidDisplayText: String?
     /// Replaces the fixed preview notice when set (closed-lid readiness on this Mac).
@@ -168,13 +174,13 @@ public struct DashboardData: Codable, Sendable, Equatable {
     /// Largest finite duration the active session can accept. On battery this
     /// is the stable safety cap, not the shrinking remaining time.
     public let timerMaximumMinutes: Int?
-    public let timerLimitText: String?
+    /// False while the battery limit bounds the session: Infinite would still end there, so Timed offers no Infinite.
+    public let timerAllowsInfinite: Bool
+    /// Auto only: the battery time limit and what is left of it.
+    public let batteryLimitText: String?
     public let sleepDelayMinutes: Int?
     /// Lid open, keep-awake verified and the closed-lid lease unverified: the header says so instead of Unknown.
     public let keepingAwakeWithLidOpen: Bool
-    /// Spec 040: "Paused until 14:30" while paused, nil otherwise; whether a running session may pause now.
-    public let pausedText: String?
-    public let canPause: Bool
 
     public init(
         mode: RequestedMode = .off,
@@ -185,6 +191,7 @@ public struct DashboardData: Codable, Sendable, Equatable {
         powerActuationAvailable: Bool = false,
         lidDisplayText: String? = nil,
         capabilityText: String? = nil, capabilityAction: CapabilityAction? = nil, updateVersion: String? = nil,
+        helperUpdateAvailable: Bool = false,
         tasks: [DashboardTaskRow] = [],
         taskSummaryText: String? = nil,
         batteryText: String? = nil,
@@ -200,13 +207,11 @@ public struct DashboardData: Codable, Sendable, Equatable {
         bannerMessage: String? = nil,
         lastSessionText: String? = nil,
         stopEnabled: Bool = false, startEnabled: Bool = false, metrics: [DashboardMetric] = DashboardMetric.from(nil), agents: [AgentBadgeState] = [],
-        timerMinutes: Int? = nil, timerMaximumMinutes: Int? = nil, timerLimitText: String? = nil,
+        timerMinutes: Int? = nil, timerMaximumMinutes: Int? = nil, timerAllowsInfinite: Bool = true, batteryLimitText: String? = nil,
         sleepDelayMinutes: Int? = nil,
         keepingAwakeWithLidOpen: Bool = false,
-        playingMusic: [MusicSource] = [],
-        pausedText: String? = nil, canPause: Bool = false
+        playingMusic: [MusicSource] = []
     ) {
-        self.pausedText = pausedText; self.canPause = canPause
         self.mode = mode
         self.state = state
         self.reasonText = reasonText
@@ -215,6 +220,7 @@ public struct DashboardData: Codable, Sendable, Equatable {
         self.powerActuationAvailable = powerActuationAvailable
         self.lidDisplayText = lidDisplayText
         self.capabilityText = capabilityText; self.capabilityAction = capabilityAction; self.updateVersion = updateVersion
+        self.helperUpdateAvailable = helperUpdateAvailable
         self.tasks = tasks
         self.taskSummaryText = taskSummaryText ?? tr("No selected agents reporting work")
         self.batteryText = batteryText
@@ -234,7 +240,8 @@ public struct DashboardData: Codable, Sendable, Equatable {
         self.agents = agents
         self.playingMusic = playingMusic
         self.timerMinutes = timerMinutes; self.timerMaximumMinutes = timerMaximumMinutes
-        self.timerLimitText = timerLimitText; self.sleepDelayMinutes = sleepDelayMinutes
+        self.timerAllowsInfinite = timerAllowsInfinite; self.batteryLimitText = batteryLimitText
+        self.sleepDelayMinutes = sleepDelayMinutes
         self.keepingAwakeWithLidOpen = keepingAwakeWithLidOpen
     }
 
@@ -276,9 +283,6 @@ public struct DashboardView: View {
     public let onCapabilityAction: ((CapabilityAction) -> Void)?
     /// Spec 027: opens the Updates window, where the install button is.
     public let onOpenUpdates: (() -> Void)?
-    /// Spec 040: pause for minutes (nil: until resumed), and resume.
-    public let onPause: ((Int?) -> Void)?
-    public let onResume: (() -> Void)?
 
     public init(data: DashboardData,
         onOpenLog: @escaping () -> Void, onClose: @escaping () -> Void,
@@ -287,9 +291,7 @@ public struct DashboardView: View {
         maximumDurationMinutes: Int = 480, sleepDelayMinutes: Int = 2,
         onSleepDelayChange: (@MainActor @Sendable (Int) -> Void)? = nil,
         onOpenAgents: (() -> Void)? = nil, onCapabilityAction: ((CapabilityAction) -> Void)? = nil,
-        onOpenUpdates: (() -> Void)? = nil,
-        onPause: ((Int?) -> Void)? = nil, onResume: (() -> Void)? = nil) {
-        self.onPause = onPause; self.onResume = onResume
+        onOpenUpdates: (() -> Void)? = nil) {
         self.data = data
         self.onOpenLog = onOpenLog; self.onClose = onClose; self.onModeChange = onModeChange
         self.durationMinutes = durationMinutes; self.onDurationChange = onDurationChange
@@ -304,8 +306,10 @@ public struct DashboardView: View {
             ScrollView { content }
         }.onExitCommand(perform: onClose)
     }
+    /// An Infinite session under the battery limit ends at that limit, so it shows as the limit.
     private var timerSelection: Int {
-        durationMinutes == 0 ? 0 : max(0, min(durationMinutes, maximumDurationMinutes))
+        if durationMinutes == 0 { return data.timerAllowsInfinite ? 0 : maximumDurationMinutes }
+        return max(0, min(durationMinutes, maximumDurationMinutes))
     }
     /// Top to bottom: header, reason, closed-lid notice, mode (with its hint while Auto needs an agent), its picker, status chips,
     /// agents, then banner. Hidden when empty: reason, notice (ready Mac), hint (agents selected), picker (no session), agents (none working), banner.
@@ -313,6 +317,7 @@ public struct DashboardView: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             updateNotice
+            helperUpdateNotice
             if !data.displayedReasonText.isEmpty {
                 Text(data.displayedReasonText).font(.callout).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.tail).help(data.displayedReasonText)
@@ -330,7 +335,6 @@ public struct DashboardView: View {
             if !data.hasEnabledAgents { autoNeedsAgentHint }
             durationRow
             sleepDelayRow
-            pauseRow
             DashboardMetrics(metrics: data.metrics)
             agentsSection
             if let message = data.bannerMessage {
@@ -402,57 +406,29 @@ public struct DashboardView: View {
 
     @ViewBuilder private var durationRow: some View {
         if let onDurationChange, data.stopEnabled, data.mode == .timed || data.mode == .manual {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Label(tr("Duration"), systemImage: "timer").foregroundStyle(.secondary)
-                        .help(tr("Timed duration; Infinite runs until stopped or a safety limit, including the battery time limit"))
-                    Picker(tr("Duration"), selection: Binding(get: { timerSelection }, set: onDurationChange)) {
-                        Text(tr("∞ Infinite")).tag(0)
-                        ForEach(NumericChoice.presets(.timer).filter { $0 > 0 && $0 <= maximumDurationMinutes }, id: \.self) { value in
-                            Text(NumericChoice.label(value, field: .runCap)).tag(value)
-                        }
-                        if timerSelection != 0, !NumericChoice.presets(.timer).contains(timerSelection) {
-                            Text(NumericChoice.label(timerSelection, field: .runCap)).tag(timerSelection)
-                        }
-                    }.labelsHidden().accessibilityLabel(tr("Session duration"))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .help(tr("Changing the duration restarts the timer now; battery exposure keeps its original deadline"))
-                        .disabled(data.state == .safetyStopped || data.state == .expired)
-                        .accessibilityIdentifier("camlid.dashboard.timer")
-                }
-                if let limit = data.timerLimitText {
-                    Text(limit).font(.caption2).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("camlid.dashboard.timerLimit")
-                }
-            }
-        }
-    }
-
-    /// Spec 040: while paused, the end and Resume; otherwise a Pause menu with its three lengths.
-    @ViewBuilder private var pauseRow: some View {
-        if let text = data.pausedText, let onResume {
             HStack(spacing: 8) {
-                Label(text, systemImage: "pause.circle").foregroundStyle(.secondary)
-                Spacer()
-                Button(tr("Resume"), action: onResume).accessibilityIdentifier("camlid.dashboard.resume")
-            }
-        } else if data.canPause, let onPause {
-            HStack(spacing: 8) {
-                Label(tr("Pause"), systemImage: "pause.circle").foregroundStyle(.secondary)
-                    .help(tr("Let the Mac sleep as usual for a while; the session and its settings stay"))
-                Spacer()
-                Menu(tr("Pause")) {
-                    Button(tr("For 30 Minutes")) { onPause(30) }
-                    Button(tr("For 1 Hour")) { onPause(60) }
-                    Button(tr("Until Resumed")) { onPause(nil) }
-                }.fixedSize().accessibilityIdentifier("camlid.dashboard.pause")
+                Label(tr("Duration"), systemImage: "timer").foregroundStyle(.secondary)
+                    .help(tr("Timed duration; on battery the choices stop at the battery time limit"))
+                Picker(tr("Duration"), selection: Binding(get: { timerSelection }, set: onDurationChange)) {
+                    if data.timerAllowsInfinite { Text(tr("∞ Infinite")).tag(0) }
+                    ForEach(NumericChoice.presets(.timer).filter { $0 > 0 && $0 <= maximumDurationMinutes }, id: \.self) { value in
+                        Text(NumericChoice.label(value, field: .runCap)).tag(value)
+                    }
+                    if timerSelection != 0, !NumericChoice.presets(.timer).contains(timerSelection) {
+                        Text(NumericChoice.label(timerSelection, field: .runCap)).tag(timerSelection)
+                    }
+                }.labelsHidden().accessibilityLabel(tr("Session duration"))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help(tr("Changing the duration restarts the timer now; battery exposure keeps its original deadline"))
+                    .disabled(data.state == .safetyStopped || data.state == .expired)
+                    .accessibilityIdentifier("camlid.dashboard.timer")
             }
         }
     }
 
     @ViewBuilder private var sleepDelayRow: some View {
         if let onSleepDelayChange, data.stopEnabled, data.mode == .auto {
+            VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Label(tr("Sleep when done"), systemImage: "moon.zzz").foregroundStyle(.secondary)
                     .help(tr("Auto waits after selected work ends; macOS sleep rules apply"))
@@ -469,18 +445,38 @@ public struct DashboardView: View {
                     .disabled(data.state == .safetyStopped || data.state == .expired)
                     .accessibilityIdentifier("camlid.dashboard.sleepDelay")
             }
+            // How long Auto keeps the Mac awake depends on the agents, so the battery limit is named here.
+            if let limit = data.batteryLimitText {
+                Text(limit).font(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("camlid.dashboard.batteryLimit")
+            }
+            }
         }
     }
 
-    /// Spec 027: a newer release the last check found. The link opens the Updates window, where the install button is.
+    /// Spec 027: a newer release the last check found. The link opens Settings › Updates, where the install button is.
     @ViewBuilder private var updateNotice: some View {
         if let version = data.updateVersion, let onOpenUpdates {
             Button { onOpenUpdates() } label: {
                 Label(trf("CamLid %@ is available", version), systemImage: "arrow.down.circle.fill").font(.caption)
             }
             .buttonStyle(.link)
-            .help(tr("Opens the Updates window, where you can install it"))
+            .help(tr("Opens Settings › Updates, where you can install it"))
             .accessibilityIdentifier("camlid.dashboard.updateNotice")
+        }
+    }
+
+    /// An app update that ships a newer helper: the new helper's features (Low Power Mode while closed) work only after a
+    /// reinstall, which asks for an administrator password. Shown until the helper is reinstalled.
+    @ViewBuilder private var helperUpdateNotice: some View {
+        if data.helperUpdateAvailable, let onCapabilityAction {
+            Button { onCapabilityAction(.reinstallHelper) } label: {
+                Label(tr("A newer closed-lid helper is ready to install"), systemImage: "arrow.down.circle.fill").font(.caption)
+            }
+            .buttonStyle(.link)
+            .help(CapabilityAction.reinstallHelper.help)
+            .accessibilityIdentifier("camlid.dashboard.helperUpdateNotice")
         }
     }
 
@@ -500,20 +496,37 @@ public struct DashboardView: View {
     }
 }
 
-private struct DashboardMetrics: View {
+/// One row of four chips, or two rows of two when it cannot fit (larger text, a narrow screen). Each chip is as wide as
+/// its widest likely value, so the layout never flips because a reading changed width (owner report, 2026-12-03).
+struct DashboardMetrics: View {
     let metrics: [DashboardMetric]
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) { ForEach(metrics) { metric in metricChip(metric) } }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                 ForEach(metrics) { metric in metricChip(metric) }
             }
         }.accessibilityIdentifier(CamLidAccessibility.IDs.healthRows)
     }
 
     private func metricChip(_ metric: DashboardMetric) -> some View {
-        CamLidMetricChip(value: tr(metric.value), systemImage: metric.symbol, detail: metric.detail,
-                         attention: metric.attention && metric.value != "Unknown")
+        CamLidMetricChip(value: Self.display(metric.value), systemImage: metric.symbol, detail: metric.detail,
+                         attention: metric.attention && metric.value != "Unknown", widest: Self.widest(metric))
+    }
+
+    /// "Normal · 44.4°C": each part is translated on its own.
+    static func display(_ value: String) -> String {
+        value.components(separatedBy: " · ").map { tr($0) }.joined(separator: " · ")
+    }
+
+    /// The widest value the chip is likely to show for its current words. Digits are monospaced, so eights stand for any
+    /// reading. Only a change of words (a heat level, "Unknown") may change a chip's width, never a new reading.
+    static func widest(_ metric: DashboardMetric) -> [String] {
+        if metric.id == "lid" { return [tr("Open"), tr("Closed")] }
+        let parts = metric.value.components(separatedBy: " · ").map { part in
+            part.hasSuffix("°C") ? "88.8°C" : part.hasSuffix("%") ? "100%" : tr(part)
+        }
+        return [parts.joined(separator: " · ")]
     }
 }
 
@@ -557,7 +570,6 @@ public extension DashboardData {
     /// The lid-open header applies only while the closed-lid lease is unverified; a verified lease keeps "Protected".
     var showsLidOpenAwake: Bool { keepingAwakeWithLidOpen && state == .protected && !leaseVerified }
     var statusTitle: String {
-        if pausedText != nil { return tr("Paused") }
         if showsLidOpenAwake { return CamLidAccessibility.StatusStyle.keepingAwakeWithLidOpen.text }
         if presentedState == .ready, mode == .auto, sessionRunning { return tr("Waiting for agents") }
         if presentedState == .completionGrace && !powerActuationAvailable { return tr("Waiting after work") }

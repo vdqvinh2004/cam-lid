@@ -1,6 +1,6 @@
 # Feature Specification: Lock and optional mute when the lid closes during a closed-lid session
 
-**Status:** Implemented 2026-12-03. The lock still needs its attended check (SC-002). From the competitor review of
+**Status:** Implemented 2026-12-03. SC-002 (lock) passed on 2026-12-03, attended, on the release-signed test build 0.6.0. SC-003 (mute) is still to check. From the competitor review of
 2026-12-02 (items 4 and 13). Lock decided by the owner on 2026-12-02: always lock, with no setting to turn it off.
 
 ## Goal
@@ -84,7 +84,9 @@ play sound from its own speakers while closed.
 - An unreadable display list counts as an external display, so it never mutes.
 - The device UID is written to preferences (`lidMuteOwnedDevice`) before muting, so a crash is put right at the next
   launch.
-- It mutes once per closing and is not retried after a failure.
+- It judges each output device once per closing and does not retry a failure on that device. A new output while the lid
+  is still closed is judged again: headphones that disconnect (Bluetooth out of range, a cable pulled) hand the sound to
+  the built-in speakers, which are then muted (`LidMuteTests.headphonesThatDisconnectWhileClosedHandOverToMutedSpeakers`).
 - It unmutes on open, at the end of the session, or when the setting goes off, only if the device is still muted.
 - Activity records `lidCloseMuted`, `lidOpenUnmuted`, `lidMuteFailed` and `lidUnmuteFailed`.
 - `camlid status` shows `lidClose.muteEnabled` and `lidClose.muted`.

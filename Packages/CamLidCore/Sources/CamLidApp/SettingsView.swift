@@ -234,19 +234,83 @@ public struct SettingsView: View {
             switch editor.section {
             case .general: SettingsGeneralPane(editor: editor, onOpenActivity: onOpenActivityLog)
             case .agents: SettingsAgentsPane(editor: editor)
+            case .notifications: SettingsNotificationsPane(editor: editor)
+            case .updates: SettingsUpdatesPane(editor: editor)
             case .safety: SettingsSafetyPane(editor: editor, isExpanded: $safetyExpanded)
             }
         }.formStyle(.grouped).padding(.horizontal, 8)
     }
 }
 
-/// Defaults for new sessions, the app, notifications (with their permission) and history.
-private struct SettingsGeneralPane: View {
+/// The update check and install (specs 021 and 026), and the daily check. Was its own window until 2026-12-03.
+private struct SettingsUpdatesPane: View {
     @ObservedObject var editor: SettingsEditor
-    let onOpenActivity: () -> Void
+
+    var body: some View {
+        Section {
+            UpdatesView(snapshot: editor.updates, canCheck: editor.canCheckUpdates, canInstall: editor.canInstallUpdates,
+                        sessionActive: editor.updatesSessionActive, onCheck: { editor.onCheckUpdates?() },
+                        onInstall: { editor.onInstallUpdate?($0) })
+                .padding(.vertical, 4)
+        }
+        Section {
+            Toggle(tr("Check for new releases once a day"), isOn: Binding(get: { editor.automaticUpdateChecks },
+                set: { editor.setAutomaticUpdateChecks($0) }))
+                .help(tr("Ask GitHub once a day whether a newer release exists"))
+                .accessibilityLabel(tr("Check for new releases once a day"))
+                .accessibilityIdentifier("camlid.settings.updateChecks")
+        } footer: {
+            Text(tr("Off by default. When on, CamLid asks GitHub’s public releases API once a day, with no account, cookies or system profile. It only tells you that a newer release exists; it never downloads or installs anything."))
+        }
+    }
+}
+
+/// Local notifications (with their permission) and phone alerts.
+private struct SettingsNotificationsPane: View {
+    @ObservedObject var editor: SettingsEditor
 
     private static let categories = NotificationCategory.allCases
     private var permissionNeedsAction: Bool { !["granted", "authorized", "provisional"].contains(editor.notificationPermission) }
+
+    var body: some View {
+        Section {
+            ForEach(Self.categories, id: \.self) { category in
+                Toggle(tr(category.title), isOn: Binding(get: { editor.draft.notificationCategories?.contains(category) ?? false },
+                    set: { editor.setNotification(category, enabled: $0) }))
+                    .help(tr("Send a local notification for ") + tr(category.title).lowercased())
+                    .accessibilityLabel(tr(category.title))
+                    .accessibilityIdentifier("camlid.settings.notification." + category.rawValue)
+            }
+            if !(editor.draft.notificationCategories ?? []).isEmpty, permissionNeedsAction {
+                HStack(alignment: .firstTextBaseline) {
+                    PermissionStatusLabel(status: editor.notificationPermission)
+                        .accessibilityIdentifier("camlid.permissions.notifications.status")
+                    Spacer()
+                    if ["notDetermined", "unavailable"].contains(editor.notificationPermission) {
+                        Button(tr("Allow Notifications…")) { editor.onAuthorizeNotifications?() }
+                            .accessibilityIdentifier("camlid.permissions.notifications.request")
+                    } else {
+                        Button(tr("Open System Settings…")) { editor.onOpenNotificationSettings?() }
+                            .accessibilityLabel(tr("Open Notifications in System Settings"))
+                            .accessibilityIdentifier("camlid.permissions.notifications.settings")
+                    }
+                }
+            }
+            if let error = editor.permissionSettingsError {
+                CamLidStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
+            }
+            SettingsFieldOutcome(editor: editor, key: "notificationCategories")
+        } header: {
+            Text(tr("On this Mac"))
+        }
+        SettingsPhoneAlertsSection(editor: editor)
+    }
+}
+
+/// Defaults for new sessions, the app, history and the agent skill.
+private struct SettingsGeneralPane: View {
+    @ObservedObject var editor: SettingsEditor
+    let onOpenActivity: () -> Void
 
     var body: some View {
         Section {
@@ -287,48 +351,6 @@ private struct SettingsGeneralPane: View {
             }
         } footer: {
             Text(tr("Activity stays on this Mac for 14 days; it never holds prompts, code or transcripts."))
-        }
-        Section {
-            ForEach(Self.categories, id: \.self) { category in
-                Toggle(tr(category.title), isOn: Binding(get: { editor.draft.notificationCategories?.contains(category) ?? false },
-                    set: { editor.setNotification(category, enabled: $0) }))
-                    .help(tr("Send a local notification for ") + tr(category.title).lowercased())
-                    .accessibilityLabel(tr(category.title))
-                    .accessibilityIdentifier("camlid.settings.notification." + category.rawValue)
-            }
-            if !(editor.draft.notificationCategories ?? []).isEmpty, permissionNeedsAction {
-                HStack(alignment: .firstTextBaseline) {
-                    PermissionStatusLabel(status: editor.notificationPermission)
-                        .accessibilityIdentifier("camlid.permissions.notifications.status")
-                    Spacer()
-                    if ["notDetermined", "unavailable"].contains(editor.notificationPermission) {
-                        Button(tr("Allow Notifications…")) { editor.onAuthorizeNotifications?() }
-                            .accessibilityIdentifier("camlid.permissions.notifications.request")
-                    } else {
-                        Button(tr("Open System Settings…")) { editor.onOpenNotificationSettings?() }
-                            .accessibilityLabel(tr("Open Notifications in System Settings"))
-                            .accessibilityIdentifier("camlid.permissions.notifications.settings")
-                    }
-                }
-            }
-            if let error = editor.permissionSettingsError {
-                CamLidStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
-            }
-            SettingsFieldOutcome(editor: editor, key: "notificationCategories")
-        } header: {
-            Text(tr("Notifications"))
-        }
-        SettingsPhoneAlertsSection(editor: editor)
-        Section {
-            Toggle(tr("Check for new releases once a day"), isOn: Binding(get: { editor.automaticUpdateChecks },
-                set: { editor.setAutomaticUpdateChecks($0) }))
-                .help(tr("Ask GitHub once a day whether a newer release exists"))
-                .accessibilityLabel(tr("Check for new releases once a day"))
-                .accessibilityIdentifier("camlid.settings.updateChecks")
-        } header: {
-            Text(tr("Updates"))
-        } footer: {
-            Text(tr("Off by default. When on, CamLid asks GitHub’s public releases API once a day, with no account, cookies or system profile. It only tells you that a newer release exists; it never downloads or installs anything."))
         }
         Section {
             Toggle(tr("Let AI agents use CamLid"), isOn: Binding(get: { editor.agentSkillPath != nil },
@@ -827,6 +849,12 @@ private struct SettingsSafetyPane: View {
                        isOn: Binding(get: { editor.draft.lowPowerWhileClosed ?? true }, set: editor.setLowPowerWhileClosed))
                     .accessibilityIdentifier("camlid.settings.lowPowerWhileClosed")
                     .help(tr("While the lid is closed on battery, turn on Low Power Mode if it is off, and turn it off again when the lid opens, the charger is connected or the session ends. If you turned it on yourself, CamLid leaves it alone."))
+                if editor.helperOutdated, editor.draft.lowPowerWhileClosed ?? true {
+                    Label(tr("The installed helper is older and can’t do this. Choose Reinstall helper… above."),
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("camlid.settings.lowPowerWhileClosed.needsHelper")
+                }
                 SettingsFieldOutcome(editor: editor, key: "lowPowerWhileClosed")
             }
         } header: {

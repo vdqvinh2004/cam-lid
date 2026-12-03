@@ -129,12 +129,17 @@ struct CamLidMetricChip: View {
     let systemImage: String
     let detail: String
     var attention = false
+    /// Values the chip keeps room for, so its width does not follow each reading.
+    var widest: [String] = []
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Label(value, systemImage: systemImage)
+        ZStack {
+            ForEach(widest, id: \.self) { Label($0, systemImage: systemImage).hidden() }
+            Label(value, systemImage: systemImage)
+                .foregroundStyle(attention ? Color.orange : Color.primary)
+        }
             .font(.caption).monospacedDigit()
-            .foregroundStyle(attention ? Color.orange : Color.primary)
             .fixedSize(horizontal: true, vertical: true)
             .padding(.horizontal, 6).padding(.vertical, 6)
             .frame(maxWidth: .infinity)

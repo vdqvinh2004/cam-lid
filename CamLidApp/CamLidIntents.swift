@@ -94,42 +94,6 @@ struct AdjustTimeIntent: AppIntent {
     }
 }
 
-enum PauseLength: String, AppEnum {
-    case thirtyMinutes, oneHour, untilResumed
-
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Pause Length"
-    static let caseDisplayRepresentations: [PauseLength: DisplayRepresentation] = [
-        .thirtyMinutes: "30 minutes", .oneHour: "1 hour", .untilResumed: "Until resumed",
-    ]
-}
-
-struct PauseSessionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Pause Session"
-    static let description = IntentDescription("Pauses the running session: nothing is held, so the Mac sleeps as usual.")
-
-    @Parameter(title: "Length", default: .thirtyMinutes)
-    var length: PauseLength
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        switch length {
-        case .thirtyMinutes: _ = try await CamLidControl.run(["pause", "--for", "30m"])
-        case .oneHour: _ = try await CamLidControl.run(["pause", "--for", "1h"])
-        case .untilResumed: _ = try await CamLidControl.run(["pause", "--until-resumed"])
-        }
-        return .result(dialog: "CamLid session paused.")
-    }
-}
-
-struct ResumeSessionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Resume Session"
-    static let description = IntentDescription("Resumes a paused session. It holds again only if a start would be allowed now.")
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        _ = try await CamLidControl.run(["resume"])
-        return .result(dialog: "CamLid session resumed.")
-    }
-}
-
 struct GetStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Get CamLid Status"
     static let description = IntentDescription("Tells whether a session runs, its mode, the time left, and why the Mac is awake.")
@@ -140,7 +104,7 @@ struct GetStatusIntent: AppIntent {
         return .result(value: text, dialog: "\(text)")
     }
 
-    /// One plain line from `camlid status`: state, mode, minutes left, pause and reason codes.
+    /// One plain line from `camlid status`: state, mode, minutes left and reason codes.
     static func describe(_ status: [String: Any]) -> String {
         guard let session = status["session"] as? [String: Any] else { return String(localized: "No CamLid session is running.") }
         var parts = [String(format: String(localized: "State: %@"), status["effectiveState"] as? String ?? "unknown"),
@@ -148,7 +112,6 @@ struct GetStatusIntent: AppIntent {
         if let end = (session["endsAt"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
             parts.append(String(format: String(localized: "%lld min left"), Int(max(0, end.timeIntervalSinceNow / 60).rounded(.up))))
         }
-        if let paused = session["pausedText"] as? String { parts.append(paused) }
         if let reasons = status["reasonCodes"] as? [String], !reasons.isEmpty {
             parts.append(String(format: String(localized: "Reasons: %@"), reasons.joined(separator: ", ")))
         }
@@ -165,10 +128,6 @@ struct CamLidShortcuts: AppShortcutsProvider {
                     shortTitle: "Start Timed", systemImageName: "timer")
         AppShortcut(intent: StopSessionIntent(), phrases: ["Stop \(.applicationName)"],
                     shortTitle: "Stop", systemImageName: "stop.fill")
-        AppShortcut(intent: PauseSessionIntent(), phrases: ["Pause \(.applicationName)"],
-                    shortTitle: "Pause", systemImageName: "pause.fill")
-        AppShortcut(intent: ResumeSessionIntent(), phrases: ["Resume \(.applicationName)"],
-                    shortTitle: "Resume", systemImageName: "play.fill")
         AppShortcut(intent: GetStatusIntent(), phrases: ["Get \(.applicationName) status"],
                     shortTitle: "Status", systemImageName: "info.circle")
     }

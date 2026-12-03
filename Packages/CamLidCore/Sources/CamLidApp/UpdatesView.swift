@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Updates window (specs 021 and 026). It says what CamLid found and what happens next, and offers the one action that fits:
+/// Settings › Updates (specs 021 and 026; a window of its own until 2026-12-03). It says what CamLid found and what happens next, and offers the one action that fits:
 /// Update when the install can run (asking first while a session runs), the same button disabled with its reason while a
 /// recovery or unsaved Settings holds it, and Check for Updates whenever a check can be asked for.
 public struct UpdatesView: View {
@@ -47,11 +47,9 @@ public struct UpdatesView: View {
                 ProgressView().controlSize(.small).accessibilityLabel(busyText)
             }
             if showsButtons { buttons }
-            Divider()
             footer
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 460, maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("camlid.updates.window")
         .alert(alertTitle, isPresented: $confirmingInstall) {

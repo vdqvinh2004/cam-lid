@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import CamLidApp
 @testable import CamLidCore
+import CamLidPowerWire
 
 @MainActor private func settle(_ done: () -> Bool) async {
     for _ in 0..<100 where !done() { try? await Task.sleep(nanoseconds: 50_000_000) }
@@ -148,6 +149,23 @@ private final class Flag: @unchecked Sendable {
         broken.refresh()
         await settle { broken.state != "unknown" }
         #expect(broken.state == "partial")
+    }
+
+    /// Spec 038 D5: an installed helper older than this app's is still "installed" (closed lid works) but marked outdated,
+    /// so Settings can say Low Power Mode while closed needs a reinstall.
+    @Test @MainActor func anOlderInstalledHelperIsOutdatedButStillInstalled() async {
+        func controller(_ version: Int?) async -> HelperController {
+            let made = HelperController(status: { .installed(loaded: true) },
+                                        runAdmin: { _ in HelperOperationResult(accepted: false, reason: "cancelled", detail: nil) },
+                                        keepAwakeApps: { [] }, installedVersion: { version })
+            made.refresh()
+            await settle { made.state != "unknown" }
+            return made
+        }
+        let older = await controller(PowerHelperVersion.current - 1)
+        #expect(older.state == "installed" && older.outdated)
+        #expect(await !controller(PowerHelperVersion.current).outdated)
+        #expect(await !controller(nil).outdated)                                  // an ad-hoc pin is each exact build
     }
 
     @Test func theInstallersReasonIsReadFromTheAdministratorPromptError() {

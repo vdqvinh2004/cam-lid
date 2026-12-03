@@ -71,26 +71,6 @@
         }
       }
     },
-    "CamLid session paused.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã tạm dừng phiên CamLid."
-          }
-        }
-      }
-    },
-    "CamLid session resumed.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã tiếp tục phiên CamLid."
-          }
-        }
-      }
-    },
     "CamLid session stopped.": {
       "localizations": {
         "vi": {
@@ -231,82 +211,12 @@
         }
       }
     },
-    "Pause": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng"
-          }
-        }
-      }
-    },
-    "Pause Length": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thời gian tạm dừng"
-          }
-        }
-      }
-    },
-    "Pause Session": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng phiên"
-          }
-        }
-      }
-    },
-    "Pauses the running session: nothing is held, so the Mac sleeps as usual.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng phiên đang chạy: không giữ gì, nên máy Mac ngủ như bình thường."
-          }
-        }
-      }
-    },
     "Reasons: %@": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Lý do: %@"
-          }
-        }
-      }
-    },
-    "Resume": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục"
-          }
-        }
-      }
-    },
-    "Resume Session": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục phiên"
-          }
-        }
-      }
-    },
-    "Resumes a paused session. It holds again only if a start would be allowed now.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục phiên đang tạm dừng. Phiên chỉ giữ máy thức lại nếu lúc này được phép bắt đầu."
           }
         }
       }
@@ -427,16 +337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đến"
-          }
-        }
-      }
-    },
-    "Until resumed": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đến khi tiếp tục"
           }
         }
       }

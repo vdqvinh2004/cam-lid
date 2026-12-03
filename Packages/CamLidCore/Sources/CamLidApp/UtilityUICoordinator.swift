@@ -24,7 +24,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     private var activity = ActivitySnapshot()
     private var historyInitiallySized = false
     private var onboardingWindow: NSWindow?
-    private var updatesWindow: NSWindow?
     private var sleepDiagnosticsWindow: NSWindow?
     private var onboardingRequest: (id: UUID, continuation: CheckedContinuation<Bool, Never>)?
     private var acceptingQuit = false
@@ -62,8 +61,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
             case .sleepDiagnostics: showSleepDiagnostics(); popover?.performClose(nil)
             case .activity: showHistory(show: true)
             case .onboarding: showOnboarding()
-            case .updates:
-                showUpdates(); popover?.performClose(nil)
             }
         case .diagnostics(let id, let snapshot): diagnosticReads.removeValue(forKey: id)?.resume(returning: snapshot)
         case .update(let state): update(state)
@@ -94,7 +91,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         settingsEditor?.protection = state.protection
         settingsEditor?.loginState = state.loginState; settingsEditor?.loginMessage = state.loginMessage
         settingsEditor?.helperState = state.helperState; settingsEditor?.helperMessage = state.helperMessage
-        settingsEditor?.helperBusy = state.helperBusy
+        settingsEditor?.helperBusy = state.helperBusy; settingsEditor?.helperOutdated = state.helperOutdated
         settingsEditor?.closedLidPermit = state.closedLidPermit; settingsEditor?.strictTested = state.strictTested
         settingsEditor?.systemModel = state.systemModel; settingsEditor?.systemBuild = state.systemBuild
         settingsEditor?.keepAwakeApps = state.keepAwakeApps; settingsEditor?.capabilityText = state.capabilityText
@@ -102,13 +99,14 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         settingsEditor?.accessibilityPermission = state.accessibilityPermission
         settingsEditor?.permissionSettingsError = state.permissionSettingsError
         settingsEditor?.automaticUpdateChecks = state.automaticUpdateChecks
+        settingsEditor?.updates = state.updates; settingsEditor?.canCheckUpdates = state.canCheckUpdates
+        settingsEditor?.canInstallUpdates = state.canInstallUpdates; settingsEditor?.updatesSessionActive = state.updatesSessionActive
         settingsEditor?.agentSkillPath = state.agentSkillPath
         settingsEditor?.watchedMusic = state.watchedMusic
         settingsEditor?.anyAudioHold = state.anyAudioHold
         settingsEditor?.phoneAlerts = state.phoneAlerts
         if popover?.isShown == true { dashboard(show: false) }
         if onboardingWindow?.isVisible == true { showOnboarding(show: false) }
-        if updatesWindow?.isVisible == true { showUpdates(show: false) }
         if let menu = NSApp.mainMenu?.items.first?.submenu {
             menu.item(withTag: 1)?.state = state.dashboard.stopEnabled && state.dashboard.mode == .auto ? .on : .off
         }
@@ -144,7 +142,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         activityWindow?.title = tr("Activity")
         onboardingWindow?.title = tr("Welcome to CamLid")
         sleepDiagnosticsWindow?.title = tr("Why Is My Mac Awake?")
-        updatesWindow?.title = tr("Updates")
     }
 
     private func showAgentSkillMessage(_ title: String, _ detail: String) {
@@ -192,9 +189,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
                 case .enableClosedLid: if let state = self?.state { self?.send(.enableClosedLid(state.revision)) }
                 }
             },
-            onOpenUpdates: { [weak self] in self?.send(.updates) },
-            onPause: { [weak self] minutes in self?.send(.pause(minutes)) },
-            onResume: { [weak self] in self?.send(.resume) })
+            onOpenUpdates: { [weak self] in self?.send(.updates) })
         if let host = dashboardHost { host.rootView = view }
         else { dashboardHost = NSHostingController(rootView: view) }
         dashboardHost?.sizingOptions = []
@@ -254,6 +249,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         editor.badges = state.dashboard.agents; editor.protection = state.protection
         editor.loginState = state.loginState; editor.loginMessage = state.loginMessage
         editor.helperState = state.helperState; editor.helperMessage = state.helperMessage; editor.helperBusy = state.helperBusy
+        editor.helperOutdated = state.helperOutdated
         editor.onInstallHelper = { [weak self] in self?.send(.installHelper) }
         editor.onUninstallHelper = { [weak self] in self?.send(.uninstallHelper) }
         editor.closedLidPermit = state.closedLidPermit; editor.strictTested = state.strictTested
@@ -271,6 +267,10 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         editor.onApplyLogin = { [weak self] in self?.send(.applyLoginPreference) }
         editor.automaticUpdateChecks = state.automaticUpdateChecks; editor.agentSkillPath = state.agentSkillPath
         editor.onSetAutomaticUpdateChecks = { [weak self] in self?.send(.setAutomaticUpdateChecks($0)) }
+        editor.updates = state.updates; editor.canCheckUpdates = state.canCheckUpdates
+        editor.canInstallUpdates = state.canInstallUpdates; editor.updatesSessionActive = state.updatesSessionActive
+        editor.onCheckUpdates = { [weak self] in self?.send(.checkUpdates) }
+        editor.onInstallUpdate = { [weak self] endingSession in self?.send(.installUpdate(endingSession: endingSession)) }
         editor.onSetAgentSkill = { [weak self] in self?.setAgentSkill($0) }
         editor.watchedMusic = state.watchedMusic
         editor.anyAudioHold = state.anyAudioHold
@@ -386,15 +386,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     private func showSleepDiagnostics() {
         present(SleepDiagnosticsView(read: { [weak self] in await self?.readDiagnostics() ?? DiagnosticSnapshot(errors: ["appUnavailable"]) }), title: tr("Why Is My Mac Awake?"), window: &sleepDiagnosticsWindow, width: 600, height: 420, minWidth: 520)
     }
-    private func showUpdates(show: Bool = true) {
-        guard let state else { return }
-        let view = UpdatesView(snapshot: state.updates, canCheck: state.canCheckUpdates, canInstall: state.canInstallUpdates,
-                              sessionActive: state.updatesSessionActive,
-                              onCheck: { [weak self] in self?.send(.checkUpdates) },
-                              onInstall: { [weak self] endingSession in self?.send(.installUpdate(endingSession: endingSession)) })
-        present(view, title: tr("Updates"), window: &updatesWindow, width: 460, height: 200, minWidth: 360, minHeight: 120,
-                sizesToContent: true, show: show)
-    }
     /// Opens a window in front of every other app's windows, also when it was already open behind them.
     static func bringToFront(_ window: NSWindow) {
         NSApp.activate()
@@ -425,13 +416,12 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         window.contentView = nil
         if window === activityWindow { activityWindow = nil; activity = ActivitySnapshot(); historyInitiallySized = false }
         if window === onboardingWindow { onboardingWindow = nil }
-        if window === updatesWindow { updatesWindow = nil }
         if window === sleepDiagnosticsWindow { sleepDiagnosticsWindow = nil }
         visibilityChanged()
     }
     private func visibilityChanged() {
         send(.visibility(dashboard: popover?.isShown == true, settings: settingsWindow?.isVisible == true))
-        guard popover == nil, settingsWindow == nil, activityWindow == nil, onboardingWindow == nil, updatesWindow == nil, sleepDiagnosticsWindow == nil else { return }
+        guard popover == nil, settingsWindow == nil, activityWindow == nil, onboardingWindow == nil, sleepDiagnosticsWindow == nil else { return }
         // End the helper immediately; no settling timer substitutes for release.
         acceptingQuit = true; NSApp.terminate(nil)
     }
