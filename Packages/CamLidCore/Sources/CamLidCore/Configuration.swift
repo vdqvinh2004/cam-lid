@@ -93,7 +93,7 @@ public struct Configuration: Sendable, Codable, Equatable {
                                          allowed: "0...\(PolicyLimits.maxEnrolledAgents)")
         }
         if let categories = notificationCategories,
-           categories.count > 4 || Set(categories).count != categories.count {
+           categories.count > NotificationCategory.allCases.count || Set(categories).count != categories.count {
             throw ConfigError.invalidType(key: "notificationCategories")
         }
         if let lifetimeRules {
@@ -366,7 +366,7 @@ public struct ConfigPatch: Codable, Sendable, Equatable {
             self.adapterEnrollment = value
         }
         if let raw = jsonDictionary["notificationCategories"] {
-            guard let values = raw as? [String], values.count <= 4,
+            guard let values = raw as? [String], values.count <= NotificationCategory.allCases.count,
                   Set(values).count == values.count,
                   values.allSatisfy({ NotificationCategory(rawValue: $0) != nil }) else {
                 throw .invalidType(key: "notificationCategories")

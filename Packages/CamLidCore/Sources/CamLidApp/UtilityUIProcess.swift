@@ -39,6 +39,7 @@ struct UtilityUIState: Codable, Sendable {
     var watchedMusic: Set<MusicSource> = []
     var anyAudioHold = false
     var language: AppLanguage = .system
+    var phoneAlerts = PhoneAlertsStatus()
 }
 enum UtilityUICommand: Codable, Sendable {
     case show(UtilitySurface, UtilityUIState)
@@ -64,6 +65,8 @@ enum UtilityUIEvent: Codable, Sendable {
     case resume
     /// Spec 039: a `camlid://` URL macOS gave this process; the main process acts on it.
     case openURL(String)
+    /// Spec 036: a change to phone alerts from Settings.
+    case phoneAlerts(PhoneAlertsChange)
     case start, stop, activity, onboarding, updates, sleepDiagnostics, quit, restoreStatusFocus
     case notice(String)
     case editorState(dirty: Bool)

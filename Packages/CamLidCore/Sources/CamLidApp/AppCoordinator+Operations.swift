@@ -43,6 +43,7 @@ extension AppCoordinator {
         case "session sleep-delay": return sessionSleepDelayOperation(options)
         case "pause": return pauseOperation(options)
         case "open-url": return await openURLOperation(options)
+        case "alerts status", "alerts set", "alerts test", "alerts clear": return alertsOperation(spec.name, options)
         case "resume":
             if case .failure(let failure) = resumeSession() { return CLIReply.refused("resume", reason: failure.rawValue) }
             return CLIReply.done("resume", changed: true, ["state": session?.effectiveState.rawValue ?? "off"])

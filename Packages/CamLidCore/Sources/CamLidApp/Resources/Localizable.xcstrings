@@ -8621,6 +8621,636 @@
           }
         }
       }
+    },
+    "Early warnings": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo sớm"
+          }
+        }
+      }
+    },
+    "Phone alert not sent": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không gửi được cảnh báo tới điện thoại"
+          }
+        }
+      }
+    },
+    "Phone alerts turned on": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã bật cảnh báo trên điện thoại"
+          }
+        }
+      }
+    },
+    "Phone alerts turned off": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tắt cảnh báo trên điện thoại"
+          }
+        }
+      }
+    },
+    "Phone alert secrets removed": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã xoá khoá của cảnh báo điện thoại"
+          }
+        }
+      }
+    },
+    "Warning: Timed session ends in 10 minutes": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo: phiên Hẹn giờ kết thúc sau 10 phút"
+          }
+        }
+      }
+    },
+    "Warning: battery near the minimum": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo: pin gần mức tối thiểu"
+          }
+        }
+      }
+    },
+    "Warning: battery warm": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo: pin đang nóng"
+          }
+        }
+      }
+    },
+    "%@ finished its task.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ đã xong việc."
+          }
+        }
+      }
+    },
+    "%@ finished. The session ended; the Mac will sleep.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ đã xong. Phiên đã kết thúc; máy Mac sẽ ngủ."
+          }
+        }
+      }
+    },
+    "%@ reported a failure. Check Activity for details.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ báo lỗi. Xem Hoạt động để biết chi tiết."
+          }
+        }
+      }
+    },
+    "An agent finished its task.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một agent đã xong việc."
+          }
+        }
+      }
+    },
+    "An agent reported a failure. Check Activity for details.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một agent báo lỗi. Xem Hoạt động để biết chi tiết."
+          }
+        }
+      }
+    },
+    "Battery at %lld%%. The session stops at %lld%%; connect power to keep going.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin còn %lld%%. Phiên sẽ dừng ở %lld%%; cắm sạc để tiếp tục."
+          }
+        }
+      }
+    },
+    "Protection stopped: %@. The Mac sleeps as usual.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã dừng bảo vệ: %@. Máy Mac ngủ như bình thường."
+          }
+        }
+      }
+    },
+    "Recovery needs attention: %@. Check Activity before starting another session.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cần xử lý khôi phục: %@. Xem Hoạt động trước khi bắt đầu phiên khác."
+          }
+        }
+      }
+    },
+    "The Timed session ends in %lld minutes.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phiên Hẹn giờ kết thúc sau %lld phút."
+          }
+        }
+      }
+    },
+    "The battery is at %lld °C. With the lid closed, the session stops at 45 °C.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin đang ở %lld °C. Khi gập máy, phiên sẽ dừng ở 45 °C."
+          }
+        }
+      }
+    },
+    "Work finished. The session ended; the Mac will sleep.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Công việc đã xong. Phiên đã kết thúc; máy Mac sẽ ngủ."
+          }
+        }
+      }
+    },
+    "Battery %lld%%": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin %lld%%"
+          }
+        }
+      }
+    },
+    "CamLid: test alert": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CamLid: cảnh báo thử"
+          }
+        }
+      }
+    },
+    "Phone alerts from CamLid work.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo từ CamLid tới điện thoại đã hoạt động."
+          }
+        }
+      }
+    },
+    "Access token": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã truy cập"
+          }
+        }
+      }
+    },
+    "An HTTPS ntfy server. Press Return to save.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máy chủ ntfy dùng HTTPS. Nhấn Return để lưu."
+          }
+        }
+      }
+    },
+    "Ask Telegram once for the chat of the newest message to your bot.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hỏi Telegram một lần để lấy cuộc trò chuyện của tin nhắn mới nhất gửi tới bot."
+          }
+        }
+      }
+    },
+    "At most 20 alerts an hour. Try again later.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tối đa 20 cảnh báo mỗi giờ. Hãy thử lại sau."
+          }
+        }
+      }
+    },
+    "Bot token": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã bot"
+          }
+        }
+      }
+    },
+    "Chat ID found and saved.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tìm và lưu Chat ID."
+          }
+        }
+      }
+    },
+    "Chat ID": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat ID"
+          }
+        }
+      }
+    },
+    "Copy the topic, then subscribe to it in the ntfy app. Anyone with the topic can read the alerts.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sao chép topic rồi đăng ký nó trong ứng dụng ntfy. Ai có topic đều đọc được cảnh báo."
+          }
+        }
+      }
+    },
+    "Could not reach the service. Check the network.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không kết nối được dịch vụ. Hãy kiểm tra mạng."
+          }
+        }
+      }
+    },
+    "Find chat ID": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm Chat ID"
+          }
+        }
+      }
+    },
+    "Find": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm"
+          }
+        }
+      }
+    },
+    "From @BotFather": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lấy từ @BotFather"
+          }
+        }
+      }
+    },
+    "Last alert delivered.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã gửi cảnh báo gần nhất."
+          }
+        }
+      }
+    },
+    "New Topic": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic mới"
+          }
+        }
+      }
+    },
+    "No message found. Write to your bot in Telegram, then click Find again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có tin nhắn nào. Hãy nhắn cho bot trong Telegram rồi bấm Tìm lại."
+          }
+        }
+      }
+    },
+    "Not set": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa đặt"
+          }
+        }
+      }
+    },
+    "Off by default. CamLid sends the notification text and the battery percent over HTTPS to the service you choose, for the categories above, at most 20 an hour. The topic and tokens stay in the Keychain.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mặc định tắt. CamLid gửi nội dung thông báo và phần trăm pin qua HTTPS tới dịch vụ bạn chọn, cho các loại ở trên, tối đa 20 lần mỗi giờ. Topic và các mã được giữ trong Keychain."
+          }
+        }
+      }
+    },
+    "Only while the lid is closed or the screen is locked": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ khi gập máy hoặc màn hình đang khoá"
+          }
+        }
+      }
+    },
+    "Optional, for a protected server": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không bắt buộc, cho máy chủ có bảo vệ"
+          }
+        }
+      }
+    },
+    "Phone alerts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo trên điện thoại"
+          }
+        }
+      }
+    },
+    "Remove ": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xoá "
+          }
+        }
+      }
+    },
+    "Replace the topic. Subscribe to the new one on your phone.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thay topic. Hãy đăng ký topic mới trên điện thoại."
+          }
+        }
+      }
+    },
+    "Save the bot token and find the chat ID first.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy lưu mã bot và tìm Chat ID trước."
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã lưu"
+          }
+        }
+      }
+    },
+    "Send CamLid's notifications to the ntfy app on your phone. Turning it on makes a private topic.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi thông báo của CamLid tới ứng dụng ntfy trên điện thoại. Khi bật, CamLid tạo một topic riêng."
+          }
+        }
+      }
+    },
+    "Send CamLid's notifications to your Telegram chat with your bot.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi thông báo của CamLid tới cuộc trò chuyện Telegram qua bot của bạn."
+          }
+        }
+      }
+    },
+    "Send Telegram test alert": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cảnh báo thử qua Telegram"
+          }
+        }
+      }
+    },
+    "Send Test Alert": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cảnh báo thử"
+          }
+        }
+      }
+    },
+    "Send alerts with a Telegram bot": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cảnh báo qua bot Telegram"
+          }
+        }
+      }
+    },
+    "Send alerts with ntfy": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cảnh báo qua ntfy"
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máy chủ"
+          }
+        }
+      }
+    },
+    "Telegram chat ID": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat ID Telegram"
+          }
+        }
+      }
+    },
+    "That value is not valid. Check it and save again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giá trị không hợp lệ. Hãy kiểm tra rồi lưu lại."
+          }
+        }
+      }
+    },
+    "The Keychain refused the change. Unlock the login keychain, then retry.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain từ chối thay đổi. Hãy mở khoá keychain đăng nhập rồi thử lại."
+          }
+        }
+      }
+    },
+    "The service refused the alert (HTTP %@).": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dịch vụ từ chối cảnh báo (HTTP %@)."
+          }
+        }
+      }
+    },
+    "Topic": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic"
+          }
+        }
+      }
+    },
+    "Use an HTTPS server address with no path.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy dùng địa chỉ máy chủ HTTPS không có đường dẫn."
+          }
+        }
+      }
+    },
+    "While you are at the Mac, alerts show only on the Mac.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi bạn đang dùng máy Mac, cảnh báo chỉ hiện trên máy Mac."
+          }
+        }
+      }
+    },
+    "Write to your bot, then Find": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhắn cho bot, rồi bấm Tìm"
+          }
+        }
+      }
+    },
+    "ntfy server": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máy chủ ntfy"
+          }
+        }
+      }
     }
   }
 }

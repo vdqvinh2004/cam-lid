@@ -83,8 +83,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private let systemIdentity: () -> (model: String?, osBuild: String?)
     private static let untestedAcknowledgementKey = "CamLidUntestedClosedLidAcknowledgement"
     let outcomeNotifications: OutcomeNotifications
+    /// Spec 036: opt-in ntfy and Telegram alerts, fed by the notifications CamLid admits.
+    let phoneAlerts: PhoneAlerts
     private let permissions: AppPermissions
-    private var latestHealth: HealthSnapshot?
+    private(set) var latestHealth: HealthSnapshot?
     private var latestReason: String?
     /// Set by each policy evaluation: the last decision had unclear agent state, which the countdown reason line names.
     private var graceUnclear = false
@@ -104,6 +106,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     var sessionEndReason: String?
     /// Where the running session was started from (spec 039 FR-005).
     var sessionSource: SessionSource = .ui
+    /// Spec 036: the warnings each session has had.
+    var sessionWarnings = SessionWarnings()
+    /// The refusal of the last phone-alert change from Settings, shown under the section until the next change.
+    var phoneAlertsNotice: String?
     var lastTallySave = -Double.infinity
     private var sessionBatteryDeadline: Double?
     private var sessionTimerMinutes: Int?
@@ -180,7 +186,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var exactTaskEpoch: String?
     private var latestLifetimeState: LifetimePolicyState?
 
-    private var utilityUI: UtilityUIProcess?
+    private(set) var utilityUI: UtilityUIProcess?
     private var activityOutcome: String?
     /// Start time of the session the user agreed to end for an install (spec 026). Nil when there is no agreement.
     var agreedSessionStart: Double?
@@ -218,6 +224,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
          settingsWriter: (@Sendable (Data, URL) throws -> Void)? = nil,
          settingsInstaller: (@Sendable (URL, URL) throws -> Void)? = nil,
          outcomeNotifications: OutcomeNotifications? = nil, permissions: AppPermissions? = nil,
+         phoneAlerts: PhoneAlerts? = nil,
          healthReader: (() -> HealthSnapshot)? = nil,
          helperController: HelperController? = nil,
          holdTransportFactory: (() -> any PowerHoldTransport)? = nil,
@@ -242,6 +249,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         self.preferences = preferences
         self.agentSkillHome = locations.home
         self.outcomeNotifications = outcomeNotifications ?? OutcomeNotifications()
+        // Only an app bundle uses the Keychain; a QA copy has a service of its own, so it never sees the owner's secrets.
+        let secrets: SecretStore = Bundle.main.bundleURL.pathExtension == "app"
+            ? KeychainSecretStore(service: "com.camlid.CamLid.alerts" + (locations.qaRoot.map { ".qa." + $0.lastPathComponent } ?? ""))
+            : MemorySecretStore()
+        self.phoneAlerts = phoneAlerts ?? PhoneAlerts(preferences: preferences, secrets: secrets)
         self.permissions = permissions ?? AppPermissions()
         self.configURL = locations.settingsURL
         self.settingsInstaller = settingsInstaller ?? { source, destination in
@@ -375,6 +387,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             self.utilityUI?.send(.update(self.utilityUIState()))
         }
         Task { await outcomeNotifications.refresh() }
+        wirePhoneAlerts()
         menuBar.actions = self
         menuBar.onToggleDashboard = { [weak self] in self?.toggleDashboard() }
         menuBar.onOpenOptions = { [weak self] in self?.utilityUI?.send(.closeDashboard) }
@@ -1040,6 +1053,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 endIfResumeRefused()
             }
             observeSessionTally(health: health, badges: badges, now: now)
+            if session != nil { giveWarnings(active, health: health, now: now) }
         }
         driveHold(now: now)
         displayChoice.observe(sessionActive: session != nil, displaySleepAllowed: config.displaySleepAllowed)
@@ -1281,7 +1295,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if shouldShow { showUtility(.dashboard) } else { utilityUI?.send(.closeDashboard); menuBar.restoreFocusToStatusItem() }
     }
 
-    private func utilityUIState() -> UtilityUIState {
+    func utilityUIState() -> UtilityUIState {
         permissions.refresh()
         let anchor = menuBar.anchorButton
         let frame = anchor.flatMap { button in button.window?.convertToScreen(button.convert(button.bounds, to: nil)) } ?? .zero
@@ -1299,7 +1313,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             systemModel: systemIdentity().model ?? "unknown", systemBuild: systemIdentity().osBuild ?? "unknown",
             keepAwakeApps: helper.keepAwakeApps, capabilityText: closedLidCapabilityText,
             automaticUpdateChecks: updates.automaticChecks, agentSkillPath: agentSkill.installedPath,
-            watchedMusic: watchedMusicSources(), anyAudioHold: preferences.bool(forKey: Self.anyAudioKey), language: language)
+            watchedMusic: watchedMusicSources(), anyAudioHold: preferences.bool(forKey: Self.anyAudioKey), language: language,
+            phoneAlerts: phoneAlertsState())
     }
     private func showUtility(_ surface: UtilitySurface) {
         if surface == .settings { loginItem.refresh(); Task { await outcomeNotifications.refresh() } }
@@ -1386,6 +1401,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .setAutomaticUpdateChecks(let on): updates.setAutomaticChecks(on); refresh()
         case .setMusicSource(let source, let on): setMusicSource(source, on)
         case .setAnyAudioHold(let on): setAnyAudioHold(on)
+        case .phoneAlerts(let change):
+            if let refusal = changePhoneAlerts(change) { phoneAlertsNotice = refusal }
+            utilityUI?.send(.update(utilityUIState()))
         case .setLanguage(let choice): setLanguage(choice)
         case .agentSkill(let request):
             utilityUI?.send(.agentSkillResult(agentSkill.perform(request)))
@@ -1989,7 +2007,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                task.state == .failed || (task.state == .completed && session?.requestedMode != .auto) {
                 outcomeNotifications.emit(category: task.state == .failed ? .failure : .completion,
                     session: session?.id ?? "app", event: identity,
-                    reason: "terminalEvidence", now: now)
+                    reason: "terminalEvidence", now: now,
+                    message: task.state == .failed ? AlertText.taskFailed(provider: event.provider)
+                        : AlertText.taskFinished(provider: event.provider))
             }
         }
         refresh()
@@ -2486,8 +2506,27 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             : newState == .recoveryRequired ? .restoration
             : newState == .ready && reasons.contains("graceExpired") ? .completion : nil
         if let alertCategory {
+            let reason = reasons.first ?? "stateChanged"
+            let message = switch alertCategory {
+            case .safety: AlertText.safetyStop(reason: reason)
+            case .restoration: AlertText.recovery(reason: reason)
+            default: AlertText.sessionFinished(agents: sessionTally?.agents ?? [])
+            }
             outcomeNotifications.emit(category: alertCategory, session: session?.id ?? "app", event: transition.id.uuidString,
-                reason: reasons.first ?? "stateChanged", now: uptime())
+                reason: reason, now: uptime(), message: message)
+        }
+    }
+
+    /// Spec 036 D1: a warning is recorded in Activity and sent like any notification, once per session.
+    private func giveWarnings(_ active: ProtectionSession, health: HealthSnapshot, now: Double) {
+        let timed = active.requestedMode == .timed || active.requestedMode == .manual
+        let left = timed ? active.capDeadlineMonotonic.map { $0 - now } : nil
+        for warning in sessionWarnings.check(sessionID: active.id, timerMinutes: timed ? sessionTimerMinutes : nil, secondsLeft: left,
+                                             paused: active.paused, health: health, floorPercent: config.batteryFloorPercent) {
+            record(category: .stateTransition, newState: active.effectiveState, reasons: [warning.rawValue])
+            outcomeNotifications.emit(category: .warning, session: active.id, event: warning.rawValue, reason: warning.rawValue, now: now,
+                message: AlertText.warning(warning, health: health, floorPercent: config.batteryFloorPercent,
+                                           minutesLeft: left.map { Int(($0 / 60).rounded(.up)) }))
         }
     }
 }

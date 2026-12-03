@@ -93,6 +93,10 @@ public final class SettingsEditor: ObservableObject {
     }
     /// Spec 029: "Any audio" keeps an Auto session awake while any other app plays. Off by default.
     @Published public var anyAudioHold = false
+    /// Spec 036: phone alerts as the main process reports them (no tokens; the topic, to subscribe in the ntfy app).
+    @Published var phoneAlerts = PhoneAlertsStatus()
+    var onPhoneAlerts: ((PhoneAlertsChange) -> Void)?
+    func changePhoneAlerts(_ change: PhoneAlertsChange) { onPhoneAlerts?(change) }
     public var onSetAnyAudioHold: ((Bool) -> Void)?
     public func setAnyAudioHold(_ on: Bool) {
         anyAudioHold = on

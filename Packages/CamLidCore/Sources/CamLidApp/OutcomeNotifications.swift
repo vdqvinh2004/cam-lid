@@ -22,6 +22,7 @@ struct NotificationBudget {
 }
 @MainActor final class OutcomeNotifications {
     private var budget = NotificationBudget()
+    private var phoneBudget = NotificationBudget()
     private var requesting = false
     private(set) var permission = "notDetermined"
     /// What the Notifications setting shows. Where macOS cannot ask (outside an app bundle), it is always unavailable.
@@ -66,27 +67,29 @@ struct NotificationBudget {
         catch { permission = "unavailable" }
         onPermissionChanged?()
     }
-    func emit(category: NotificationCategory, session: String, event: String, reason: String, now: Double) {
-        guard supported, enabled.contains(category) else { return }
+    /// Called for every notification that passes the category and budget checks, whether or not macOS lets it show. Phone
+    /// alerts (spec 036) follow it, so the phone gets the same categories and the same text.
+    var onAdmitted: ((NotificationCategory, AlertText.Message) -> Void)?
+
+    /// `message` is built by `AlertText` from fixed templates, agent display names and reason labels only.
+    func emit(category: NotificationCategory, session: String, event: String, reason: String, now: Double, message: AlertText.Message) {
+        guard enabled.contains(category) else { return }
+        // The phone has its own budget: a Mac notification that macOS refuses must not use up the phone's.
+        if phoneBudget.admit(session: session, event: event, category: category, reason: reason, now: now) { onAdmitted?(category, message) }
+        guard supported else { return }
         Task { @MainActor in
             await refresh()
             guard enabled.contains(category), ["authorized", "provisional"].contains(permission),
                   budget.admit(session: session, event: event, category: category, reason: reason, now: now) else { return }
-            let content = Self.content(category: category)
-            let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+            let request = UNNotificationRequest(identifier: UUID().uuidString, content: Self.content(message), trigger: nil)
             try? await deliver(request)
         }
     }
-    static func content(category: NotificationCategory) -> UNMutableNotificationContent {
+
+    static func content(_ message: AlertText.Message) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = tr("CamLid: ") + category.title
-        // Fixed templates only: no raw reason, argv, process or history payload.
-        switch category {
-        case .completion: content.body = tr("Tracked work settled. Check Activity for the sleep outcome.")
-        case .failure: content.body = tr("Tracked work reported a failure. Check Activity for details.")
-        case .safety: content.body = tr("A safety condition stopped protection. Check Activity for details.")
-        case .restoration: content.body = tr("Recovery needs attention. Check Activity before starting another session.")
-        }
+        content.title = message.title
+        content.body = message.body
         content.sound = .default
         return content
     }

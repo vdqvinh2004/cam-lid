@@ -140,12 +140,23 @@ public enum Commands {
     public static func runWithRealIO(argv: [String], channel: (any IPCChannel)?, settingsURL: URL? = nil,
                                      mayChangeHelper: Bool = false) -> CLIResult {
         if argv.first == "run" { return CommandRun.execute(arguments: Array(argv.dropFirst()), channel: channel) }
-        let (parsed, options) = parse(argv: argv)
+        var (parsed, options) = parse(argv: argv)
         // No arguments at all print the listing, so an agent that runs `camlid` learns the interface from the reply.
         let name = argv.isEmpty ? "commands" : parsed
         if name == "commands" || name == "help" { return CommandCatalog.listing() }
         if let refusal = CommandCatalog.check(name, options) { return refusal }
         if name == "hold" { return CommandHold.execute(options: options, channel: channel) }
+        if name == "alerts set", let kind = options.flags["secret"] {
+            // Spec 036 FR-009: a secret comes from standard input, so it never lands in shell history or `ps`.
+            guard !kind.contains("=") else {
+                return CLIReply.refused(name, reason: "invalidSecret",
+                    hint: "Pass the secret on standard input, not on the command line: printf %s \"$TOKEN\" | camlid alerts set telegram on --secret token")
+            }
+            if isatty(STDIN_FILENO) == 1 { FileHandle.standardError.write(Data("Paste the \(kind), then press Return and Control-D.\n".utf8)) }
+            let value = String(decoding: StandardInputReader().readStdin() ?? Data(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty, value.utf8.count <= 256 else { return CLIReply.refused(name, reason: "invalidSecret") }
+            options.flags["secret"] = kind + "=" + value
+        }
         // Only the installed app changes the shared helper; a QA copy's tool never does (see `StateLocations`).
         if !mayChangeHelper, name.hasPrefix("helper"), name != "helper status" { return fail(2, command: name, reason: "qaCopy") }
         var context = CommandContext(

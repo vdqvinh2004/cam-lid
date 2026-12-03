@@ -127,8 +127,13 @@ public struct DiagnosticSnapshot: Codable, Equatable, Sendable {
 
 public enum NotificationCategory: String, Codable, CaseIterable, Sendable {
     case completion, failure, safety, restoration
+    /// Spec 036: before a stop, not after it (battery near the floor, Timed end near, battery warm).
+    case warning
     public var title: String {
-        switch self { case .completion: "Work finished"; case .failure: "Work failed"; case .safety: "Safety stops"; case .restoration: "Recovery problems" }
+        switch self {
+        case .completion: "Work finished"; case .failure: "Work failed"; case .safety: "Safety stops"
+        case .restoration: "Recovery problems"; case .warning: "Early warnings"
+        }
     }
 }
 

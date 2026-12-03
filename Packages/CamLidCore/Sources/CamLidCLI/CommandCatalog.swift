@@ -271,6 +271,23 @@ public enum CommandCatalog {
              refusals: ["urlInvalid", "urlUnknownAction", "urlInvalidParameter", "urlInvalidDuration", "urlDurationOverLimit",
                         "sessionAlreadyActive", "batteryEntryLow", "batteryUnknown", "notCharging", "applicationTerminating",
                         "appUnavailable"]),
+        spec("alerts status", "Show the phone alerts: ntfy and Telegram, on or off, whether each secret is set (never its value), and the last result.",
+             "camlid alerts status", results: ["ntfy", "telegram", "onlyWhileAway", "lastResult"], refusals: ["appUnavailable"]),
+        spec("alerts set", "Turn phone alerts on or off: ntfy, telegram, or away-only (send only while the lid is closed or the screen is locked). A secret (ntfy topic or token, Telegram token or chat-id) is read from standard input. Turning ntfy on makes a random topic if none is set; Settings shows it. --find-chat asks Telegram for the chat of the newest message to the bot; read `alerts status`, then run with on.",
+             "printf %s \"$SECRET\" | camlid alerts set <ntfy|telegram|away-only> <on|off> [--server https://…] [--secret topic|token|chat-id] [--find-chat]",
+             mutates: true, positionals: ["<channel>", "<on|off>"],
+             flags: [flag("server", "url", "ntfy only: an HTTPS server root. Default https://ntfy.sh."),
+                     flag("secret", "topic|token|chat-id", "Store the secret read from standard input, in the Keychain."),
+                     flag("find-chat", nil, "Telegram only: fill the chat ID from the newest message the bot received.")],
+             results: ["ntfy", "telegram", "onlyWhileAway", "lastResult"],
+             refusals: ["invalidOptions", "invalidServer", "invalidSecret", "alertsNotConfigured", "keychainUnavailable",
+                        "applicationTerminating", "appUnavailable"]),
+        spec("alerts test", "Send a test alert now. Returns at once; `alerts status` shows lastResult.", "camlid alerts test <ntfy|telegram>",
+             mutates: true, positionals: ["<channel>"], results: ["channel", "sending"],
+             refusals: ["invalidOptions", "alertsNotConfigured", "rateLimited", "applicationTerminating", "appUnavailable"]),
+        spec("alerts clear", "Turn a channel off and remove its secrets from the Keychain.", "camlid alerts clear <ntfy|telegram>",
+             mutates: true, positionals: ["<channel>"], results: ["ntfy", "telegram", "onlyWhileAway", "lastResult"],
+             refusals: ["invalidOptions", "keychainUnavailable", "applicationTerminating", "appUnavailable"]),
         spec("run", "Keep the Mac awake while one command runs. The exit code is the command's exit code.",
              "camlid run -- <command> [arguments]", mutates: true, refusals: ["appUnavailable"], passthrough: true),
     ]
@@ -279,7 +296,7 @@ public enum CommandCatalog {
     /// The commands the app runs through its `operate` request. Each name is one case of the app's switch, so a name here
     /// that the app did not handle would be refused as unknown, and the app's tests check that they all are handled.
     public static let operated: Set<String> = [
-        "session duration", "session sleep-delay", "pause", "resume", "open-url", "logs list", "logs delete", "music list", "music set", "audio-hold",
+        "session duration", "session sleep-delay", "pause", "resume", "open-url", "alerts status", "alerts set", "alerts test", "alerts clear", "logs list", "logs delete", "music list", "music set", "audio-hold",
         "language get", "language set", "skill status", "skill install", "skill remove", "update status", "update check",
         "update install", "update auto", "agents enable", "agents disable", "closed-lid acknowledge-untested",
         "notifications request", "welcome status", "welcome complete", "open", "login apply", "version",
