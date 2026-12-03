@@ -3,11 +3,16 @@ import Darwin
 
 public enum PMSetCommand: Sendable, Equatable {
     case inspect, enable, disable
+    /// Spec 038: the per-power-source settings, and the battery profile's Low Power Mode (exact values only).
+    case inspectCustom, batteryLowPowerOn, batteryLowPowerOff
     public var arguments: [String] {
         switch self {
         case .inspect: ["-g"]
         case .enable: ["-a", "disablesleep", "1"]
         case .disable: ["-a", "disablesleep", "0"]
+        case .inspectCustom: ["-g", "custom"]
+        case .batteryLowPowerOn: ["-b", "lowpowermode", "1"]
+        case .batteryLowPowerOff: ["-b", "lowpowermode", "0"]
         }
     }
 }
@@ -57,6 +62,42 @@ public final class PMSetBackend: SleepOverrideBackend {
             .filter { $0.first == "SleepDisabled" }
         guard rows.count == 1, rows[0].count == 2 else { throw PMSetFailure.invalidOutput }
         switch rows[0][1] {
+        case "0": return false
+        case "1": return true
+        default: throw PMSetFailure.invalidOutput
+        }
+    }
+}
+
+extension PMSetBackend: LowPowerBackend {
+    public func readBatteryLowPower() throws -> Bool {
+        let result = try execute(.inspectCustom)
+        guard result.status == 0 else { throw PMSetFailure.exit(result.status) }
+        return try Self.decodeBatteryLowPower(result.output)
+    }
+
+    public func setBatteryLowPower(_ on: Bool) throws {
+        let result = try execute(on ? .batteryLowPowerOn : .batteryLowPowerOff)
+        guard result.status == 0 else { throw PMSetFailure.exit(result.status) }
+    }
+
+    /// `lowpowermode` under `Battery Power:` in `pmset -g custom`. A Mac without the row (a desktop, an older
+    /// macOS) has no such setting, which is a failure, never "off".
+    public static func decodeBatteryLowPower(_ data: Data) throws -> Bool {
+        guard data.count <= 65_536, let text = String(data: data, encoding: .utf8),
+              !text.contains("\0") else { throw PMSetFailure.invalidOutput }
+        var inBattery = false
+        var values: [Substring] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            if let first = line.first, !first.isWhitespace { inBattery = line == "Battery Power:"; continue }
+            let row = line.split(whereSeparator: \.isWhitespace)
+            if inBattery, row.first == "lowpowermode" {
+                guard row.count == 2 else { throw PMSetFailure.invalidOutput }
+                values.append(row[1])
+            }
+        }
+        guard values.count == 1 else { throw PMSetFailure.invalidOutput }
+        switch values[0] {
         case "0": return false
         case "1": return true
         default: throw PMSetFailure.invalidOutput

@@ -47,6 +47,7 @@ public struct SettingsDraft: Sendable, Equatable {
     public var timerMinutes: Int?
     var defaultTimerMinutes: Int { timerMinutes ?? (mode == .manual ? 0 : runCapMinutes) }
     public var allowDisplaySleep: Bool?
+    public var lowPowerWhileClosed: Bool?
     public var cpuStopEnabled: Bool
     /// Free-text editing surface for adapterEnrollment; parsed on apply.
     public var adapterEnrollmentText: String
@@ -69,6 +70,7 @@ public struct SettingsDraft: Sendable, Equatable {
         runCapMinutes = configuration.runCapMinutes
         timerMinutes = configuration.timerMinutes
         allowDisplaySleep = configuration.allowDisplaySleep
+        lowPowerWhileClosed = configuration.lowPowerWhileClosed
         cpuStopEnabled = configuration.cpuStopEnabled
         adapterEnrollmentText = configuration.adapterEnrollment.joined(separator: "\n")
         orcaMetadataConsent = configuration.orcaMetadataConsent
@@ -131,6 +133,7 @@ public struct SettingsDraft: Sendable, Equatable {
         patch.runCapMinutes = runCapMinutes
         patch.timerMinutes = timerMinutes
         patch.allowDisplaySleep = allowDisplaySleep
+        patch.lowPowerWhileClosed = lowPowerWhileClosed
         patch.cpuStopEnabled = cpuStopEnabled
         patch.adapterEnrollment = parsedAdapters()
         patch.orcaMetadataConsent = orcaMetadataConsent
@@ -804,6 +807,11 @@ private struct SettingsSafetyPane: View {
             if editor.batteryAllowed {
                 SettingsNumberField(editor: editor, title: tr("Stop below battery level"), field: .batteryFloor, unit: "%")
                 SettingsNumberField(editor: editor, title: tr("Battery time limit"), field: .batteryCap, unit: "minutes")
+                Toggle(tr("Low Power Mode while closed on battery"),
+                       isOn: Binding(get: { editor.draft.lowPowerWhileClosed ?? true }, set: editor.setLowPowerWhileClosed))
+                    .accessibilityIdentifier("camlid.settings.lowPowerWhileClosed")
+                    .help(tr("While the lid is closed on battery, turn on Low Power Mode if it is off, and turn it off again when the lid opens, the charger is connected or the session ends. If you turned it on yourself, CamLid leaves it alone."))
+                SettingsFieldOutcome(editor: editor, key: "lowPowerWhileClosed")
             }
         } header: {
             Text(tr("Battery"))

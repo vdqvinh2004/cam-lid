@@ -110,6 +110,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     var sessionWarnings = SessionWarnings()
     /// The refusal of the last phone-alert change from Settings, shown under the section until the next change.
     var phoneAlertsNotice: String?
+    /// Spec 038: the helper's last Low Power Mode report, and the session already told its helper needs an update.
+    var helperLowPower: String?
+    var lowPowerUpdateNotedSession: String?
     var lastTallySave = -Double.infinity
     private var sessionBatteryDeadline: Double?
     private var sessionTimerMinutes: Int?
@@ -824,11 +827,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let transport = holdTransport ?? makeHoldTransport()
         holdTransport = transport
         Task { @MainActor [weak self] in
-            let reply = await transport.send(action)
+            let reply = await transport.send(action, lowPowerWhileClosed: self?.config.lowPowerWhileClosedEnabled ?? false)
             guard let self else { return }
             let finished = self.uptime()
             if let reply {
                 self.holdReconciler.received(reply, now: finished)
+                self.observeLowPower(reply)
                 if case .acquire(let seconds, _, _) = action, reply.accepted, var active = self.session,
                    seconds >= PowerHoldReconciler.maximumSessionSeconds {
                     // The helper's own four-hour maximum bounds the lease; the policy cap must not outlive it. A shorter
@@ -2063,6 +2067,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 "toolDiagnostic": NSNull()]
             updates.refreshSafety()
             object["batteryModeActive"] = session != nil && config.batteryModeAllowed && !config.chargingOnly && latestHealth?.powerSource == .battery
+            object["lowPowerByCamLid"] = helperLowPower == "on"
             object["agentSourceLimitations"] = ["observation": "externalOSMetadataAndReadOnlyOrcaMetadata", "setupRequired": false,
                 "providerConnections": config.orcaMetadataAllowed, "providerEventsAccepted": false,
                 "processScanCompleteAndFresh": uptime() - lastProcessSuccess <= 15,
@@ -2480,6 +2485,29 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     }
 
     // MARK: - History
+
+    /// Spec 038 FR-007: Activity says when CamLid turned Low Power Mode on or off, or found it changed by someone else.
+    /// A helper without the feature is named once per session while the setting is on (D5: reinstall to use it).
+    func observeLowPower(_ reply: HoldReply) {
+        guard let value = reply.lowPower else {
+            if config.lowPowerWhileClosedEnabled, reply.accepted, let id = session?.id, lowPowerUpdateNotedSession != id {
+                lowPowerUpdateNotedSession = id
+                record(category: .configuration, newState: sessionStateForRecord(), reasons: ["lowPowerNeedsHelperUpdate"])
+            }
+            return
+        }
+        let before = helperLowPower ?? "off"
+        helperLowPower = value
+        let reason: String? = switch value {
+        case "on": "lowPowerOn"
+        case "off" where before == "on": "lowPowerOff"
+        case "changedElsewhere": "lowPowerChangedElsewhere"
+        case "unavailable": "lowPowerUnavailable"
+        default: nil
+        }
+        guard value != before, let reason else { return }
+        record(category: .configuration, newState: sessionStateForRecord(), reasons: [reason])
+    }
 
     func record(category: ActivityCategory, newState: EffectiveState, reasons: [String],
                 summary: SessionSummary? = nil, sessionID: String? = nil) {

@@ -110,6 +110,12 @@ administrator password ([ADR 0001](docs/adr/0001-persistent-helper-and-strict-ex
   that the app renews every 10 seconds, and restores the setting when the lease lapses (app quit, crash or hang).
 - An independent recovery job runs every 15 seconds and restores the setting if the helper itself is gone.
 - A journal records what CamLid changed, so the setting is restored after a crash or restart.
+- **Low Power Mode while closed on battery** (Settings › Closed Lid › Battery, on by default; `camlid config set
+  lowPowerWhileClosed false` turns it off): while the lid is closed on battery, the helper turns on the battery
+  profile's Low Power Mode if it is off, and turns it off again when the lid opens, the charger is connected or the
+  session ends. If you had it on already, CamLid leaves it alone. It is journaled and restored like the sleep setting
+  ([ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md)); a helper installed before it keeps working
+  without it, and Activity says when a reinstall is needed.
 - **Strict (experimental)** blocks only lid-close sleep, through a kernel setting that a restart clears, and is
   offered only on Macs that passed its trials ([ADR 0003](docs/adr/0003-strict-mode-lid-only-on-the-persistent-helper.md),
   [spec 016](specs/016-strict-lid-only/spec.md)).
@@ -239,7 +245,8 @@ only while the lid is closed or the screen is locked. The topic and tokens stay 
   [ADR 0004](docs/adr/0004-distribution-through-github-releases.md),
   [ADR 0005](docs/adr/0005-stable-signing-certificate-for-the-helper-pin.md),
   [ADR 0006](docs/adr/0006-command-wrapper-amends-observer-only.md),
-  [ADR 0007](docs/adr/0007-opt-in-phone-alerts.md).
+  [ADR 0007](docs/adr/0007-opt-in-phone-alerts.md),
+  [ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md).
 - [Security policy](SECURITY.md) and [contributing](CONTRIBUTING.md); `scripts/release.sh` builds a release.
 - [Constitution](.specify/memory/constitution.md).
 

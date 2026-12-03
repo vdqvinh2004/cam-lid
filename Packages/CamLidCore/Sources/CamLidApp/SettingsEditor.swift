@@ -301,6 +301,7 @@ public final class SettingsEditor: ObservableObject {
         }
     }
     public func setAllowDisplaySleep(_ enabled: Bool) { draft.allowDisplaySleep = enabled; apply(key: "allowDisplaySleep") { _ in var p = ConfigPatch(); p.allowDisplaySleep = enabled; return p } }
+    public func setLowPowerWhileClosed(_ enabled: Bool) { draft.lowPowerWhileClosed = enabled; apply(key: "lowPowerWhileClosed") { _ in var p = ConfigPatch(); p.lowPowerWhileClosed = enabled; return p } }
     public func setCPUStop(_ enabled: Bool) { draft.cpuStopEnabled = enabled; apply(key: "cpuStopEnabled") { _ in var p = ConfigPatch(); p.cpuStopEnabled = enabled; return p } }
     public func setProvider(_ provider: String, enabled: Bool) {
         var selected = draft.parsedAdapters().filter { $0 != provider }; if enabled { selected.append(provider) }
@@ -338,6 +339,7 @@ public final class SettingsEditor: ObservableObject {
     private func value(_ config: Configuration, key: String) -> String {
         if key.hasPrefix("provider:") { return String(config.adapterEnrollment.contains(String(key.dropFirst(9)))) }
         if key == "allowDisplaySleep" { return String(config.displaySleepAllowed) }
+        if key == "lowPowerWhileClosed" { return String(config.lowPowerWhileClosedEnabled) }
         if key == "lifetimeRules" {
             let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
             return String(decoding: (try? encoder.encode(config.lifetimeRules ?? [])) ?? Data(), as: UTF8.self)
@@ -519,6 +521,7 @@ public final class SettingsEditor: ObservableObject {
         if pending.contains("powerMode") { draft.powerMode = oldDraft.powerMode }
         if pending.contains("notificationCategories") { draft.notificationCategories = oldDraft.notificationCategories }
         if pending.contains("cpuStopEnabled") { draft.cpuStopEnabled = oldDraft.cpuStopEnabled }
+        if pending.contains("lowPowerWhileClosed") { draft.lowPowerWhileClosed = oldDraft.lowPowerWhileClosed }
         for provider in AgentBadgeState.providers where pending.contains("provider:" + provider) {
             var selected = draft.parsedAdapters().filter { $0 != provider }
             if oldDraft.parsedAdapters().contains(provider) { selected.append(provider) }

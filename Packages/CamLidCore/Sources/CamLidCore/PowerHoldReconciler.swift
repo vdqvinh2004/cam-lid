@@ -6,9 +6,12 @@ public struct HoldReply: Equatable, Sendable {
     public let state: String
     public let reason: String
     public let token: UUID?
+    /// Spec 038: the helper's Low Power Mode report (`on`, `off`, `userOn`, `changedElsewhere`, `unavailable`); nil
+    /// from a helper without the feature.
+    public let lowPower: String?
 
-    public init(accepted: Bool, state: String, reason: String, token: UUID? = nil) {
-        self.accepted = accepted; self.state = state; self.reason = reason; self.token = token
+    public init(accepted: Bool, state: String, reason: String, token: UUID? = nil, lowPower: String? = nil) {
+        self.accepted = accepted; self.state = state; self.reason = reason; self.token = token; self.lowPower = lowPower
     }
 }
 
@@ -212,5 +215,11 @@ public struct PowerHoldReconciler: Sendable {
 /// Performs a `HoldAction` against the helper. `nil` means the call did not reach it.
 public protocol PowerHoldTransport: Sendable {
     func send(_ action: HoldAction) async -> HoldReply?
+    /// Spec 038: `lowPowerWhileClosed` rides on `acquire` and `renew`, so a changed setting reaches the current lease.
+    func send(_ action: HoldAction, lowPowerWhileClosed: Bool) async -> HoldReply?
     func close()
+}
+
+public extension PowerHoldTransport {
+    func send(_ action: HoldAction, lowPowerWhileClosed: Bool) async -> HoldReply? { await send(action) }
 }

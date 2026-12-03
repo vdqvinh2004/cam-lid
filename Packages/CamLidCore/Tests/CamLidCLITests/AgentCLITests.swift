@@ -102,7 +102,7 @@ struct AgentCLITests {
         #expect(fields["exitCodes"] != nil)
         let commands = try #require(fields["commands"] as? [[String: Any]])
         #expect(commands.contains { $0["name"] as? String == "start" })
-        #expect(CommandCatalog.settingKeys.count == 19)
+        #expect(CommandCatalog.settingKeys.count == 20)   // 20: lowPowerWhileClosed (spec 038)
     }
 
     @Test func everyAppOperationIsCatalogued() {

@@ -93,6 +93,10 @@ private struct Rig {
         let newer = HelperInstaller(paths: rig.paths, runner: rig.runner, isAdministrator: true, applyOwnership: false,
                                     bundledHelperVersion: 2)
         #expect(newer.status(appBundle: rig.app) == .needsHelperUpdate)
+        // Spec 038 D5: a helper older than the app's but not older than its minimum keeps working.
+        let compatible = HelperInstaller(paths: rig.paths, runner: rig.runner, isAdministrator: true, applyOwnership: false,
+                                         bundledHelperVersion: 3, minimumHelperVersion: 1)
+        #expect(compatible.status(appBundle: rig.app) == .installed(loaded: true))
         rig.runner.leaves["com.camlid.power-helper"] = String(repeating: "e", count: 40)
         #expect(rig.installer().status(appBundle: rig.app) == .helperIdentityMismatch)
     }
