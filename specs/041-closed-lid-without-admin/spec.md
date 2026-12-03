@@ -1,7 +1,7 @@
 # Feature Specification: Closed lid without an administrator password (research)
 
-**Status:** Draft 2026-12-02. Research approved by the owner on 2026-12-02 (competitor review item 20). No product
-change until the go/no-go in D5.
+**Status:** In progress. Research approved by the owner on 2026-12-02 (competitor review item 20). E7 and E8 ran on
+2026-12-03 ([research.md](research.md)); E5, E6 and D2 are still to run. No product change until the go/no-go in D5.
 
 ## Question
 
@@ -51,10 +51,15 @@ From [strict-lid-mechanism-2026-10-31](../../docs/research/strict-lid-mechanism-
 - **D5. Go/no-go.** Go only if E5–E7 show the bit is either kept, or its loss is detected and the session ends with a
   reason; recovery after an app kill is within 45 seconds; and E8 shows the Mac does not stay awake without limit. Any
   other result is recorded as no-go, as spec 019 T071 recorded its gate.
+- **D6. Result so far (2026-12-03).** E7: the Mac slept 28.3 s after the probe was killed. E8 (probe and agent killed
+  together): launchd restarted the agent, and the Mac slept after 26.6 s. With the agent switched off as well (E8b,
+  beyond D3), the Mac stayed awake until the bit was cleared by hand 5 minutes later: powerd treats the display as on
+  while the bit is set, and other apps' assertions block idle sleep. So D1 must also check the agent is enabled before
+  setting the bit and on every tick, and end the session if it is not. Go/no-go waits for E5 and E6.
 
 ## Deliverables
 
-- `docs/research/closed-lid-without-admin-2026-12.md`: method, D2 observations, E5–E8 tables, decision.
+- [research.md](research.md): method, D2 observations, E5–E8 tables, decision. It lives in this folder so git tracks it.
 - If go: a new product spec (not this one) and an ADR amending ADR 0001 and ADR 0003.
 
 ## Out of scope
