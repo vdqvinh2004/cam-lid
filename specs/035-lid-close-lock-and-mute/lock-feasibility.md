@@ -56,3 +56,13 @@ helper lease was verified, the Mac was on battery at 44%, and "Require password"
 **macOS does not lock when the lid closes while the Mac is kept awake, even with "Require password: immediately".** The
 lock code is therefore built (D2, D3). Standard mode was not tried: it keeps the Mac awake through the sleep setting
 rather than the lid bit, and neither path sends the "will sleep" message that triggers the lock.
+
+## The lock call on this Mac (2026-12-03, attended)
+
+A standalone program made the same call and read-back as `ScreenLock.lockNow` and `PhoneAlerts.screenLocked`, with the
+lid open and the owner present:
+
+- `SACLockScreenImmediate` returned 0.
+- The screen read locked (`CGSSessionScreenIsLocked`) 0.14 s after the call, well within the 2 s limit.
+
+What is still open for SC-002: the whole path with the lid closed, run by a release build that the helper accepts.
