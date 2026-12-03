@@ -1,8 +1,8 @@
 # Closed lid without an administrator password: experiments (spec 041)
 
-Run on the owner's Mac (Mac17,3, macOS 27.0.1, build 26A434) on 2026-12-03, attended, on AC. Settings: system sleep
-after 1 minute, display sleep after 30 minutes, no external display. The owner approved the lid-open dry run, E7 and E8
-for this session. E5, E6 and D2 were not approved this time and were not run.
+Run on the owner's Mac (Mac17,3, macOS 27.0.1, build 26A434) on 2026-12-03, attended. E7 and E8 ran on AC, E6 on battery. Settings:
+system sleep after 1 minute, display sleep after 30 minutes, no external display. The owner approved the lid-open dry
+run, E7, E8 and then E6. E5 and D2 were not approved and were not run.
 
 ## Method (T001)
 
@@ -53,6 +53,24 @@ the October research).
 E8b is wider than D3's E8, which kills the app and the agent together (E8a). It is the case where the user switches the
 agent off in Login Items while a hold is running, and then the app dies before it notices.
 
+## E6: closed-lid hold on battery (partial: 22 min 37 s of the 30)
+
+A hold with the agent running. The lid closed at 15:16:25 with the charger removed. A runner logged every 30 seconds
+and would have ended the hold at 45 °C. The owner opened the lid at 15:39:02, before the 30 minutes.
+
+| Measure | Result |
+|---|---|
+| Time closed on battery | 22 min 37 s (1,357 s) |
+| Sleeps, dark wakes | none (`pmset -g log`, powerd) |
+| Bit lost by powerd | no: the hold ran every 30 s throughout, and powerd logged no clamshell sleep until the lid opened |
+| Battery charge | 90% at the start and at the end (about 0.7 A drawn at the end) |
+| Battery temperature (SMC `TB0T`–`TB2T`, hottest) | 31.6 °C at the start, 32.0 °C at most, 30.8 °C at the end |
+| End | the runner saw the lid open and ended the hold (SIGTERM cleared the bit) |
+
+On battery, nothing in powerd cleared the bit or slept the Mac in those 22 minutes, and the Mac stayed cool. The
+owner accepted this as E6 on 2026-12-03 and did not want the remaining 7 minutes run. A hold ending by itself with
+the lid closed on battery was not seen.
+
 ## What this means for D1
 
 - The app must check that its agent is enabled (`SMAppService.agent` status) before it sets the bit and on every tick
@@ -65,15 +83,14 @@ agent off in Login Items while a hold is running, and then the app dies before i
 
 - **E5** (display connect and remove; dark wake, then full wake): there is no external display, and it was not
   approved this time. It is the open risk named in October: powerd may clear the bit by itself.
-- **E6** (a 30-minute hold on battery): not approved this time.
 - **D2** (observing Clamshell from outside): not approved this time.
 
 ## Go/no-go (D5): not decided
 
 | D5 condition | Result |
 |---|---|
-| E5–E7: the bit is kept, or its loss is detected and the session ends with a reason | E7 only. **E5 and E6 not run.** |
+| E5–E7: the bit is kept, or its loss is detected and the session ends with a reason | E7 met. E6: kept for 22 min 37 s on battery, accepted by the owner. **E5 not run.** |
 | Recovery after an app kill within 45 seconds | **Met:** 28.3 s (E7), 26.6 s (E8a). |
 | E8: the Mac does not stay awake without limit | **Met for E8 as written** (E8a: 26.6 s). **Not met** when the agent is switched off (E8b), which the app must guard as above. |
 
-Nothing found so far rules the design out. It cannot be called go until E5 and E6 have run.
+Nothing found so far rules the design out. It cannot be called go until E5 has run.

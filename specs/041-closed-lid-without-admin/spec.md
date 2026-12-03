@@ -1,7 +1,7 @@
 # Feature Specification: Closed lid without an administrator password (research)
 
-**Status:** In progress. Research approved by the owner on 2026-12-02 (competitor review item 20). E7 and E8 ran on
-2026-12-03 ([research.md](research.md)); E5, E6 and D2 are still to run. No product change until the go/no-go in D5.
+**Status:** In progress. Research approved by the owner on 2026-12-02 (competitor review item 20). E7, E8 and a partial E6 ran
+on 2026-12-03 ([research.md](research.md)); E5 and D2 are still to run. No product change until the go/no-go in D5.
 
 ## Question
 
@@ -55,7 +55,8 @@ From [strict-lid-mechanism-2026-10-31](../../docs/research/strict-lid-mechanism-
   together): launchd restarted the agent, and the Mac slept after 26.6 s. With the agent switched off as well (E8b,
   beyond D3), the Mac stayed awake until the bit was cleared by hand 5 minutes later: powerd treats the display as on
   while the bit is set, and other apps' assertions block idle sleep. So D1 must also check the agent is enabled before
-  setting the bit and on every tick, and end the session if it is not. Go/no-go waits for E5 and E6.
+  setting the bit and on every tick, and end the session if it is not. E6 on battery: the bit held for 22 min 37 s
+  with no sleep and the battery at 32 °C or less; the owner accepted this without the last 7 minutes. Go/no-go waits for E5.
 
 ## Deliverables
 
