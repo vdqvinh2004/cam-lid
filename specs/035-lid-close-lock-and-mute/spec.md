@@ -1,6 +1,6 @@
 # Feature Specification: Lock and optional mute when the lid closes during a closed-lid session
 
-**Status:** Mute implemented 2026-12-03. The lock waits on the attended check T001 (D1). From the competitor review of
+**Status:** Implemented 2026-12-03. The lock still needs its attended check (SC-002). From the competitor review of
 2026-12-02 (items 4 and 13). Lock decided by the owner on 2026-12-02: always lock, with no setting to turn it off.
 
 ## Goal
@@ -32,6 +32,8 @@ play sound from its own speakers while closed.
   **So far (2026-12-03, [lock-feasibility.md](lock-feasibility.md)):** "Require password" is set to immediately. Every
   lid close in the 13 days of system log was followed by sleep, and each one locked together with the sleep. No lid
   close kept the Mac awake, so the question stays open until the attended trial.
+  **T001 (2026-12-03, Strict):** the lid stayed closed for 6.6 minutes with the Mac awake. Nothing was locked, and the
+  lid opened to the desktop. The lock code is needed.
 - **D2. Lock (owner decision).** If D1 finds the Mac can open unlocked, CamLid locks the screen as soon as it sees the
   lid closed during a closed-lid session. There is no setting. Settings › Closed Lid says so in one line.
 - **D3. Lock mechanism.** Chosen by T002: `SACLockScreenImmediate`, with the screen-locked read-back
@@ -61,6 +63,18 @@ play sound from its own speakers while closed.
 - **SC-003** Mute: music playing on built-in speakers stops being audible on close and is audible again on open; with
   headphones connected nothing changes; a mute the user set stays. Attended.
 - **SC-004** Unit tests for the ownership rule (unmute only what CamLid muted) and the external-display exclusion.
+
+## As built (2026-12-03, lock)
+
+- `AppCoordinator.driveLidLock` runs on each refresh (every second during a session).
+- On the first refresh with the lid closed while the helper holds a session's lease, it calls `SACLockScreenImmediate`
+  (`ScreenLock.lockNow`), unless the screen already reads locked. This happens once per closing.
+- The screen must read locked (`CGSSessionScreenIsLocked`) within 2 seconds.
+  - If it does, Activity records `lidCloseLocked`.
+  - If not, the session stops as a safety stop (`lidLockFailed`, "The screen couldn’t be locked with the lid closed").
+    The Mac then sleeps, and sleep locks it.
+- Settings › Closed Lid says "When the lid closes, CamLid locks the screen." There is no setting.
+- `camlid status` gives `lidClose.locks` and `lidClose.lockFailed`.
 
 ## As built (2026-12-03, mute)
 

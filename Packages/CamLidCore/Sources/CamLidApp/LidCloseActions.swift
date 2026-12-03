@@ -1,6 +1,29 @@
 import CoreAudio
 import CoreGraphics
+import Darwin
 import Foundation
+
+/// Spec 035 D2–D3: lock the screen when the lid closes during a session that keeps the Mac awake. macOS does not
+/// (checked 2026-12-03, lock-feasibility.md). Injected so tests use a fake.
+struct LidLock {
+    var lock: () -> Void
+    var isLocked: () -> Bool
+    /// The screen must read locked this soon after the call, or the session stops and the Mac sleeps (which locks).
+    static let verifySeconds = 2.0
+
+    static var live: LidLock { LidLock(lock: ScreenLock.lockNow, isLocked: PhoneAlerts.screenLocked) }
+}
+
+enum ScreenLock {
+    /// `SACLockScreenImmediate` in the private login.framework, the call behind the Apple menu's Lock Screen. Its return
+    /// value is not documented, so success is judged only by the screen reading locked afterwards.
+    static func lockNow() {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
+              let symbol = dlsym(handle, "SACLockScreenImmediate") else { return }
+        typealias Function = @convention(c) () -> Int32
+        _ = unsafeBitCast(symbol, to: Function.self)()
+    }
+}
 
 /// Spec 035 D4: mute the built-in speakers while the lid is closed during a closed-lid session, and unmute only what
 /// CamLid muted. Ownership is kept in preferences, so an unmute after a crash happens at the next launch.

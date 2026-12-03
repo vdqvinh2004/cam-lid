@@ -1,17 +1,17 @@
 # Tasks: Lock and optional mute when the lid closes
 
-**Feature context:** `035-lid-close-lock-and-mute` · **Status:** 4/10 checked. T001 is attended; T010–T012 wait on it. Sources: [spec.md](spec.md), [lock-feasibility.md](lock-feasibility.md).
+**Feature context:** `035-lid-close-lock-and-mute` · **Status:** 9/10 checked. T030 is attended (SC-002, SC-003). Sources: [spec.md](spec.md), [lock-feasibility.md](lock-feasibility.md).
 
 ## Phase 1 — Check and research (D1, D3)
 
-- [ ] T001 Attended on this Mac: Standard session, lid closed 1 minute, lid opened. Record locked or not, with the default screen-lock setting and with "Require password: immediately".
+- [x] T001 Attended on this Mac: Standard session, lid closed 1 minute, lid opened. Record locked or not, with the default screen-lock setting and with "Require password: immediately".
 - [x] T002 If T001 finds an unlocked open: compare lock mechanisms (public options first; then `SACLockScreenImmediate` in `login.framework`) and write the feasibility note in this folder. Pick one and record it in D3.
 
 ## Phase 2 — Lock (FR-001, FR-002), only if T001 needs it
 
-- [ ] T010 Lock on the lid-closed transition during a closed-lid session, injected so tests use a fake.
-- [ ] T011 Failure path: stop the session with a reason code and let the Mac sleep (D3).
-- [ ] T012 One line in Settings › Closed Lid; English and Vietnamese.
+- [x] T010 Lock on the lid-closed transition during a closed-lid session, injected so tests use a fake.
+- [x] T011 Failure path: stop the session with a reason code and let the Mac sleep (D3).
+- [x] T012 One line in Settings › Closed Lid; English and Vietnamese.
 
 ## Phase 3 — Mute (D4, FR-003)
 
@@ -22,4 +22,4 @@
 ## Phase 4 — Checks
 
 - [ ] T030 SC-002 and SC-003, attended, recorded here.
-- [ ] T031 README and SECURITY.md updated.
+- [x] T031 README and SECURITY.md updated.

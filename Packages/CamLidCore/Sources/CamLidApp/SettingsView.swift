@@ -685,6 +685,12 @@ private struct SettingsClosedLidSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if editor.draft.closedLidOptIn {
+                // Spec 035 D2: always on, with no setting.
+                Label(tr("When the lid closes, CamLid locks the screen."), systemImage: "lock")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             SettingsFieldOutcome(editor: editor, key: "closedLidOptIn")
             VStack(alignment: .leading, spacing: 4) {
                 Picker(tr("Mode"), selection: Binding(get: { editor.draft.powerMode }, set: editor.setPowerMode)) {

@@ -3,7 +3,8 @@ import Testing
 import CamLidCore
 @testable import CamLidApp
 
-/// Spec 035 SC-004: CamLid unmutes only what it muted, and never mutes with an external display or headphones.
+/// Spec 035 SC-004: CamLid unmutes only what it muted, and never mutes with an external display or headphones. The lock
+/// on lid close is checked here too.
 @Suite("Lid mute", .serialized)
 struct LidMuteTests {
     private let speakers = LidMute.Output(uid: "BuiltInSpeakerDevice", builtInSpeaker: true, muted: false)
@@ -65,6 +66,48 @@ struct LidMuteTests {
         app.driveLidMute(closedAwake: false)
         #expect(!muted && fixture.preferences.string(forKey: LidMute.ownedKey) == nil)
         #expect(writes == [true, false, false])
+    }
+
+    /// Spec 035 D2–D3: one lock per closing, checked by read-back; a lock that does not take stops the session.
+    @Test @MainActor func theLidLocksOncePerClosingAndAFailedLockStopsTheSession() async throws {
+        let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let app = fixture.makeCoordinator()
+        var locked = false
+        var calls = 0
+        var takes = true
+        app.lidLock = LidLock(lock: { calls += 1; if takes { locked = true } }, isLocked: { locked })
+        app.driveLidLock(closedAwake: true, now: 0)                               // no session: nothing
+        #expect(calls == 0)
+        var patch = ConfigPatch(); patch.mode = .timed
+        guard case .saved = app.applySettingsPatch(patch, expectedRevision: 1) else { Issue.record("not saved"); return }
+        await app.startPreviewSession()
+        #expect(app.session != nil)
+
+        app.driveLidLock(closedAwake: true, now: 10)
+        app.driveLidLock(closedAwake: true, now: 11)
+        app.driveLidLock(closedAwake: true, now: 12)
+        #expect(calls == 1 && app.lidLockStopReasons.isEmpty)
+
+        locked = false                                                            // opened and unlocked
+        app.driveLidLock(closedAwake: false, now: 20)
+        locked = true                                                             // locked already when it closes
+        app.driveLidLock(closedAwake: true, now: 30)
+        #expect(calls == 1)
+
+        locked = false
+        takes = false
+        app.driveLidLock(closedAwake: false, now: 40)
+        app.driveLidLock(closedAwake: true, now: 50)
+        app.driveLidLock(closedAwake: true, now: 50 + LidLock.verifySeconds - 0.5)
+        #expect(calls == 2 && app.lidLockStopReasons.isEmpty)
+        app.driveLidLock(closedAwake: true, now: 50 + LidLock.verifySeconds)
+        #expect(app.lidLockStopReasons == ["lidLockFailed"])
+        app.refresh()
+        #expect(app.session?.effectiveState == .safetyStopped)
+        #expect(app.session?.stopReasons.contains("lidLockFailed") == true)
+        #expect(AppCoordinator.safetyLabel("lidLockFailed") != nil)
+        let reasons = (await app.history.transitions() ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lidClose") }
+        #expect(reasons == ["lidCloseLocked"])
     }
 
     @Test func muteOnLidCloseIsOffByDefaultAndStrictlyTyped() throws {

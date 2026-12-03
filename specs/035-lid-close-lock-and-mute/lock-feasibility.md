@@ -43,3 +43,16 @@ write this note.
   a reason code and the Mac sleeps. Sleep locks through the path the log shows above. This is D3.
 
 The lock code is built only if T001 finds the Mac opening unlocked (D1).
+
+## T001 result (2026-12-03, attended)
+
+The trial ran on CamLid 0.5.2 as installed, with a timed closed-lid session in Strict mode (the owner's saved mode). The
+helper lease was verified, the Mac was on battery at 44%, and "Require password" was set to immediately.
+
+- The lid closed at 13:18:13 and opened at 13:24:49. The Mac did not sleep.
+- `loginwindow` logged no lock request in that time.
+- The owner opened the lid to the desktop with no password prompt.
+
+**macOS does not lock when the lid closes while the Mac is kept awake, even with "Require password: immediately".** The
+lock code is therefore built (D2, D3). Standard mode was not tried: it keeps the Mac awake through the sleep setting
+rather than the lid bit, and neither path sends the "will sleep" message that triggers the lock.

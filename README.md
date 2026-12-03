@@ -123,6 +123,10 @@ administrator password ([ADR 0001](docs/adr/0001-persistent-helper-and-strict-ex
   session ends. If you had it on already, CamLid leaves it alone. It is journaled and restored like the sleep setting
   ([ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md)); a helper installed before it keeps working
   without it, and Activity says when a reinstall is needed.
+- **Lock when the lid closes:** during a session that keeps the Mac awake with the lid closed, CamLid locks the screen
+  as the lid closes. macOS does not do this by itself while the Mac stays awake (checked on 2026-12-03). If the
+  screen does not lock within 2 seconds, the session stops and the Mac sleeps, which locks it. There is no setting
+  ([spec 035](specs/035-lid-close-lock-and-mute/lock-feasibility.md)).
 - **Mute speakers when the lid closes** (Settings › Closed Lid, off by default; `camlid config set muteOnLidClose
   true`): while the lid is closed during a session, CamLid mutes the built-in speakers. It does not mute while an
   external display is connected or sound goes to headphones. When the lid opens or the session ends, it unmutes them
