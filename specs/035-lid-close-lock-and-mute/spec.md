@@ -1,7 +1,7 @@
 # Feature Specification: Lock and optional mute when the lid closes during a closed-lid session
 
-**Status:** Draft 2026-12-02. From the competitor review of 2026-12-02 (items 4 and 13). Lock decided by the owner on
-2026-12-02: always lock, with no setting to turn it off. Not implemented.
+**Status:** Mute implemented 2026-12-03. The lock waits on the attended check T001 (D1). From the competitor review of
+2026-12-02 (items 4 and 13). Lock decided by the owner on 2026-12-02: always lock, with no setting to turn it off.
 
 ## Goal
 
@@ -29,9 +29,13 @@ play sound from its own speakers while closed.
 - **D1. Check first.** Record on this Mac whether the session is locked when the lid is opened after a closed-lid
   session, with the default screen-lock setting and with "Require password: immediately". If macOS always locks, the
   lock part of this spec only records that and adds no code.
+  **So far (2026-12-03, [lock-feasibility.md](lock-feasibility.md)):** "Require password" is set to immediately. Every
+  lid close in the 13 days of system log was followed by sleep, and each one locked together with the sleep. No lid
+  close kept the Mac awake, so the question stays open until the attended trial.
 - **D2. Lock (owner decision).** If D1 finds the Mac can open unlocked, CamLid locks the screen as soon as it sees the
   lid closed during a closed-lid session. There is no setting. Settings › Closed Lid says so in one line.
-- **D3. Lock mechanism.** Chosen by T002. Public API first. A private call such as `SACLockScreenImmediate` needs the
+- **D3. Lock mechanism.** Chosen by T002: `SACLockScreenImmediate`, with the screen-locked read-back
+  ([lock-feasibility.md](lock-feasibility.md)). Public API first. A private call such as `SACLockScreenImmediate` needs the
   feasibility note that the constitution requires for undocumented mechanisms, and an unsupported-state path: if the
   lock call fails or is missing, the closed-lid session stops and the Mac sleeps, which locks through the normal path.
 - **D4. Mute.** "Mute speakers when the lid closes" in Settings › Closed Lid, off by default. It mutes the default
@@ -57,6 +61,19 @@ play sound from its own speakers while closed.
 - **SC-003** Mute: music playing on built-in speakers stops being audible on close and is audible again on open; with
   headphones connected nothing changes; a mute the user set stays. Attended.
 - **SC-004** Unit tests for the ownership rule (unmute only what CamLid muted) and the external-display exclusion.
+
+## As built (2026-12-03, mute)
+
+- `LidMute.decide` and `AudioOutputMute` (CoreAudio).
+- The output must be the built-in device with transport `bltn` and data source `ispk`, so headphones on the jack are
+  never muted.
+- An unreadable display list counts as an external display, so it never mutes.
+- The device UID is written to preferences (`lidMuteOwnedDevice`) before muting, so a crash is put right at the next
+  launch.
+- It mutes once per closing and is not retried after a failure.
+- It unmutes on open, at the end of the session, or when the setting goes off, only if the device is still muted.
+- Activity records `lidCloseMuted`, `lidOpenUnmuted`, `lidMuteFailed` and `lidUnmuteFailed`.
+- `camlid status` shows `lidClose.muteEnabled` and `lidClose.muted`.
 
 ## Out of scope
 

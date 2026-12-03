@@ -182,6 +182,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private var activityMemory: [String: AgentActivityMemory] = [:]
     /// Spec 037 FR-005: which signal last decided "working" for each provider (cpu, gpu, files, ui).
     private(set) var activitySignals: [String: String] = [:]
+    /// Spec 035: the lid mute's CoreAudio access (a fake in tests), and whether this closing was already decided.
+    var lidAudio = LidAudio.live
+    private var lidMuteTriedThisClosing = false
     private let sampleActivityNow: @Sendable (_ reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double)
     private var installationSnapshot: AgentInstallationSnapshot?
     /// Installed CLIs and apps change rarely, so they are checked at most every five minutes, not on every process scan.
@@ -1062,6 +1065,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             if session != nil { giveWarnings(active, health: health, now: now) }
         }
         driveHold(now: now)
+        driveLidMute(closedAwake: health.lidState == .closed && session != nil && holdReconciler.status == .held)
         displayChoice.observe(sessionActive: session != nil, displaySleepAllowed: config.displaySleepAllowed)
         keepAwake.reconcile(wanted: keepAwakeDesired, now: now)
         displayAwake.reconcile(wanted: keepAwakeDesired && displayChoice.keepsDisplayOn, now: now)
@@ -2529,6 +2533,39 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
         guard value != before, let reason else { return }
         record(category: .configuration, newState: sessionStateForRecord(), reasons: [reason])
+    }
+
+    /// Spec 035 D4: mutes the built-in speakers once per closing while the setting is on, and unmutes them when the lid
+    /// opens, the session ends or the setting goes off, only if CamLid muted them and they are still muted. The device is
+    /// journaled before it is muted, so a crash is put right at the next launch.
+    func driveLidMute(closedAwake: Bool) {
+        if !closedAwake { lidMuteTriedThisClosing = false }
+        let owned = preferences.string(forKey: LidMute.ownedKey)
+        let enabled = config.muteOnLidCloseEnabled
+        guard owned != nil || (enabled && closedAwake && !lidMuteTriedThisClosing) else { return }
+        let action = LidMute.decide(enabled: enabled, closedAwake: closedAwake,
+                                    externalDisplay: owned == nil ? lidAudio.externalDisplay() : nil,
+                                    output: owned == nil ? lidAudio.output() : nil,
+                                    owned: owned, ownedStillMuted: owned.flatMap(lidAudio.isMuted))
+        switch action {
+        case .none:
+            lidMuteTriedThisClosing = owned == nil && closedAwake
+        case .mute(let uid):
+            lidMuteTriedThisClosing = true
+            preferences.set(uid, forKey: LidMute.ownedKey)
+            if lidAudio.setMuted(uid, true) {
+                record(category: .configuration, newState: sessionStateForRecord(), reasons: ["lidCloseMuted"])
+            } else {
+                preferences.removeObject(forKey: LidMute.ownedKey)
+                record(category: .configuration, newState: sessionStateForRecord(), reasons: ["lidMuteFailed"])
+            }
+        case .unmute(let uid):
+            preferences.removeObject(forKey: LidMute.ownedKey)
+            record(category: .configuration, newState: sessionStateForRecord(),
+                   reasons: [lidAudio.setMuted(uid, false) ? "lidOpenUnmuted" : "lidUnmuteFailed"])
+        case .release:
+            preferences.removeObject(forKey: LidMute.ownedKey)
+        }
     }
 
     func record(category: ActivityCategory, newState: EffectiveState, reasons: [String],

@@ -48,6 +48,7 @@ public struct SettingsDraft: Sendable, Equatable {
     var defaultTimerMinutes: Int { timerMinutes ?? (mode == .manual ? 0 : runCapMinutes) }
     public var allowDisplaySleep: Bool?
     public var lowPowerWhileClosed: Bool?
+    public var muteOnLidClose: Bool?
     public var cpuStopEnabled: Bool
     /// Free-text editing surface for adapterEnrollment; parsed on apply.
     public var adapterEnrollmentText: String
@@ -71,6 +72,7 @@ public struct SettingsDraft: Sendable, Equatable {
         timerMinutes = configuration.timerMinutes
         allowDisplaySleep = configuration.allowDisplaySleep
         lowPowerWhileClosed = configuration.lowPowerWhileClosed
+        muteOnLidClose = configuration.muteOnLidClose
         cpuStopEnabled = configuration.cpuStopEnabled
         adapterEnrollmentText = configuration.adapterEnrollment.joined(separator: "\n")
         orcaMetadataConsent = configuration.orcaMetadataConsent
@@ -134,6 +136,7 @@ public struct SettingsDraft: Sendable, Equatable {
         patch.timerMinutes = timerMinutes
         patch.allowDisplaySleep = allowDisplaySleep
         patch.lowPowerWhileClosed = lowPowerWhileClosed
+        patch.muteOnLidClose = muteOnLidClose
         patch.cpuStopEnabled = cpuStopEnabled
         patch.adapterEnrollment = parsedAdapters()
         patch.orcaMetadataConsent = orcaMetadataConsent
@@ -697,6 +700,13 @@ private struct SettingsClosedLidSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             SettingsFieldOutcome(editor: editor, key: "powerMode")
+            if editor.draft.closedLidOptIn {
+                Toggle(tr("Mute speakers when the lid closes"),
+                       isOn: Binding(get: { editor.draft.muteOnLidClose ?? false }, set: editor.setMuteOnLidClose))
+                    .accessibilityIdentifier("camlid.settings.closedLid.muteOnLidClose")
+                    .help(tr("While the lid is closed during a session, mute the built-in speakers. Not while an external display is connected or sound goes to headphones. When the lid opens, CamLid unmutes them only if it muted them."))
+                SettingsFieldOutcome(editor: editor, key: "muteOnLidClose")
+            }
             if editor.draft.powerMode == .standard, !editor.closedLidPermit.hasPrefix("qualified:") {
                 Toggle(tr("Allow on this untested Mac"), isOn: Binding(
                     get: { editor.closedLidPermit == "untestedAcknowledged" },

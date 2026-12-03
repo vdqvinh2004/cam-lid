@@ -38,7 +38,7 @@ public enum CommandCatalog {
     public static let settingKeys: Set<String> = [
         "mode", "closedLidOptIn", "completionDelayMinutes", "waitRetentionMinutes", "batteryFloorPercent", "chargingOnly",
         "batteryModeAllowed", "batteryEntryPercent", "batteryCapMinutes", "runCapMinutes", "timerMinutes", "allowDisplaySleep",
-        "lowPowerWhileClosed", "cpuStopEnabled", "adapterEnrollment", "orcaMetadataConsent", "notificationCategories", "lifetimeRules",
+        "lowPowerWhileClosed", "muteOnLidClose", "cpuStopEnabled", "adapterEnrollment", "orcaMetadataConsent", "notificationCategories", "lifetimeRules",
         "launchAtLogin", "powerMode",
     ]
 

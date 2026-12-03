@@ -123,6 +123,11 @@ administrator password ([ADR 0001](docs/adr/0001-persistent-helper-and-strict-ex
   session ends. If you had it on already, CamLid leaves it alone. It is journaled and restored like the sleep setting
   ([ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md)); a helper installed before it keeps working
   without it, and Activity says when a reinstall is needed.
+- **Mute speakers when the lid closes** (Settings › Closed Lid, off by default; `camlid config set muteOnLidClose
+  true`): while the lid is closed during a session, CamLid mutes the built-in speakers. It does not mute while an
+  external display is connected or sound goes to headphones. When the lid opens or the session ends, it unmutes them
+  only if it muted them and they are still muted. A mute you set yourself stays
+  ([spec 035](specs/035-lid-close-lock-and-mute/spec.md)).
 - **Strict (experimental)** blocks only lid-close sleep, through a kernel setting that a restart clears, and is
   offered only on Macs that passed its trials ([ADR 0003](docs/adr/0003-strict-mode-lid-only-on-the-persistent-helper.md),
   [spec 016](specs/016-strict-lid-only/spec.md)).
