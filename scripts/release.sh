@@ -138,7 +138,7 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 - **Sleep diagnostics.** CamLid's own power assertion is labelled "CamLid is active" and is not counted as another app.
 - **Agents.** Terminal agents (Claude Code, Codex, OpenCode, Freebuff, Codebuff, Pi, Copilot CLI, Gemini CLI, Qwen Code, Cursor CLI, Kiro CLI, Droid, Crush, Auggie, Continue CLI, Kilo Code CLI, Cline CLI, OpenHands, Mistral Vibe, Aider, Amp, Goose, Antigravity's \`agy\`), also inside an IDE's terminal, are estimated from CPU activity. An IDE's own agent (the Claude Code and Codex extensions, VS Code's Copilot) shows as a chip of that IDE, and for VS Code, Cursor, Devin, Kiro and Zed the editor's own CPU is read as an estimate for panels that have no process. With the Accessibility permission (asked for only while VS Code is selected), VS Code's chat Cancel button is read as certain evidence that an answer is being written. Orca is read from its CLI.
 - **Update check (new in 0.2, off by default).** Settings › Updates can ask GitHub once a day whether a newer release exists. It never downloads or installs anything.
-- **Agent skill (new in 0.2).** Settings › General › *Let AI agents use CamLid* writes one skill file, \`~/.agents/skills/camlid/SKILL.md\`, in your home folder. Turning it off removes that file unless you changed it.
+- **Agent skill (new in 0.2).** Settings › Agents › CamLid skill › *Let AI agents use CamLid* writes one skill file, \`~/.agents/skills/camlid/SKILL.md\`, in your home folder. Turning it off removes that file unless you changed it.
 - **Display option (new in 0.2).** Settings › General › New sessions: "Let the display sleep during sessions" is on by default. Turn it off to keep the display on while a session holds the Mac awake. It applies to the next session.
 - **Copy diagnostics (new in 0.2).** The Sleep diagnostics window copies a plain-text report. It holds no prompts, transcripts, command output or environment values.
 - **Music hold (new in 0.2).** Music that may delay sleep (Settings › Agents) can keep an Auto session awake while a Chromium browser, Safari, Spotify or Apple Music plays audio, and until Sleep when done after it stops. Each source is off by default. Chromium browsers: Chrome, Brave, Edge, Vivaldi, Opera, Arc and Chromium. Safari is detected by its media playback. Firefox is not detected.
@@ -154,7 +154,7 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 ### Known limits
 - **Tested on one Mac:** Mac17,3, macOS 27.0.1 (build 26A434), Apple silicon. On any other Mac or macOS build, closed-lid operation
   stays off until you choose "Allow on this untested Mac" in Settings › Closed Lid.
-- **Strict mode is experimental**, limited to tested Macs. The README says what it changes.
+- **Strict mode is experimental**, limited to tested Macs. docs/closed-lid.md in the repository says what it changes.
 - **Not notarized by Apple.** The project has no Apple Developer account, so the first launch needs the steps below.
 - Vietnamese text needs a native review before it is trusted; the glossary is in specs/028-vietnamese-ui.
 - Any audio is not yet checked live on each app (Spotify, Apple Music, Firefox, Chrome, Safari). It stays off by default until it is.
