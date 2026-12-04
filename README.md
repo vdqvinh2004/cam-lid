@@ -1,174 +1,101 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/icon-dark.png">
+  <img src="docs/assets/icon-light.png" alt="CamLid app icon" width="128" height="128">
+</picture>
+
 # CamLid
 
-A native macOS menu bar app that keeps a Mac awake with the lid closed while AI coding agents work, and lets it
-sleep when they are done.
+**Close the lid. Your AI agents keep working.**
 
-**Status: signed with the project's own release certificate, not notarized by Apple, tested on one Mac.** Closed-lid operation has passed attended trials on
-Mac17,3 with macOS build 26A434 only ([trial record](specs/014-persistent-helper/g2-trial.md)). On any other model or
-macOS build it stays off unless you explicitly choose "Allow on this untested Mac" in Settings › Closed Lid. Releases are
-signed with a self-signed certificate, not an Apple Developer ID, and not notarized ([why](docs/adr/0004-distribution-through-github-releases.md)).
+A native macOS menu bar app that keeps a Mac awake, even with the lid closed, while AI coding agents work,
+and lets it sleep when they are done.
 
-## Download
+[![Latest release](https://img.shields.io/github/v/release/vdqvinh2004/cam-lid?include_prereleases&label=release)](https://github.com/vdqvinh2004/cam-lid/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
+![Apple silicon](https://img.shields.io/badge/Apple%20silicon-arm64-black)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 
-Get `CamLid-<version>-macos-arm64.zip` from the [Releases](https://github.com/vdqvinh2004/cam-lid/releases) page
-(Apple silicon, macOS 14 or later). Each release's notes list the zip's SHA-256, the certificate fingerprint, the helper
-version and the code hashes of the app, its root helper and its command-line tool; check them before you run it.
+[Download](#installation) · [Features](#features) · [Command line](#command-line) · [How closed lid works](docs/closed-lid.md) · [Privacy](#privacy) · [Build](#building-from-source)
 
-1. Unzip it and move **CamLid.app** to `/Applications`.
-2. macOS refuses the first launch because the app is not notarized. Open it once, then *System Settings › Privacy &
-   Security › Open Anyway*, or run `xattr -dr com.apple.quarantine /Applications/CamLid.app`.
-3. Continue with [Install and use](#install-and-use).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
+  <img src="docs/assets/dashboard-light.png" alt="CamLid Dashboard: an Auto session keeps the Mac awake with the lid closed while Claude Code and Codex work" width="380">
+</picture>
 
-Updating: *Check for Updates…* opens Settings › Updates, where *Check for Updates* asks GitHub for the newest release.
-The same tab can also check once a day (off by default). The check itself downloads nothing, and nothing is downloaded or installed unless you click *Update to <version>*. If a session is running, CamLid asks before it stops the session for the restart, and stops it only after the download and checks have passed. A release is signed with CamLid's own certificate, so the installed helper keeps
-working with the new app; CamLid asks you to reinstall the helper only when the helper itself changed, and the release
-notes say so. An app you sign ad hoc yourself needs **Reinstall helper…** after every rebuild.
+</div>
 
-## What it does
+> [!WARNING]
+> **Signed with the project's own release certificate, not notarized by Apple, tested on one Mac.** Closed-lid
+> operation has passed attended trials on Mac17,3 with macOS build 26A434 only
+> ([trial record](specs/014-persistent-helper/g2-trial.md)). On any other model or macOS build it stays off unless you
+> explicitly choose "Allow on this untested Mac" in Settings › Closed Lid. Releases are signed with a self-signed
+> certificate, not an Apple Developer ID ([why](docs/adr/0004-distribution-through-github-releases.md)).
+
+## Why CamLid
+
+An agent run can take an hour. Close the lid to walk away and macOS sleeps, and the run stops. Leave the lid open and
+the Mac stays awake long after the agent is done. CamLid watches the agents you choose, keeps the Mac awake while they
+work, with the lid open or closed, and lets it sleep when they finish, with battery and heat stops on the way.
+
+## Features
 
 - **Auto** keeps the Mac awake while the agents you selected are working, then waits for "Sleep when done" and lets
-  the Mac sleep. **Timed** keeps it awake for a chosen time, or until you stop it when you pick Infinite. Battery and
-  thermal safety stops still apply.
-- **Agents are observed from outside only** ([ADR 0002](docs/adr/0002-observer-only-agent-activity.md)). CamLid
-  installs no hooks, plugins or wrappers and never edits an agent's configuration.
-  - Orca: read-only `orca` CLI status of its panes.
-  - Terminal agents: Claude Code, Codex, OpenCode, Freebuff, Codebuff, Pi, Copilot CLI, Gemini CLI, Qwen Code, Cursor
-    CLI, Kiro CLI, Droid, Crush, Auggie, Continue CLI, Kilo Code CLI, Cline CLI, OpenHands, Mistral Vibe, Aider, Amp,
-    Goose and Antigravity's `agy`. Working or idle is estimated from the CPU activity of the agent and its child
-    processes, shown as "(estimated)" ([spec 015](specs/015-agent-activity-observer/spec.md)). The threshold was
-    measured for Claude Code, Codex and OpenCode; the others use the same threshold, unmeasured. CPU in an agent's
-    first 25 seconds after launch is not counted as work. Only agents you select in Settings › Agents can keep the
-    Mac awake.
-  - Claude Code, Codex and Pi also count as working for a moment after they write their own session file. CamLid
-    reads only the file's modification time, never its contents
-    ([spec 037](specs/037-agent-signal-accuracy/calibration.md)). Activity shows which signal decided "working":
-    CPU, GPU, session files or chat panel.
-  - Local models: Ollama, LM Studio and llama.cpp server (`llama-server`) are judged by the GPU time of the server and
-    its child processes, as well as by CPU. The GPU time is read from the I/O Registry, which needs no permission. This
-    was measured with Ollama only.
-  - An agent run in an IDE's integrated terminal (VS Code, Cursor, JetBrains, Zed…) is a terminal agent and counts under
-    its own name.
-  - An IDE's own agent shows as a chip of that IDE (VS Code, Cursor, Windsurf, Antigravity). The Claude Code and Codex
-    extensions start their CLI with no terminal under the editor's helper process, and VS Code's built-in Copilot runs as
-    `copilot-runtime`; CamLid counts such a process, and its CPU, for the IDE
-    ([ADR 0002](docs/adr/0002-observer-only-agent-activity.md), amendment 2026-11-28). It was checked on a real VS Code
-    1.148 with the Claude Code extension, idle only; Cursor, Windsurf and Antigravity use the same rule on their helper
-    names and were not checked on a real install.
-  - Agent panels that run inside the editor's own process (Copilot Chat, Cursor's agent, Windsurf Cascade, Cline and Roo
-    in the editor) have no process of their own. For VS Code, Cursor, Devin (Windsurf), Kiro and Zed, CamLid samples the CPU
-    of the editor's application and its helpers (not of what runs under them) as that editor's activity. It is an
-    estimate that also rises while the editor does other work, and each editor has its own threshold (0.10 for VS Code
-    and Kiro, 0.15 for Cursor, Devin and Zed). Seen end to end on real installs: a VS Code Copilot Chat answer took the
-    editor from 0.00 to 0.35–0.47 of a core and the chip read "working" about 6 seconds later, then "idle" about 45
-    seconds after the answer ended; a Cursor agent answer 0.25–0.6; a Devin local-agent answer 0.35–0.79 (its own
-    `devin acp` processes stayed near 0); a Zed agent answer with a ChatGPT subscription 0.28–0.39, with no other
-    process. Kiro's answer showed only a few seconds at 0.07–0.29, close to its threshold, so a short answer there can
-    be missed. Like every agent, an editor holds the Mac awake only if you select it in Settings › Agents.
-  - **VS Code can also be read more exactly, with the Accessibility permission.** While Copilot writes an answer, the
-    chat shows a Cancel button (seen on VS Code 1.148, English); when CamLid sees it, VS Code counts as working at once,
-    before its CPU shows it. In tests the button appeared as the prompt was sent and went when the answer ended; a wait
-    on the network with low CPU was not seen. CamLid asks for Accessibility only while VS Code is selected in
-    Settings › Agents, never at launch, and says what it is for there. It reads the role and description of buttons in
-    VS Code's window, no text, titles or values, and clicks nothing. To let it, CamLid switches on VS Code's accessibility
-    tree (as a screen reader does; it stays on until VS Code restarts), which cost VS Code about 0.01 of a core in a
-    test. Without the permission, or in another language, the CPU estimate above is used.
-  - An agent started inside Orca's terminal is counted as Orca's, not under its own name; run it outside Orca to see it
-    under its own name.
-  - Watched programs: optional rules that keep the Mac awake while a given program runs.
-- **Music and audio.** Music sources you turn on in Settings › Agents keep Auto awake while they play. **Any audio** (off by
-  default) does the same for any other app that plays sound: the hold starts after three seconds of output and ends a minute
-  after the sound stops. Activity names the app.
-- **Language.** English or Tiếng Việt in Settings › General › Language, following macOS by default. The About window is in the menu.
+  the Mac sleep. **Timed** keeps it awake for a chosen time, or until you stop it when you pick Infinite.
+- **Closed lid** through a small root helper that restores the sleep setting if the app quits, crashes or hangs
+  ([details](docs/closed-lid.md)). With the lid open, a verified power assertion is enough and no helper is needed.
+- **Observer only.** CamLid installs no hooks, plugins or wrappers and never edits an agent's configuration
+  ([how agents are seen](docs/agent-detection.md)).
+- **Music and audio.** Music sources you turn on in Settings › Agents keep Auto awake while they play. **Any audio** (off
+  by default) does the same for any other app that plays sound: the hold starts after three seconds of output and ends a
+  minute after the sound stops. Activity names the app.
 - **Safety stops** on low battery, high thermal pressure, unplugged charger (unless "Allow on battery" is on),
   sustained CPU load (optional) and session time limits. Missing readings never count as healthy. Thermal rule (the
   app and the helper use the same one): Fair is fine, Serious stops after 30 seconds without a break, Critical or an
-  unknown reading stops at once. A stop names its cause in the menu, in Activity and in `camlid status`.
-- **Battery heat stop with the lid closed** (a Mac working in a bag heats its battery before thermal pressure rises).
-  45 °C held for 30 seconds stops the session; closed lid stays refused until the battery is below 40 °C. CamLid reads
-  the battery from the first source this Mac has: the battery's own sensors, the `AppleSmartBattery` registry value,
-  then the SMC battery keys, all without administrator rights. A Mac with none of them keeps closed lid, protected by
-  macOS thermal state only; Settings › Closed Lid › Details and `camlid status` (`health.heatProtection`) say which.
-  If the chosen sensor stops answering with the lid closed, the session stops. The helper (from helper version 3) also
-  stops its hold at 45 °C held for 60 seconds, as a backstop if the app's rule does not act.
+  unknown reading stops at once. With the lid closed, a battery at 45 °C for 30 seconds also stops the session
+  ([battery heat](docs/closed-lid.md#battery-heat)). A stop names its cause in the menu, in Activity and in
+  `camlid status`.
+- **When a session ends with the lid closed, the Mac sleeps** (unless an external display is connected). During a closed-lid session the screen
+  locks as the lid closes, and the built-in speakers can be muted (off by default).
 - **Session summary.** When a session ends, Activity gets one row: mode, duration, time with the lid closed, battery
-  used (on battery), agents seen and why it ended. A session cut short by a crash gets its row at the next
-  launch, marked "ended by recovery".
-- **Notifications and early warnings** (Settings › Notifications, each category off until you turn it on):
-  work finished or failed, safety stops, recovery problems, and warnings before a stop: the battery within 5 points of
-  its minimum, a Timed session (longer than 20 minutes) 10 minutes before it ends, the battery at 42 °C. Each warning
-  comes once per session. Notifications name the agent and the reason. The same notices can reach your phone through
-  ntfy or a Telegram bot (see Privacy).
-- **When a session ends with the lid closed, the Mac sleeps** (unless an external display is connected).
-- **Lid open.** A session keeps the Mac awake while the lid is open, through a verified power assertion, without the
-  helper. The closed-lid option still needs the helper.
+  used (on battery), agents seen and why it ended. A session cut short by a crash gets its row at the next launch,
+  marked "ended by recovery".
+- **Notifications and early warnings** (Settings › Notifications, each category off until you turn it on): work
+  finished or failed, safety stops, recovery problems, and warnings before a stop: the battery within 5 points of its
+  minimum, a Timed session (longer than 20 minutes) 10 minutes before it ends, the battery at 42 °C. Each warning comes
+  once per session. Notifications name the agent and the reason. The same notices can reach your phone through ntfy or
+  a Telegram bot (see [Privacy](#privacy)).
 - **Shortcut ⌃⌥⌘K** starts or stops Auto from any app. It needs no Accessibility permission.
+- **Command line, Shortcuts and `camlid://` links** for scripts and automations.
+- **English and Tiếng Việt** in Settings › General › Language, following macOS by default.
 
-## How closed lid works
+### Supported agents
 
-Keeping a closed Mac awake needs root, so CamLid installs a small helper (a LaunchDaemon) once, with your
-administrator password ([ADR 0001](docs/adr/0001-persistent-helper-and-strict-experimental-mode.md),
-[spec 014](specs/014-persistent-helper/spec.md)).
+| Kind | Agents | How "working" is judged |
+| --- | --- | --- |
+| Orca | Orca panes | Read-only `orca` CLI status |
+| Terminal agents | Claude Code, Codex, OpenCode, Freebuff, Codebuff, Pi, Copilot CLI, Gemini CLI, Qwen Code, Cursor CLI, Kiro CLI, Droid, Crush, Auggie, Continue CLI, Kilo Code CLI, Cline CLI, OpenHands, Mistral Vibe, Aider, Amp, Goose, Antigravity's `agy` | CPU of the agent and its child processes (estimated); Claude Code, Codex and Pi also by their session file's modification time |
+| Local models | Ollama, LM Studio, llama.cpp server | GPU and CPU time of the server |
+| Editors | VS Code, Cursor, Windsurf (Devin), Antigravity, Kiro, Zed | The editor's agent processes and CPU; VS Code more exactly with Accessibility |
+| Watched programs | Any program you add | While it runs |
 
-- **Standard (default)** sets the system `SleepDisabled` setting while a session runs and restores it afterwards.
-- The helper only acts for a signed CamLid app whose signing certificate (or, for ad-hoc builds, exact code hash) it
-  pinned at install ([ADR 0005](docs/adr/0005-stable-signing-certificate-for-the-helper-pin.md)), holds a 30-second lease
-  that the app renews every 10 seconds, and restores the setting when the lease lapses (app quit, crash or hang).
-- An independent recovery job runs every 15 seconds and restores the setting if the helper itself is gone.
-- A journal records what CamLid changed, so the setting is restored after a crash or restart.
-- **Low Power Mode while closed on battery** (Settings › Closed Lid › Battery, on by default; `camlid config set
-  lowPowerWhileClosed false` turns it off): while the lid is closed on battery, the helper turns on the battery
-  profile's Low Power Mode if it is off, and turns it off again when the lid opens, the charger is connected or the
-  session ends. If you had it on already, CamLid leaves it alone. It is journaled and restored like the sleep setting
-  ([ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md)); a helper installed before it keeps working
-  without it, and Activity says when a reinstall is needed.
-- **Lock when the lid closes:** during a session that keeps the Mac awake with the lid closed, CamLid locks the screen
-  as the lid closes. macOS does not do this by itself while the Mac stays awake (checked on 2026-12-03). If the
-  screen does not lock within 2 seconds, the session stops and the Mac sleeps, which locks it. There is no setting
-  ([spec 035](specs/035-lid-close-lock-and-mute/lock-feasibility.md)).
-- **Mute speakers when the lid closes** (Settings › Closed Lid, off by default; `camlid config set muteOnLidClose
-  true`): while the lid is closed during a session, CamLid mutes the built-in speakers. It does not mute while an
-  external display is connected or sound goes to headphones. When the lid opens or the session ends, it unmutes them
-  only if it muted them and they are still muted. A mute you set yourself stays
-  ([spec 035](specs/035-lid-close-lock-and-mute/spec.md)).
-- **Strict (experimental)** blocks only lid-close sleep, through a kernel setting that a restart clears, and is
-  offered only on Macs that passed its trials ([ADR 0003](docs/adr/0003-strict-mode-lid-only-on-the-persistent-helper.md),
-  [spec 016](specs/016-strict-lid-only/spec.md)).
+Only agents you select in Settings › Agents can keep the Mac awake. Thresholds, measurements and caveats are in
+[How CamLid sees agents](docs/agent-detection.md).
 
-Known conflict: LidRun's helper resets the sleep setting and interrupts closed lid. While LidRun is running,
-Settings › Closed Lid warns about it.
+## Installation
 
-## Requirements
+Requires **macOS 14 or later on Apple silicon**.
 
-- macOS 14 or later on Apple silicon. Closed-lid tests so far: Mac17,3 with macOS build 26A434 (see Status above).
-- Xcode 27 (Swift 6.4, macOS 27 SDK) to build it yourself.
+1. Download `CamLid-<version>-macos-arm64.zip` from [Releases](https://github.com/vdqvinh2004/cam-lid/releases). Each
+   release's notes list the zip's SHA-256, the certificate fingerprint, the helper version and the code hashes of the
+   app, its root helper and its command-line tool; check them before you run it.
+2. Unzip it and move **CamLid.app** to `/Applications`.
+3. macOS refuses the first launch because the app is not notarized. Open it once, then *System Settings › Privacy &
+   Security › Open Anyway*, or run `xattr -dr com.apple.quarantine /Applications/CamLid.app`.
 
-## Build
-
-```sh
-xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$HOME/CamLidBuild" \
-  CODE_SIGNING_ALLOWED=NO build
-ditto "$HOME/CamLidBuild/Build/Products/Release/CamLid.app" /Applications/CamLid.app
-```
-
-The build signs the app and its embedded helper ad hoc. To sign with a stable certificate instead (so rebuilds and
-updates keep the installed helper), run `scripts/make-signing-identity.sh` once, then
-`CAMLID_SIGN_IDENTITY="CamLid Release Signing" scripts/release.sh`. Without that variable the script refuses to build;
-`scripts/release.sh --adhoc` makes a local test build named `-ADHOC`, not for publication. `project.yml` is the XcodeGen source
-(`xcodegen generate` after changing targets).
-
-Tests, one command per package:
-
-```sh
-swift test --package-path Packages/CamLidCore
-swift test --package-path Packages/CamLidPowerHelper
-swift test --package-path Packages/CamLidPowerWire
-swift test --package-path Packages/LidRecoveryJournal
-swift test --package-path Packages/LidNativeAdapter
-swift test --package-path Packages/LidRecoveryBroker
-```
-
-## Install and use
+### Quick start
 
 1. Open `/Applications/CamLid.app`; its icon appears in the menu bar.
 2. Settings › Closed Lid: click **Install helper…**, enter your password, then turn on **Keep awake with the lid
@@ -176,16 +103,23 @@ swift test --package-path Packages/LidRecoveryBroker
 3. Settings › Agents: select the agents that may keep the Mac awake.
 4. In the menu bar Dashboard, click **Auto** or **Timed**. Click the active mode again to stop.
 
-A release signed with the project's certificate keeps the installed helper working; the release notes say when a helper
-reinstall is needed. An ad-hoc local build changes the app's code hash, so click **Reinstall helper…** after each such
-build. To remove the helper (restoring the sleep setting first), click **Remove helper…** or run
-`sudo camlid helper uninstall`.
+To remove the helper (restoring the sleep setting first), click **Remove helper…** or run `sudo camlid helper uninstall`.
+
+### Updating
+
+*Check for Updates…* opens Settings › Updates, where *Check for Updates* asks GitHub for the newest release. The same
+tab can also check once a day (off by default). The check itself downloads nothing, and nothing is downloaded or
+installed unless you click *Update to &lt;version&gt;*. If a session is running, CamLid asks before it stops the session for
+the restart, and stops it only after the download and checks have passed. A release is signed with CamLid's own
+certificate, so the installed helper keeps working with the new app; CamLid asks you to reinstall the helper only when
+the helper itself changed, and the release notes say so. An app you sign ad hoc yourself needs **Reinstall helper…**
+after every rebuild.
 
 ## Command line
 
 The `camlid` tool talks to the running app over a same-user local socket. It ships inside the app; put it on your
 PATH with `sudo ln -s /Applications/CamLid.app/Contents/Helpers/camlid /usr/local/bin/camlid` (the quarantine flag must
-be cleared first, see Download).
+be cleared first, see [Installation](#installation)).
 
 ```sh
 camlid commands                 # every command, its flags, reply fields and refusal reasons (start here)
@@ -206,12 +140,18 @@ camlid logs export --redacted --output events.json
 camlid simulate --scenario scenario.json --use-current-config   # offline run with your saved settings
 ```
 
-### Shortcuts and links
+`camlid commands` is the authoritative list. Contracts: [CLI v1](specs/003-native-foundation/contracts/cli.md) and
+[CLI v0.3](specs/031-cli-parity/contracts/cli-v0.3.md).
+
+<details>
+<summary><b>Shortcuts, <code>camlid://</code> links and the agent skill</b></summary>
+
+<br>
 
 CamLid offers Shortcuts actions, also in Spotlight: Start Auto Session, Start Timed Session (minutes, or until a time),
-Stop Session, Adjust Session Time and Get CamLid Status. Use them in Shortcuts automations
-(when you join a Wi-Fi network, at a time of day, when a Focus starts) to start and stop CamLid without a built-in
-trigger engine. They go through the same checks as `camlid`.
+Stop Session, Adjust Session Time and Get CamLid Status. Use them in Shortcuts automations (when you join a Wi-Fi
+network, at a time of day, when a Focus starts) to start and stop CamLid without a built-in trigger engine. They go
+through the same checks as `camlid`.
 
 Any app or script can open a `camlid://` link: `camlid://start?mode=auto`, `camlid://start?mode=timed&minutes=45`
 (or `hours=2`, or `until=18:30`), `camlid://stop` and `camlid://toggle`. Because any web page can open a link, a link
@@ -219,27 +159,22 @@ never changes a setting, never asks for the lid to stay closed, never replaces a
 longer than the session limit. Refused links are recorded in Activity with the reason. Activity and `camlid status`
 show where each session was started from: CamLid, the command line, Shortcuts or a link.
 
-`camlid commands` is the authoritative list. Contracts: [CLI v1](specs/003-native-foundation/contracts/cli.md) and
-[CLI v0.3](specs/031-cli-parity/contracts/cli-v0.3.md).
+AI agents can learn the command from a skill file. Settings › Agents › CamLid skill › *Let AI agents use CamLid*
+writes that one file, `~/.agents/skills/camlid/SKILL.md`, in your home folder, where agents on this Mac can read it.
+Turning it off removes it again unless you have changed it. It is off by default; CamLid never writes it at launch.
 
-AI agents can learn the command from a skill file. Settings › General › *Let AI agents
-use CamLid* writes that one file, `~/.agents/skills/camlid/SKILL.md`, in your home folder, where agents on this Mac can read
-it. Turning it off removes it again unless you have
-changed it. It is off by default; CamLid never writes it at launch.
-
-## License
-
-MIT, see [LICENSE](LICENSE). The agent marks bundled for identification remain the trademarks of their owners
-([TRADEMARKS.md](Packages/CamLidCore/Sources/CamLidApp/Resources/TRADEMARKS.md)); the license does not cover them.
-CamLid has no third-party code dependencies.
+</details>
 
 ## Privacy
 
 History stays on the Mac (14 days or 20 MiB). It records mode changes, safety stops and agent states, never prompts,
-code or transcripts. Exports replace session IDs with salted pseudonyms and keep only the provider kind. The network use is the update check: one request to GitHub's public releases API, with no account, cookies or system
-profile, when you click *Check for Updates…* or, if you turn on the daily check (off by default), once a day. From 0.3 on, the download of a release from GitHub happens only when you click *Update to <version>*. The agent
-skill writes a file on your Mac and sends nothing. The music and audio holds read only whether an app is producing
-sound, never its content, and need no new permission. Only if you select VS Code in Settings › Agents does CamLid ask for
+code or transcripts. Exports replace session IDs with salted pseudonyms and keep only the provider kind.
+
+The network use is the update check: one request to GitHub's public releases API, with no account, cookies or system
+profile, when you click *Check for Updates…* or, if you turn on the daily check (off by default), once a day. From 0.3
+on, the download of a release from GitHub happens only when you click *Update to &lt;version&gt;*. The agent skill writes a
+file on your Mac and sends nothing. The music and audio holds read only whether an app is producing sound, never its
+content, and need no new permission. Only if you select VS Code in Settings › Agents does CamLid ask for
 Accessibility, to find the Cancel button of its chat; it reads button labels, never text.
 
 Phone alerts (Settings › Notifications › Phone alerts, or `camlid alerts`) are off by default. If you turn on ntfy or a
@@ -248,8 +183,53 @@ prompts or session IDs) and the battery percent, over HTTPS, to that service onl
 only while the lid is closed or the screen is locked. The topic and tokens stay in your Keychain. See
 [ADR 0007](docs/adr/0007-opt-in-phone-alerts.md).
 
-## Project documents
+## Building from source
 
+Requires Xcode 27 (Swift 6.4, macOS 27 SDK).
+
+```sh
+xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$HOME/CamLidBuild" \
+  CODE_SIGNING_ALLOWED=NO build
+ditto "$HOME/CamLidBuild/Build/Products/Release/CamLid.app" /Applications/CamLid.app
+```
+
+The build signs the app and its embedded helper ad hoc. An ad-hoc build changes the app's code hash, so click
+**Reinstall helper…** after each one. To sign with a stable certificate instead (so rebuilds and updates keep the
+installed helper), run `scripts/make-signing-identity.sh` once, then
+`CAMLID_SIGN_IDENTITY="CamLid Release Signing" scripts/release.sh`. Without that variable the script refuses to build;
+`scripts/release.sh --adhoc` makes a local test build named `-ADHOC`, not for publication. `project.yml` is the
+XcodeGen source (`xcodegen generate` after changing targets).
+
+Tests, one command per package:
+
+```sh
+swift test --package-path Packages/CamLidCore
+swift test --package-path Packages/CamLidPowerHelper
+swift test --package-path Packages/CamLidPowerWire
+swift test --package-path Packages/LidRecoveryJournal
+swift test --package-path Packages/LidNativeAdapter
+swift test --package-path Packages/LidRecoveryBroker
+```
+
+CamLid has no third-party code dependencies.
+
+## Limitations
+
+- Qualified on one Mac model and macOS build; other combinations are untested. Strict mode is experimental and offered
+  only on tested Macs ([what it changes](docs/closed-lid.md)).
+- Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle
+  ([accuracy](docs/agent-detection.md#accuracy)).
+- Not notarized: macOS asks you to approve the first launch. From 0.3 on, an in-app update is checked against CamLid's
+  own release certificate, not against Apple.
+- Apple silicon only. No fan or charging control.
+- The lid-open hold and `camlid run` were checked on one Mac only.
+- LidRun's helper resets the sleep setting and interrupts closed lid. While LidRun is running, Settings › Closed Lid
+  warns about it.
+
+## Documentation
+
+- [How closed lid works](docs/closed-lid.md) and [how CamLid sees agents](docs/agent-detection.md).
 - [Specs by milestone](specs/README.md) with tasks and status.
 - Decisions: [ADR 0001](docs/adr/0001-persistent-helper-and-strict-experimental-mode.md),
   [ADR 0002](docs/adr/0002-observer-only-agent-activity.md),
@@ -259,21 +239,14 @@ only while the lid is closed or the screen is locked. The topic and tokens stay 
   [ADR 0006](docs/adr/0006-command-wrapper-amends-observer-only.md),
   [ADR 0007](docs/adr/0007-opt-in-phone-alerts.md),
   [ADR 0008](docs/adr/0008-helper-low-power-mode-while-closed.md).
-- [Security policy](SECURITY.md) and [contributing](CONTRIBUTING.md); `scripts/release.sh` builds a release.
 - [Constitution](.specify/memory/constitution.md).
 
-## Limits
+## Contributing
 
-- Qualified on one Mac model and macOS build; other combinations are untested.
-- Agent activity for terminal agents is an estimate: a model thinking silently for a long time can look idle. Claude
-  Code, Codex, OpenCode, Antigravity, Pi, Copilot CLI and Kiro CLI were measured while working on 2026-11-28 (Copilot has its own,
-  lower threshold because it waits on the network); for the others only an idle agent was measured (signed out) and
-  Codebuff read above the threshold, so a Codebuff left open may hold the Mac awake: deselect it in Settings › Agents
-  if it does. A long answer from a network-bound agent such as Pi can show almost no CPU and look idle. The session-file
-  signal covers a turn's steps and about the first 45 seconds of one answer, because these agents write between steps
-  and not while an answer streams. Two Claude Code or Pi sessions in the same folder count each other's writes.
-- Not notarized: macOS asks you to approve the first launch. From 0.3 on, an in-app update is checked against CamLid's own release certificate, not against Apple.
-- Apple silicon only.
-- No fan or charging control.
-- The lid-open hold and `camlid run` were checked on one Mac only.
-- Strict is experimental and offered only on tested Macs.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md),
+not in public issues.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The agent marks bundled for identification remain the trademarks of their owners
+([TRADEMARKS.md](Packages/CamLidCore/Sources/CamLidApp/Resources/TRADEMARKS.md)); the license does not cover them.
