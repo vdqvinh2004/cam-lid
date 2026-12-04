@@ -36,6 +36,26 @@ import CamLidCore
         try png.write(to: folder.appendingPathComponent(name))
     }
 
+    /// The README screenshot: an Auto session keeping a closed Mac awake while Claude Code works.
+    @Test func theReadmeScreenshot() throws {
+        let health = try HealthSnapshot(batteryPercent: 82, powerSource: .ac, thermalPressure: .nominal, cpuPercent: 18,
+                                        lidState: .closed)
+        let working = try AgentTask(id: "claude/readme", sessionID: "readme", runID: "readme", state: .working,
+                                    evidenceKind: .lifecycle, confidence: .inferred)
+        let codex = try AgentTask(id: "codex/readme", sessionID: "readme", runID: "readme", state: .working,
+                                  evidenceKind: .lifecycle, confidence: .inferred)
+        let agents = [AgentBadgeState(provider: "claude", enabled: true, tasks: [working], processCount: 1, cliDetected: true),
+                      AgentBadgeState(provider: "codex", enabled: true, tasks: [codex], processCount: 1, cliDetected: true)]
+        let data = DashboardData(mode: .auto, state: .protected, reasonText: "", sessionRunning: true, leaseVerified: true,
+                                 powerActuationAvailable: true, stopEnabled: true, metrics: DashboardMetric.from(health),
+                                 agents: agents, sleepDelayMinutes: 2)
+        for dark in [false, true] {
+            try writeHostedPNG(DashboardView(data: data, onOpenLog: {}, onClose: {}, onModeChange: { _ in },
+                                             onCapabilityAction: { _ in }),
+                               named: "readme-dashboard-\(dark ? "dark" : "light").png", dark: dark)
+        }
+    }
+
     @Test func theDashboardShowsTheUpdateNoticeAndTheTurnOnFix() throws {
         let data = DashboardData(mode: .auto, state: .ready, reasonText: "",
                                  capabilityText: "Keep awake with the lid closed is off · the helper is ready",
