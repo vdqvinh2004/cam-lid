@@ -15,7 +15,7 @@ targets:
       - CamLidApp/AppMain.swift
       - CamLidApp/CamLidIntents.swift
       - CamLidApp/Localizable.xcstrings
-      - CamLidApp/Assets.xcassets
+      - CamLidApp/AppIcon.icon   # Light and Dark on macOS 26+; Xcode renders AppIcon.icns from it for earlier macOS
     dependencies:
       - package: CamLidCore
         product: CamLidApp
