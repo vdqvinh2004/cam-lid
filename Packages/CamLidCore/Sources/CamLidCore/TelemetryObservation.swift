@@ -82,7 +82,8 @@ public struct TemperatureObservation: Codable, Sendable, Equatable {
         self.sensorID = valid ? sensorID : nil; self.displayName = valid ? displayName : nil
         self.source = valid ? source : nil; self.sampledAtMonotonic = valid ? sampledAtMonotonic : nil
         self.availability = valid ? availability : "error"
-        self.reasonCode = valid ? reasonCode : "invalidTemperatureObservation"
+        // A reading that is available has nothing to explain; the default reason is for the unsupported case.
+        self.reasonCode = valid ? (availability == "available" ? nil : reasonCode) : "invalidTemperatureObservation"
     }
     private static func valid(_ value: Double?, _ sensor: String?, _ name: String?, _ source: String?,
                               _ time: Double?, _ availability: String, _ reason: String?) -> Bool {
