@@ -1,57 +1,160 @@
-// Draws the CamLid app icon (a closed laptop whose seam still glows: closed, but awake) and writes the macOS
-// AppIcon set. Usage: swift scripts/make-app-icon.swift <AppIcon.appiconset directory> [preview.png]
+// Draws the CamLid app icon: an orange (cam) whose top is a lid, tipped open with the light inside still on: closed, but
+// awake. Writes CamLidApp/AppIcon.icon, an Icon Composer icon: a cream tile in Light, a night tile with stars in Dark
+// (owner, 2026-12-04). macOS 26 and later switch between them; Xcode renders the Light one as the fixed icon (AppIcon.icns)
+// that earlier macOS shows.
+// Usage: swift scripts/make-app-icon.swift <CamLidApp directory>
+// Preview: ictool CamLidApp/AppIcon.icon --export-image --output-file dark.png --platform macOS --rendition Dark \
+//          --width 1024 --height 1024 --scale 1   (ictool is in Icon Composer.app/Contents/Executables)
 import AppKit
 
 func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
+func cg(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor { color(hex, alpha).cgColor }
+let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
-func drawIcon(_ size: CGFloat) -> NSImage {
-    NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+// MARK: - Tiles
+
+let nightColors: [UInt32] = [0x2D3D80, 0x0B1029]   // Icon Composer gradients take exactly two colours
+let creamColors: [UInt32] = [0xFFF8EC, 0xFDE9CC]
+
+func stars(scale: CGFloat = 1) {
+    for (x, y, r, a) in [(220.0, 820.0, 5.0, 0.55), (330, 870, 3.5, 0.4), (760, 860, 4.5, 0.5), (850, 760, 3, 0.35),
+                         (600, 890, 3, 0.3), (170, 700, 3, 0.3), (880, 880, 3.5, 0.4)] {
+        color(0xFFFFFF, CGFloat(a)).setFill()
+        let r = r * scale
+        NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
+    }
+}
+
+// MARK: - The orange
+
+/// Peel: lit from the top left, with a few dimples and a highlight.
+func peel(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, r: CGFloat) {
+    let g = CGGradient(colorsSpace: sRGB, colors: [cg(0xFFC864), cg(0xFF9A1F), cg(0xF07A0A), cg(0xC9520A)] as CFArray,
+                       locations: [0, 0.35, 0.75, 1])!
+    ctx.drawRadialGradient(g, startCenter: CGPoint(x: cx - r * 0.35, y: cy + r * 0.35), startRadius: 0,
+                           endCenter: CGPoint(x: cx, y: cy), endRadius: r, options: [])
+    var seed: UInt64 = 7   // fixed, so every run draws the same dimples
+    func rnd() -> CGFloat { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return CGFloat(seed >> 33) / CGFloat(1 << 31) }
+    for _ in 0..<160 {
+        let a = rnd() * .pi * 2, d = sqrt(rnd()) * r * 0.95
+        let x = cx + cos(a) * d, y = cy + sin(a) * d, s = 3 + rnd() * 3
+        color(0x8A3A00, 0.10).setFill()
+        NSBezierPath(ovalIn: NSRect(x: x - s / 2, y: y - s / 2, width: s, height: s)).fill()
+    }
+    let highlight = CGPoint(x: cx - r * 0.42, y: cy + r * 0.42)
+    let hl = CGGradient(colorsSpace: sRGB, colors: [cg(0xFFFFFF, 0.55), cg(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!
+    ctx.drawRadialGradient(hl, startCenter: highlight, startRadius: 0, endCenter: highlight, endRadius: r * 0.38, options: [])
+}
+
+/// The cut face seen from slightly above: pith ring, ten segments, lit from inside.
+func crossSection(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, rx: CGFloat, squash: CGFloat) {
+    ctx.saveGState()
+    ctx.translateBy(x: cx, y: cy); ctx.scaleBy(x: 1, y: squash)
+    ctx.setShadow(offset: .zero, blur: 60, color: cg(0xFFE27A, 1))
+    color(0xFFF1D8).setFill(); NSBezierPath(ovalIn: NSRect(x: -rx, y: -rx, width: rx * 2, height: rx * 2)).fill()
+    ctx.setShadow(offset: .zero, blur: 0, color: nil)
+    let inner = rx * 0.88
+    let flesh = CGGradient(colorsSpace: sRGB, colors: [cg(0xFFF3B0), cg(0xFFB02E), cg(0xF59312)] as CFArray,
+                           locations: [0, 0.45, 1])!
+    ctx.saveGState()
+    NSBezierPath(ovalIn: NSRect(x: -inner, y: -inner, width: inner * 2, height: inner * 2)).addClip()
+    ctx.drawRadialGradient(flesh, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: inner, options: [])
+    color(0xFFF1D8, 0.9).setStroke()
+    for i in 0..<10 {
+        let a = CGFloat(i) / 10 * .pi * 2 + 0.15
+        let wall = NSBezierPath(); wall.move(to: .zero); wall.line(to: NSPoint(x: cos(a) * inner, y: sin(a) * inner))
+        wall.lineWidth = rx * 0.035; wall.stroke()
+    }
+    ctx.restoreGState()
+    color(0xFFF1D8).setFill()
+    NSBezierPath(ovalIn: NSRect(x: -rx * 0.09, y: -rx * 0.09, width: rx * 0.18, height: rx * 0.18)).fill()
+    ctx.restoreGState()
+}
+
+func leaf(_ ctx: CGContext, at p: CGPoint, length: CGFloat, angle: CGFloat) {
+    ctx.saveGState()
+    ctx.translateBy(x: p.x, y: p.y); ctx.rotate(by: angle)
+    color(0x5B3A1A).setFill()
+    NSBezierPath(roundedRect: NSRect(x: -length * 0.06, y: -length * 0.05, width: length * 0.12, height: length * 0.22),
+                 xRadius: length * 0.05, yRadius: length * 0.05).fill()
+    let blade = NSBezierPath()
+    blade.move(to: NSPoint(x: 0, y: length * 0.12))
+    blade.curve(to: NSPoint(x: length, y: length * 0.42), controlPoint1: NSPoint(x: length * 0.25, y: length * 0.62),
+                controlPoint2: NSPoint(x: length * 0.7, y: length * 0.7))
+    blade.curve(to: NSPoint(x: 0, y: length * 0.12), controlPoint1: NSPoint(x: length * 0.72, y: length * 0.12),
+                controlPoint2: NSPoint(x: length * 0.3, y: -length * 0.06))
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 10, color: cg(0x000000, 0.25))
+    color(0x2E8B3A).setFill(); blade.fill()
+    ctx.restoreGState()
+    ctx.saveGState(); blade.addClip()
+    NSGradient(colors: [color(0x7BD35A), color(0x2E8B3A)])!.draw(in: blade, angle: -60)
+    ctx.restoreGState()
+    let rib = NSBezierPath(); rib.move(to: NSPoint(x: length * 0.04, y: length * 0.14))
+    rib.curve(to: NSPoint(x: length * 0.92, y: length * 0.41), controlPoint1: NSPoint(x: length * 0.4, y: length * 0.38),
+              controlPoint2: NSPoint(x: length * 0.7, y: length * 0.42))
+    color(0xD8F5C0, 0.7).setStroke(); rib.lineWidth = length * 0.025; rib.stroke()
+    ctx.restoreGState()
+}
+
+/// The orange on a transparent canvas, drawn for an 824 pt tile centred in 1024 (the canvas is scaled to fill it).
+func orange(_ ctx: CGContext) {
+    let cx: CGFloat = 512, cy: CGFloat = 430, r: CGFloat = 255
+    let cutY = cy + r * 0.42
+    let hw = sqrt(r * r - (cutY - cy) * (cutY - cy))   // half the width of the cut
+    ctx.saveGState()
+    color(0x000000, 0.22).setFill()
+    ctx.setShadow(offset: .zero, blur: 30, color: cg(0x000000, 0.3))
+    NSBezierPath(ovalIn: NSRect(x: cx - r * 0.8, y: cy - r - 26, width: r * 1.6, height: 52)).fill()
+    ctx.restoreGState()
+    // Light spilling up from the cut.
+    ctx.saveGState()
+    let beam = CGGradient(colorsSpace: sRGB, colors: [cg(0xFFE27A, 0.55), cg(0xFFE27A, 0)] as CFArray, locations: [0, 1])!
+    ctx.translateBy(x: cx, y: cutY); ctx.scaleBy(x: 1.25, y: 1)
+    ctx.drawRadialGradient(beam, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: r * 0.95, options: [])
+    ctx.restoreGState()
+    // The body below the cut, then the cut face.
+    ctx.saveGState()
+    ctx.clip(to: CGRect(x: 0, y: 0, width: 1024, height: cutY))
+    NSBezierPath(ovalIn: NSRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)).addClip()
+    peel(ctx, cx: cx, cy: cy, r: r)
+    ctx.restoreGState()
+    crossSection(ctx, cx: cx, cy: cutY, rx: hw, squash: 0.3)
+    // The lid, hinged at the right of the cut and tipped open; its underside shows below the rim.
+    ctx.saveGState()
+    ctx.translateBy(x: cx + hw, y: cutY); ctx.rotate(by: -0.42); ctx.translateBy(x: -(cx + hw), y: -cutY)
+    ctx.translateBy(x: 0, y: 6)
+    ctx.saveGState()
+    ctx.translateBy(x: cx, y: cutY); ctx.scaleBy(x: 1, y: 0.3)
+    color(0xE88A1C).setFill(); NSBezierPath(ovalIn: NSRect(x: -hw, y: -hw, width: hw * 2, height: hw * 2)).fill()
+    color(0xFFE6B8).setFill(); NSBezierPath(ovalIn: NSRect(x: -hw * 0.9, y: -hw * 0.9, width: hw * 1.8, height: hw * 1.8)).fill()
+    ctx.restoreGState()
+    ctx.saveGState()
+    ctx.clip(to: CGRect(x: 0, y: cutY, width: 1024, height: 1024))
+    NSBezierPath(ovalIn: NSRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)).addClip()
+    peel(ctx, cx: cx, cy: cy, r: r)
+    ctx.restoreGState()
+    leaf(ctx, at: CGPoint(x: cx - 6, y: cy + r - 6), length: 150, angle: 0.25)
+    ctx.restoreGState()
+}
+
+/// Icon Composer's canvas is the whole 1024 square: the artwork, drawn for an 824 pt tile, is scaled to fill it.
+func fillComposerCanvas(_ ctx: CGContext) {
+    let s: CGFloat = 1024 / 824
+    ctx.translateBy(x: 512, y: 512); ctx.scaleBy(x: s, y: s); ctx.translateBy(x: -512, y: -512)
+}
+
+// MARK: - Output
+
+func image(_ pixels: Int, _ draw: @escaping (CGContext) -> Void) -> NSImage {
+    let size = CGFloat(pixels)
+    return NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
         let ctx = NSGraphicsContext.current!.cgContext
         ctx.scaleBy(x: size / 1024, y: size / 1024)
-        // macOS icon grid: an 824 pt rounded square centred in 1024, with a soft drop shadow.
-        let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: color(0x000000, 0.35).cgColor)
-        color(0x0E1433).setFill(); tile.fill()
-        ctx.restoreGState()
-        tile.addClip()
-        NSGradient(colors: [color(0x2D3D80), color(0x161E4A), color(0x0B1029)])!.draw(in: tile, angle: -90)
-        // A few stars: it is night, the lid is closed.
-        for (x, y, r, a) in [(250.0, 790.0, 5.0, 0.55), (340, 840, 3.5, 0.4), (700, 820, 4.5, 0.5), (790, 740, 3, 0.35),
-                             (560, 870, 3, 0.3), (200, 680, 3, 0.3), (840, 860, 3.5, 0.4)] {
-            color(0xFFFFFF, CGFloat(a)).setFill()
-            NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
-        }
-        // The closed laptop in perspective: lid surface, then the front edge of lid and base.
-        let lid = NSBezierPath()
-        lid.move(to: NSPoint(x: 226, y: 420)); lid.line(to: NSPoint(x: 798, y: 420))
-        lid.line(to: NSPoint(x: 718, y: 640)); lid.line(to: NSPoint(x: 306, y: 640)); lid.close()
-        NSGradient(colors: [color(0xF3F5FA), color(0xC9D0DD), color(0x9EA8BC)])!.draw(in: lid, angle: 90)
-        color(0xFFFFFF, 0.5).setStroke(); lid.lineWidth = 3; lid.stroke()
-        let lidEdge = NSBezierPath(roundedRect: NSRect(x: 222, y: 400, width: 580, height: 22), xRadius: 8, yRadius: 8)
-        NSGradient(colors: [color(0xB8C0CF), color(0x8D97AB)])!.draw(in: lidEdge, angle: -90)
-        let base = NSBezierPath(roundedRect: NSRect(x: 214, y: 360, width: 596, height: 32), xRadius: 12, yRadius: 12)
-        NSGradient(colors: [color(0x9AA3B6), color(0x5E6780)])!.draw(in: base, angle: -90)
-        // The thumb notch at the front of the base.
-        color(0x3E4560, 0.9).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 462, y: 372, width: 100, height: 14), xRadius: 7, yRadius: 7).fill()
-        // The seam between lid and base glows: closed, but still working. A wide bloom first, then the line.
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -18), blur: 80, color: color(0x4FF5C8, 1).cgColor)
-        color(0x4FF5C8).setFill()
-        for _ in 0..<3 {   // stacked shadows build a bright bloom that spills onto the desk
-            NSBezierPath(roundedRect: NSRect(x: 250, y: 388, width: 524, height: 15), xRadius: 7, yRadius: 7).fill()
-        }
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.setShadow(offset: .zero, blur: 26, color: color(0x4FF5C8, 1).cgColor)
-        color(0x7DFFD9).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 236, y: 391, width: 552, height: 9), xRadius: 4.5, yRadius: 4.5).fill()
-        ctx.restoreGState()
-        return true
+        draw(ctx); return true
     }
 }
 
@@ -67,21 +170,50 @@ func png(_ image: NSImage, pixels: Int) -> Data {
     return rep.representation(using: .png, properties: [:])!
 }
 
-let output = URL(fileURLWithPath: CommandLine.arguments[1])
-try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-var entries: [String] = []
-for points in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let pixels = points * scale
-        let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
-        try png(drawIcon(CGFloat(pixels)), pixels: pixels).write(to: output.appendingPathComponent(name))
-        entries.append("""
-            {"idiom":"mac","size":"\(points)x\(points)","scale":"\(scale)x","filename":"\(name)"}
-        """)
+let root = URL(fileURLWithPath: CommandLine.arguments[1])
+
+// The Icon Composer icon, for macOS 26 and later: the tile is the icon's fill, which changes with the appearance.
+// Each specialization list starts with the default value: a lone "dark" entry beside a plain key is ignored (ictool, 2026-12-04).
+let composer = root.appendingPathComponent("AppIcon.icon")
+let assets = composer.appendingPathComponent("Assets")
+try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+try png(image(1024) { fillComposerCanvas($0); orange($0) }, pixels: 1024).write(to: assets.appendingPathComponent("orange.png"))
+try png(image(1024) { fillComposerCanvas($0); stars(scale: 0.8) }, pixels: 1024).write(to: assets.appendingPathComponent("stars.png"))
+func composerColor(_ hex: UInt32) -> String {
+    String(format: "extended-srgb:%.5f,%.5f,%.5f,1.00000", Double(hex >> 16 & 0xFF) / 255, Double(hex >> 8 & 0xFF) / 255,
+           Double(hex & 0xFF) / 255)
+}
+func gradient(_ colors: [UInt32]) -> String {   // Icon Composer takes exactly two colours, top to bottom
+    "{ \"linear-gradient\" : [ \"\(composerColor(colors.first!))\", \"\(composerColor(colors.last!))\" ] }"
+}
+let json = """
+{
+  "fill-specializations" : [
+    { "value" : \(gradient(creamColors)) },
+    { "appearance" : "dark", "value" : \(gradient(nightColors)) }
+  ],
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "name" : "Orange",
+          "image-name" : "orange.png",
+          "glass" : false
+        },
+        {
+          "name" : "Stars",
+          "image-name" : "stars.png",
+          "hidden-specializations" : [ { "value" : true }, { "appearance" : "dark", "value" : false } ],
+          "glass" : false
+        }
+      ]
     }
+  ],
+  "supported-platforms" : {
+    "squares" : [ "macOS" ]
+  }
 }
-try ("{\"images\":[\n" + entries.joined(separator: ",\n") + "\n],\"info\":{\"version\":1,\"author\":\"xcode\"}}\n")
-    .write(to: output.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
-if CommandLine.arguments.count > 2 {
-    try png(drawIcon(1024), pixels: 1024).write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
-}
+
+"""
+try json.write(to: composer.appendingPathComponent("icon.json"), atomically: true, encoding: .utf8)
+
