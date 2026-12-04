@@ -406,6 +406,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         menuBar.actions = self
         menuBar.onToggleDashboard = { [weak self] in self?.toggleDashboard() }
         menuBar.onOpenOptions = { [weak self] in self?.utilityUI?.send(.closeDashboard) }
+        menuBar.dashboardOpen = { [weak self] in self?.utilityUI?.dashboardVisible == true }
         menuBar.install()
         record(category: .configuration, newState: .ready, reasons: ["appLaunched"])
         recoverSessionSummary()

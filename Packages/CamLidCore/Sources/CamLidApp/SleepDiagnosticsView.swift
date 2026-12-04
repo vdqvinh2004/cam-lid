@@ -178,6 +178,7 @@ private struct DiagnosticContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
         }
+        .disclosureGroupStyle(RowDisclosureStyle())
         .font(.caption)
     }
     private func detailRow(_ label: String, _ value: String) -> some View {

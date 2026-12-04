@@ -260,8 +260,10 @@ enum PhoneRequests {
         set { preferences.set(try? JSONEncoder().encode(newValue), forKey: Self.settingsKey); onChanged?() }
     }
 
+    /// The topic is read only while ntfy is on: a read can bring up the keychain prompt, and an off channel needs no topic.
     func status(showTopic: Bool) -> PhoneAlertsStatus {
-        PhoneAlertsStatus(settings: settings, ntfyTopic: showTopic ? secrets.read(.ntfyTopic) : nil,
+        let current = settings
+        return PhoneAlertsStatus(settings: current, ntfyTopic: showTopic && current.ntfyEnabled ? secrets.read(.ntfyTopic) : nil,
                           ntfyTopicSet: secrets.exists(.ntfyTopic), ntfyTokenSet: secrets.exists(.ntfyToken),
                           telegramTokenSet: secrets.exists(.telegramToken), telegramChatSet: secrets.exists(.telegramChat),
                           lastResult: lastResult)

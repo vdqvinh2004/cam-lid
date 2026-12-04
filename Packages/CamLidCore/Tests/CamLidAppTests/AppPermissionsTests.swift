@@ -104,7 +104,7 @@ import CamLidCLI
         editor.notificationPermission = status
         editor.onAuthorizeNotifications = { Issue.record("Rendering cannot request notifications") }
         let host = NSHostingController(rootView: SettingsView(editor: editor, statusSummary: "No power",
-            onCommit: { _, _ in Issue.record("Permissions cannot save config"); return .failed("Fixture") }, onClose: {}, onOpenActivityLog: {}))
+            onCommit: { _, _ in Issue.record("Permissions cannot save config"); return .failed("Fixture") }, onClose: {}))
         host.view.frame = NSRect(x: 0, y: 0, width: 580, height: 500)
         host.view.layoutSubtreeIfNeeded()
         #expect(host.view.fittingSize.width > 0 && host.view.fittingSize.height > 0)

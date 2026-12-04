@@ -245,6 +245,9 @@ struct PhoneAlertsTests {
         // launch never brings up the keychain prompt.
         #expect(app.utilityUIState().phoneAlerts.ntfyTopic == nil)
         #expect(app.phoneAlertsState(showsTopic: true).ntfyTopic == topic)
+        // ntfy off: the topic is kept but not read, so Settings shows no topic and asks the keychain for nothing.
+        #expect(try await operate("alerts set", ["ntfy", "off"]).contains("\"topicSet\":true"))
+        #expect(app.phoneAlertsState(showsTopic: true).ntfyTopic == nil)
     }
 
     @Test func theCLIRefusesASecretTypedOnTheCommandLine() {
@@ -298,4 +301,12 @@ private final class FakeTransport: PhoneTransport, @unchecked Sendable {
         case .failure: throw URLError(.notConnectedToInternet, userInfo: [NSURLErrorFailingURLStringErrorKey: request.url?.absoluteString ?? ""])
         }
     }
+}
+
+/// Settings regains focus after a keychain prompt only when the prompt took focus from CamLid (2026-12-04).
+@Test func aPromptReturnsFocusOnlyWhenItTookItFromCamLid() {
+    let now = Date()
+    #expect(PromptFocus.tookFocusFromUs(resignedAt: now.addingTimeInterval(-0.1), now: now))
+    #expect(!PromptFocus.tookFocusFromUs(resignedAt: now.addingTimeInterval(-30), now: now))
+    #expect(!PromptFocus.tookFocusFromUs(resignedAt: nil, now: now))
 }

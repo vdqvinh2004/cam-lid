@@ -132,6 +132,10 @@ public final class MenuBarController: NSObject {
     /// Left-click target. The real app toggles the anchored NSPanel here.
     public var onToggleDashboard: (() -> Void)?
     public var onOpenOptions: (() -> Void)?
+    /// Whether the dashboard is showing; opening the menu then waits for it to close (see `showMenu`).
+    public var dashboardOpen: () -> Bool = { false }
+    private var menuOpen = false
+    private var pendingMenu: NSObjectProtocol?
 
     public weak var actions: (any MenuBarActions)?
 
@@ -321,6 +325,7 @@ public final class MenuBarController: NSObject {
     /// Call from the dashboard panel dismissal path (including Esc) so
     /// keyboard focus returns to the status item per MASTER.
     public func restoreFocusToStatusItem() {
+        guard !menuOpen else { return }   // the menu owns focus until it closes
         statusItem?.button?.window?.makeFirstResponder(statusItem?.button)
     }
 
@@ -344,10 +349,31 @@ public final class MenuBarController: NSObject {
     public var anchorButton: NSStatusBarButton? { statusItem?.button }
 
     public func showMenu() {
+        guard statusItem?.button != nil, !menuOpen else { return }
+        menuOpen = true
+        let closingDashboard = dashboardOpen()
         onOpenOptions?()
+        guard closingDashboard else { popUpMenu(); return }
+        // The dashboard's process is the active app. When the dashboard closes, macOS hands focus to another app, and that
+        // switch closes a menu that is already open (owner, 2026-12-04). So the menu opens after the switch, or after 0.3 s.
+        pendingMenu = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.openPendingMenu() }
+            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated { self?.openPendingMenu() }
+        }
+    }
+    private func openPendingMenu() {
+        guard let pendingMenu else { return }
+        NSWorkspace.shared.notificationCenter.removeObserver(pendingMenu)
+        self.pendingMenu = nil
+        popUpMenu()
+    }
+    private func popUpMenu() {
+        defer { menuOpen = false }
         guard let button = statusItem?.button else { return }
-        let menu = buildMenu()
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
+        buildMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
     }
 
     func installApplicationMenu() {

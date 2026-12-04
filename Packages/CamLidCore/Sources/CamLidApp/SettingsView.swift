@@ -187,18 +187,17 @@ public struct SettingsView: View {
     public let statusSummary: String
     public let onCommit: (ConfigPatch, Int) -> SettingsCommitResult
     public let onClose: () -> Void
-    public let onOpenActivityLog: () -> Void
     public let onSectionChange: (SettingsSection) -> Void
     public let showsPanePicker: Bool
 
     public init(editor: SettingsEditor, statusSummary: String,
         onCommit: @escaping (ConfigPatch, Int) -> SettingsCommitResult,
-        onClose: @escaping () -> Void, onOpenActivityLog: @escaping () -> Void,
+        onClose: @escaping () -> Void,
         onSectionChange: @escaping (SettingsSection) -> Void = { _ in },
         showsPanePicker: Bool = true) {
         self.editor = editor; self.statusSummary = statusSummary
         self.onCommit = onCommit; self.onClose = onClose
-        self.onOpenActivityLog = onOpenActivityLog; self.onSectionChange = onSectionChange
+        self.onSectionChange = onSectionChange
         self.showsPanePicker = showsPanePicker
     }
 
@@ -232,7 +231,7 @@ public struct SettingsView: View {
     private var settingsForm: some View {
         Form {
             switch editor.section {
-            case .general: SettingsGeneralPane(editor: editor, onOpenActivity: onOpenActivityLog)
+            case .general: SettingsGeneralPane(editor: editor)
             case .agents: SettingsAgentsPane(editor: editor)
             case .notifications: SettingsNotificationsPane(editor: editor)
             case .updates: SettingsUpdatesPane(editor: editor)
@@ -254,13 +253,15 @@ private struct SettingsUpdatesPane: View {
                 .padding(.vertical, 4)
         }
         Section {
+            LabeledContent(tr("Installed version"), value: UpdatesView.bundleVersion)
+                .accessibilityIdentifier("camlid.settings.installedVersion")
             Toggle(tr("Check for new releases once a day"), isOn: Binding(get: { editor.automaticUpdateChecks },
                 set: { editor.setAutomaticUpdateChecks($0) }))
                 .help(tr("Ask GitHub once a day whether a newer release exists"))
                 .accessibilityLabel(tr("Check for new releases once a day"))
                 .accessibilityIdentifier("camlid.settings.updateChecks")
         } footer: {
-            Text(tr("Off by default. When on, CamLid asks GitHub’s public releases API once a day, with no account, cookies or system profile. It only tells you that a newer release exists; it never downloads or installs anything."))
+            Text(tr("Checks ask GitHub only when you click Check for Updates, or once a day if the daily check is on. They send no account, no cookies and no system profile. Downloads start only when you click Update."))
         }
     }
 }
@@ -310,7 +311,6 @@ private struct SettingsNotificationsPane: View {
 /// Defaults for new sessions, the app, history and the agent skill.
 private struct SettingsGeneralPane: View {
     @ObservedObject var editor: SettingsEditor
-    let onOpenActivity: () -> Void
 
     var body: some View {
         Section {
@@ -334,8 +334,6 @@ private struct SettingsGeneralPane: View {
             }
             .help(tr("Applies right away. System follows the macOS language."))
             .accessibilityIdentifier("camlid.settings.language")
-        }
-        Section {
             Toggle(tr("Launch at login"), isOn: Binding(get: { editor.draft.launchAtLogin }, set: editor.setLaunchAtLogin))
                 .help(tr("Open CamLid at login without starting a session"))
                 .accessibilityLabel(tr("Launch at login"))
@@ -345,13 +343,17 @@ private struct SettingsGeneralPane: View {
                 Button(tr("Apply startup preference")) { editor.onApplyLogin?() }
             }
             SettingsFieldOutcome(editor: editor, key: "launchAtLogin")
-            LabeledContent(tr("Activity history")) {
-                Button(tr("Open Activity…"), action: onOpenActivity)
-                    .help(tr("Search, export or delete local activity"))
-            }
-        } footer: {
-            Text(tr("Activity stays on this Mac for 14 days; it never holds prompts, code or transcripts."))
+        } header: {
+            Text(tr("App"))
         }
+    }
+}
+
+/// The CamLid skill file for AI agents (moved from General on 2026-12-04, so everything about agents is in one tab).
+private struct AgentSkillSection: View {
+    @ObservedObject var editor: SettingsEditor
+
+    var body: some View {
         Section {
             Toggle(tr("Let AI agents use CamLid"), isOn: Binding(get: { editor.agentSkillPath != nil },
                 set: { editor.onSetAgentSkill?($0) }))
@@ -363,7 +365,7 @@ private struct SettingsGeneralPane: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
             }
         } header: {
-            Text(tr("AI agents"))
+            Text(tr("CamLid skill"))
         } footer: {
             Text(tr("Off by default. When on, CamLid writes one file, ~/.agents/skills/camlid/SKILL.md, in your home folder, where AI agents on this Mac can read it. Turning it off removes that file unless you have changed it. CamLid never writes it at launch."))
         }
@@ -459,6 +461,8 @@ private struct SettingsAgentsPane: View {
             }
         } header: {
             Text(tr("Agents that may delay sleep"))
+        } footer: {
+            Text(tr("Click an agent to select it. While a selected agent is working, an Auto session keeps the Mac awake."))
         }
         Section {
             BadgeFlowLayout(spacing: 8, lineSpacing: 8) {
@@ -472,8 +476,11 @@ private struct SettingsAgentsPane: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } header: {
             Text(tr("Music that may delay sleep"))
+        } footer: {
+            Text(tr("While a selected source plays, an Auto session keeps the Mac awake."))
         }
         WatchedProgramsSection(editor: editor)
+        AgentSkillSection(editor: editor)
     }
 
     private var allProvidersButton: some View {
@@ -680,11 +687,12 @@ private struct SettingsClosedLidSection: View {
 
     var body: some View {
         Section {
-            // The one status line; details below on request.
-            PreviewBuildNotice(text: editor.capabilityText.isEmpty ? nil : editor.capabilityText)
-            // Helper actions sit up front only when something needs doing; otherwise they live under Details.
-            // The helper's actions sit in one place for every state: install, reinstall and remove.
-            helperButtons
+            // The status line, with the helper's actions (install, reinstall, remove) beside it in every state.
+            HStack(alignment: .center) {
+                PreviewBuildNotice(text: editor.capabilityText.isEmpty ? nil : editor.capabilityText)
+                Spacer(minLength: 12)
+                helperButtons
+            }
             ForEach(editor.keepAwakeApps.filter(\.resetsSleepSetting), id: \.self) { app in
                 Label(trf("%@ resets the sleep setting and will interrupt closed lid. Quit %@ or remove its helper.", app.name, app.name),
                       systemImage: "exclamationmark.triangle")
@@ -697,16 +705,15 @@ private struct SettingsClosedLidSection: View {
                     .font(.caption)
                     .help(tr("They won’t stop closed lid, but your Mac may stay awake after CamLid finishes."))
             }
-            Toggle(tr("Keep awake with the lid closed"), isOn: Binding(get: { editor.draft.closedLidOptIn }, set: editor.setClosedLidOptIn))
+            Toggle(isOn: Binding(get: { editor.draft.closedLidOptIn }, set: editor.setClosedLidOptIn)) {
+                Text(tr("Keep awake with the lid closed"))
+                Text(tr("With the lid open, a session keeps this Mac awake whether or not this is on. This option also keeps it awake with the lid closed, which needs the helper."))
+            }
                 .disabled(!ClosedLidOffer.optionEnabled(helperState: editor.helperState, optionOn: editor.draft.closedLidOptIn))
                 .help(tr("Lets sessions keep this Mac awake with the lid closed, within the safety limits"))
                 .accessibilityLabel(Text(tr("Keep awake with the lid closed")))
                 .accessibilityIdentifier("camlid.settings.closedLid.enabled")
             ClosedLidSuggestion(editor: editor)
-            Text(tr("With the lid open, a session keeps this Mac awake whether or not this is on. This option also keeps it awake with the lid closed, which needs the helper."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if editor.draft.closedLidOptIn {
                 // Spec 035 D2: always on, with no setting.
                 Label(tr("When the lid closes, CamLid locks the screen."), systemImage: "lock")
@@ -753,6 +760,8 @@ private struct SettingsClosedLidSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .disclosureGroupStyle(RowDisclosureStyle())
+        } header: {
+            Text(tr("Closed lid"))
         }
         .alert(tr("Allow closed lid on an untested Mac?"), isPresented: $confirmingUntested) {
             Button(tr("Allow")) { editor.onSetUntestedAcknowledgement?(true) }
