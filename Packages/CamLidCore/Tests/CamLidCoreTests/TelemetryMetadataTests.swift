@@ -80,6 +80,10 @@ struct TelemetryMetadataTests {
         var invalid = json; invalid["availability"] = "available"; invalid["valueCelsius"] = 42
         #expect(throws: (any Error).self) { try JSONDecoder().decode(TemperatureObservation.self, from: JSONSerialization.data(withJSONObject: invalid)) }
         #expect(TemperatureObservation(valueCelsius: .nan, availability: "available").availability == "error")
+        // An available reading carries no reason code; only a missing one says why (2026-12-04).
+        #expect(TemperatureObservation(valueCelsius: 30, sensorID: "gasGauge", displayName: "Battery", source: "test",
+                                       sampledAtMonotonic: 1, availability: "available").reasonCode == nil)
+        #expect(TemperatureObservation.unsupported.reasonCode == "noQualifiedTemperatureSource")
     }
     @Test func typedLidCannotContradictLegacyState() throws {
         let snapshot = try HealthSnapshot(lidState: .open, lid: LidObservation(state: .closed, sampledAtMonotonic: 20))

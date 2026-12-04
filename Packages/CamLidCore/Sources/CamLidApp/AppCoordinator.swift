@@ -1156,7 +1156,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             helperAvailable: installed, recoveryRequired: holdReconciler.restoration == .failed,
             recoveryJournalReady: installed, ownershipEvidence: ownership, matchingGlobalOverrideObserved: false,
             backendVerified: installed && holdReconciler.status != .lost, leaseVerified: leaseVerified,
-            safetyQualifying: leaseVerified && holdReconciler.stopReasons.isEmpty,
+            // Without a lease only leaseNotVerified applies; this code is for a helper that refused or lost it.
+            safetyQualifying: holdReconciler.stopReasons.isEmpty,
             requestedClosedLidIntent: config.closedLidOptIn))
     }
 
