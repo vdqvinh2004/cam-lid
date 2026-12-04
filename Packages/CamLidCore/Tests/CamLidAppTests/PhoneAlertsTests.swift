@@ -303,10 +303,15 @@ private final class FakeTransport: PhoneTransport, @unchecked Sendable {
     }
 }
 
-/// Settings regains focus after a keychain prompt only when the prompt took focus from CamLid (2026-12-04).
+/// Settings regains focus after a keychain or admin prompt only when the prompt took focus from CamLid (2026-12-04).
 @Test func aPromptReturnsFocusOnlyWhenItTookItFromCamLid() {
     let now = Date()
-    #expect(PromptFocus.tookFocusFromUs(resignedAt: now.addingTimeInterval(-0.1), now: now))
-    #expect(!PromptFocus.tookFocusFromUs(resignedAt: now.addingTimeInterval(-30), now: now))
-    #expect(!PromptFocus.tookFocusFromUs(resignedAt: nil, now: now))
+    // The usual order: the prompt's activation arrives while CamLid is still active.
+    #expect(PromptFocus.windowToRestore(active: true, keyWindow: "settings", resigned: nil, now: now) == "settings")
+    #expect(PromptFocus.windowToRestore(active: true, keyWindow: String?.none, resigned: nil, now: now) == nil)
+    // The other order: CamLid resigned just before.
+    #expect(PromptFocus.windowToRestore(active: false, keyWindow: nil, resigned: ("settings", now.addingTimeInterval(-0.1)), now: now) == "settings")
+    // Another app was in front when the prompt appeared.
+    #expect(PromptFocus.windowToRestore(active: false, keyWindow: nil, resigned: ("settings", now.addingTimeInterval(-30)), now: now) == nil)
+    #expect(PromptFocus.windowToRestore(active: false, keyWindow: String?.none, resigned: nil, now: now) == nil)
 }

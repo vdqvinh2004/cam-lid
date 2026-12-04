@@ -64,7 +64,9 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     }
     private func applicationActivated(bundle: String?, pid: pid_t?) {
         if bundle == PromptFocus.promptHost {
-            if PromptFocus.tookFocusFromUs(resignedAt: resigned?.at, now: Date()) { windowBeforePrompt = resigned?.window }
+            // `??`: the same prompt can take focus again; only another app's activation forgets the window.
+            windowBeforePrompt = PromptFocus.windowToRestore(active: NSApp.isActive, keyWindow: NSApp.keyWindow,
+                                                             resigned: resigned, now: Date()) ?? windowBeforePrompt
             return
         }
         guard let window = windowBeforePrompt else { return }
@@ -514,9 +516,13 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
 /// Keychain and administrator password prompts are shown by SecurityAgent.
 enum PromptFocus {
     static let promptHost = "com.apple.SecurityAgent"
-    /// The prompt took focus from this process only if this process lost it just before; otherwise it was another app's.
-    static func tookFocusFromUs(resignedAt: Date?, now: Date) -> Bool {
-        guard let resignedAt else { return false }
-        return now.timeIntervalSince(resignedAt) < 1
+    /// The window to bring back when the prompt closes, or nil when the prompt took focus from another app.
+    /// macOS posts the prompt's activation before this process resigns (measured 2026-12-04), so a still-active
+    /// process loses its key window to the prompt; a resign just before covers the other order.
+    static func windowToRestore<Window>(active: Bool, keyWindow: Window?, resigned: (window: Window, at: Date)?,
+                                        now: Date) -> Window? {
+        if active { return keyWindow }
+        guard let resigned, now.timeIntervalSince(resigned.at) < 1 else { return nil }
+        return resigned.window
     }
 }
