@@ -7,7 +7,8 @@ enum AboutPanel {
 
     static func show() {
         // The menu bar app is not active by itself, so the panel would open behind other windows.
-        NSApp.activate()
+        // Cooperative activate() is refused while another app is frontmost (commit 93fad85).
+        NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 

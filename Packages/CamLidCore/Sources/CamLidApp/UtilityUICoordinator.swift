@@ -28,9 +28,20 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     private var onboardingRequest: (id: UUID, continuation: CheckedContinuation<Bool, Never>)?
     private var acceptingQuit = false
     private var quitAfterSettingsClose = false
+    /// A keychain or administrator prompt takes focus from a CamLid window. When it closes, macOS gives focus to another
+    /// app and buries that window (seen in the system log, 2026-12-04), so the window that had focus gets it back.
+    private var resigned: (window: NSWindow, at: Date)?
+    private var windowBeforePrompt: NSWindow?
+    private var activationObserver: NSObjectProtocol?
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         installMenu()
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let bundle = app?.bundleIdentifier, pid = app?.processIdentifier
+                MainActor.assumeIsolated { self?.applicationActivated(bundle: bundle, pid: pid) }
+            }
         pipe = UtilityUIPipe(input: .standardInput, output: .standardOutput, receive: { [weak self] data in
             guard let self, let command = try? JSONDecoder().decode(UtilityUICommand.self, from: data) else { return }
             self.receive(command)
@@ -47,6 +58,21 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     /// Spec 039: macOS may give a `camlid://` URL to this process; the main process acts on it.
     public func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { send(.openURL(url.absoluteString)) }
+    }
+    public func applicationWillResignActive(_ notification: Notification) {
+        resigned = NSApp.keyWindow.map { ($0, Date()) }
+    }
+    private func applicationActivated(bundle: String?, pid: pid_t?) {
+        if bundle == PromptFocus.promptHost {
+            if PromptFocus.tookFocusFromUs(resignedAt: resigned?.at, now: Date()) { windowBeforePrompt = resigned?.window }
+            return
+        }
+        guard let window = windowBeforePrompt else { return }
+        windowBeforePrompt = nil
+        // Back to this process already, or the window is gone: nothing to restore.
+        guard pid != ProcessInfo.processInfo.processIdentifier, window.isVisible else { return }
+        NSApp.activate(ignoringOtherApps: true)   // cooperative activate() is refused while another app is frontmost
+        window.makeKeyAndOrderFront(nil)
     }
     public func applicationDidBecomeActive(_ notification: Notification) {
         if settingsWindow?.isVisible == true { visibilityChanged() }
@@ -286,7 +312,6 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         let view = SettingsView(editor: editor, statusSummary: tr("Power protection unavailable"),
             onCommit: { _, _ in .failed("App unavailable. Draft preserved.") },
             onClose: { [weak self] in self?.settingsWindow?.performClose(nil) },
-            onOpenActivityLog: { [weak self] in self?.send(.activity) },
             onSectionChange: { [weak self] section in self?.send(.section(section)); self?.toolbar?.select(section) }, showsPanePicker: false)
         let host = NSHostingController(rootView: view)
         host.sizingOptions = []
@@ -388,7 +413,8 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     }
     /// Opens a window in front of every other app's windows, also when it was already open behind them.
     static func bringToFront(_ window: NSWindow) {
-        NSApp.activate()
+        // Cooperative activate() is refused while another app is frontmost (commit 93fad85): the window showed but got no keys.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
     }
@@ -483,4 +509,14 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     @objc private func openWelcome() { send(.onboarding) }
     @objc private func openUpdates() { send(.updates) }
     @objc private func quitMain() { send(.quit) }
+}
+
+/// Keychain and administrator password prompts are shown by SecurityAgent.
+enum PromptFocus {
+    static let promptHost = "com.apple.SecurityAgent"
+    /// The prompt took focus from this process only if this process lost it just before; otherwise it was another app's.
+    static func tookFocusFromUs(resignedAt: Date?, now: Date) -> Bool {
+        guard let resignedAt else { return false }
+        return now.timeIntervalSince(resignedAt) < 1
+    }
 }

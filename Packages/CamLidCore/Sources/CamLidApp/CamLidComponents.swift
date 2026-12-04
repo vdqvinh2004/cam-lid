@@ -193,7 +193,7 @@ enum CamLidPillTone: Equatable {
     var fill: AnyShapeStyle {
         switch self {
         case .neutral: AnyShapeStyle(Color.primary.opacity(0.05))
-        case .selected: AnyShapeStyle(Color.accentColor.opacity(0.12))
+        case .selected: AnyShapeStyle(Color.accentColor.opacity(0.2))
         case .activity: AnyShapeStyle(.quaternary)
         }
     }
@@ -201,7 +201,7 @@ enum CamLidPillTone: Equatable {
     var stroke: Color {
         switch self {
         case .neutral: Color.primary.opacity(0.12)
-        case .selected: Color.accentColor.opacity(0.55)
+        case .selected: Color.accentColor   // full accent: selection reads without a check mark (owner, 2026-12-04)
         case .activity: Color.primary.opacity(0.08)
         }
     }

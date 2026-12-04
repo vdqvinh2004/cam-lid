@@ -84,7 +84,7 @@ struct DashboardLifecycleTests {
                 styleMask: [.titled, .closable], backing: .buffered, defer: true)
             window.isReleasedWhenClosed = false
             let content = NSHostingController(rootView: SettingsView(editor: editor, statusSummary: "Preview",
-                onCommit: { _, revision in .saved(revision: revision + 1) }, onClose: {}, onOpenActivityLog: {}))
+                onCommit: { _, revision in .saved(revision: revision + 1) }, onClose: {}))
             retainedHost = content
             retainedView = content.view
             window.contentViewController = content

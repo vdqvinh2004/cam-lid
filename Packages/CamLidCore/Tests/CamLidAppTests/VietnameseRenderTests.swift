@@ -41,7 +41,7 @@ import CamLidCore
             try write(DashboardView(data: data, onOpenLog: {}, onClose: {}, onCapabilityAction: { _ in }, onOpenUpdates: {}),
                       width: 380, named: "vi-dashboard-\(suffix).png", dark: dark)
             try write(SettingsView(editor: editor, statusSummary: "Preview", onCommit: { _, revision in .saved(revision: revision + 1) },
-                                   onClose: {}, onOpenActivityLog: {}),
+                                   onClose: {}),
                       width: 620, named: "vi-settings-\(suffix).png", dark: dark)
             try write(ActivityLogView(transitions: [], storageError: nil, outcome: nil, isLoading: false, onRefresh: {},
                                       onExportRedacted: {}, onDeleteSession: { _ in }, onDeleteAll: {}, onDeleteResult: { _ in }),
@@ -53,9 +53,18 @@ import CamLidCore
             updates.updates = UpdateSnapshot(phase: .available, reason: "updateAvailable", version: "0.2.0")
             updates.canInstallUpdates = true
             let notifications = SettingsEditor(configuration: try Configuration(), revision: 1, section: .notifications)
-            for (name, pane) in [("updates", updates), ("notifications", notifications)] {
+            // ntfy on (its settings folded under a disclosure), Telegram off with its bot kept.
+            let alertsOn = SettingsEditor(configuration: try Configuration(), revision: 1, section: .notifications)
+            alertsOn.phoneAlerts.settings.ntfyEnabled = true
+            alertsOn.phoneAlerts.ntfyTopic = "camlid-preview-topic"
+            alertsOn.phoneAlerts.ntfyTopicSet = true
+            alertsOn.phoneAlerts.telegramTokenSet = true
+            let others = try [SettingsSection.general, .agents, .safety].map {
+                ($0.rawValue, SettingsEditor(configuration: try Configuration(), revision: 1, section: $0))
+            }
+            for (name, pane) in others + [("updates", updates), ("notifications", notifications), ("notifications-on", alertsOn)] {
                 try write(SettingsView(editor: pane, statusSummary: "Preview", onCommit: { _, revision in .saved(revision: revision + 1) },
-                                       onClose: {}, onOpenActivityLog: {}).frame(height: 620),
+                                       onClose: {}).frame(height: 900),
                           width: 620, named: "vi-settings-\(name)-\(suffix).png", dark: dark)
             }
         }

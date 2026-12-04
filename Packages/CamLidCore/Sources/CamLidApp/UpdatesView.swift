@@ -47,7 +47,6 @@ public struct UpdatesView: View {
                 ProgressView().controlSize(.small).accessibilityLabel(busyText)
             }
             if showsButtons { buttons }
-            footer
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
@@ -112,15 +111,6 @@ public struct UpdatesView: View {
     }
     /// Why Check is off while buttons are shown: only a recovery holds checks (spec 021).
     private var checkWaitHelp: String { tr("Finish recovery first, then check for updates.") }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(trf("Installed version %@", installedVersion))
-            Text(tr("Checks ask GitHub only when you click Check for Updates, or once a day if the daily check is on. They send no account, no cookies and no system profile. Downloads start only when you click Update."))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.caption).foregroundStyle(.secondary)
-    }
 
     private var busyText: String {
         switch snapshot.phase {

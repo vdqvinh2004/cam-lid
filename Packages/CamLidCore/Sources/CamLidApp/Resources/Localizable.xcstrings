@@ -617,7 +617,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tác nhân AI"
+            "value": "AI agent"
           }
         }
       }
@@ -4037,7 +4037,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cho phép tác nhân AI dùng CamLid"
+            "value": "Cho phép AI agent dùng CamLid"
           }
         }
       }
@@ -4747,7 +4747,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mặc định tắt. Khi bật, CamLid ghi một tệp, ~/.agents/skills/camlid/SKILL.md, trong thư mục nhà của bạn để tác nhân AI trên Mac này đọc được. Tắt đi sẽ xóa tệp đó, trừ khi bạn đã sửa tệp. CamLid không bao giờ ghi tệp này lúc mở app."
+            "value": "Mặc định tắt. Khi bật, CamLid ghi một tệp, ~/.agents/skills/camlid/SKILL.md, trong thư mục nhà của bạn để AI agent trên Mac này đọc được. Tắt đi sẽ xóa tệp đó, trừ khi bạn đã sửa tệp. CamLid không bao giờ ghi tệp này lúc mở app."
           }
         }
       }
@@ -9277,6 +9277,20 @@
     "Battery safety limit reached. Connect power to keep the Mac awake.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã chạm giới hạn an toàn của pin. Hãy cắm nguồn để giữ máy thức."}}}},
     "Timed duration; on battery the choices stop at the battery time limit": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thời lượng Hẹn giờ; khi chạy pin, các lựa chọn dừng ở giới hạn thời gian pin"}}}},
     "On this Mac": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trên máy Mac này"}}}},
-    "Opens Settings › Updates, where you can install it": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở Cài đặt › Cập nhật, nơi bạn có thể cài bản mới"}}}}
+    "Opens Settings › Updates, where you can install it": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở Cài đặt › Cập nhật, nơi bạn có thể cài bản mới"}}}},
+    "Off. The topic is kept for when you turn ntfy on again.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang tắt. Chủ đề được giữ lại để dùng khi bạn bật ntfy lần nữa."}}}},
+    "Remove Topic": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xoá chủ đề"}}}},
+    "Delete the topic and access token from the keychain. Turning ntfy on again makes a new topic.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xoá chủ đề và mã truy cập khỏi Keychain. Bật ntfy lại sẽ tạo chủ đề mới."}}}},
+    "ntfy settings": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cài đặt ntfy"}}}},
+    "Telegram settings": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cài đặt Telegram"}}}},
+    "Off. The bot token and chat are kept for when you turn Telegram on again.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang tắt. Mã bot và chat được giữ lại để dùng khi bạn bật Telegram lần nữa."}}}},
+    "Remove Bot": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xoá bot"}}}},
+    "Delete the bot token and chat ID from the keychain.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xoá mã bot và Chat ID khỏi Keychain."}}}},
+    "Save the bot token and find the chat ID; alerts start then.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lưu mã bot và tìm Chat ID; cảnh báo sẽ bắt đầu gửi sau đó."}}}},
+    "App": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Ứng dụng"}}}},
+    "CamLid skill": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kỹ năng CamLid"}}}},
+    "Click an agent to select it. While a selected agent is working, an Auto session keeps the Mac awake.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bấm vào một tác nhân để chọn. Khi tác nhân đã chọn đang làm việc, phiên Tự động giữ Mac thức."}}}},
+    "While a selected source plays, an Auto session keeps the Mac awake.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi nguồn đã chọn đang phát, phiên Tự động giữ Mac thức."}}}},
+    "Installed version": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phiên bản đã cài"}}}}
   }
 }
