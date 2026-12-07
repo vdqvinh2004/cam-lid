@@ -37,7 +37,7 @@ build_swift() {
     env -u SDKROOT -u MACOSX_DEPLOYMENT_TARGET swift build -c "$CONFIG" --package-path "$pkg" "$@" \
       -Xswiftc -file-prefix-map -Xswiftc "$SRCROOT=." -Xswiftc -debug-prefix-map -Xswiftc "$SRCROOT=." \
       -Xcc -ffile-prefix-map="$SRCROOT=." -Xcc -fdebug-prefix-map="$SRCROOT=." \
-      ${CAMLID_BUILD_ROOT:+-Xswiftc -file-prefix-map -Xswiftc "$CAMLID_BUILD_ROOT=/build" -Xswiftc -debug-prefix-map -Xswiftc "$CAMLID_BUILD_ROOT=/build" -Xlinker -oso_prefix -Xlinker "$CAMLID_BUILD_ROOT" -Xlinker -S}
+      ${CAMLID_BUILD_ROOT:+-Xswiftc -file-prefix-map -Xswiftc "$CAMLID_BUILD_ROOT=/build" -Xswiftc -debug-prefix-map -Xswiftc "$CAMLID_BUILD_ROOT=/build" -Xlinker -oso_prefix -Xlinker "$CAMLID_BUILD_ROOT" -Xlinker -S -Xlinker -x}
   else
     env -u SDKROOT -u MACOSX_DEPLOYMENT_TARGET swift build -c "$CONFIG" --package-path "$pkg" "$@"
   fi

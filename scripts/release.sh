@@ -54,10 +54,11 @@ mkdir -p dist
 echo "== Building $VERSION ($COMMIT)"
 # Release binaries must not carry this checkout's path or the temporary build folder: the checkout maps to ".", the build
 # folder to /build, and the linker strips it from the object paths (-oso_prefix). Then the code hashes match between builds.
+# -S -x: no debug info or local symbols in the shipped binaries (about 4 MB of the 12 MB app); crash logs show offsets.
 xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath "$BUILD" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 MARKETING_VERSION="$VERSION" CAMLID_BUILD_ROOT="$BUILD" \
   OTHER_SWIFT_FLAGS="\$(inherited) -file-prefix-map $PWD=. -debug-prefix-map $PWD=. -file-prefix-map $BUILD=/build -debug-prefix-map $BUILD=/build" \
-  OTHER_LDFLAGS="\$(inherited) -Wl,-oso_prefix,$BUILD -Wl,-S" build >"$BUILD/build.log" 2>&1 \
+  OTHER_LDFLAGS="\$(inherited) -Wl,-oso_prefix,$BUILD -Wl,-S -Wl,-x" build >"$BUILD/build.log" 2>&1 \
   || { tail -30 "$BUILD/build.log" >&2; exit 1; }
 APP="$BUILD/Build/Products/Release/CamLid.app"
 HELPER="$APP/Contents/Library/LaunchServices/camlid-power-helper"
