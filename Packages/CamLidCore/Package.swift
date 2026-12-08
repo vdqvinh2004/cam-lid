@@ -13,6 +13,8 @@ let package = Package(
     dependencies: [
         .package(path: "../CamLidPowerWire"),
         .package(path: "../CamLidSensors"),
+        // The Cam Group package shared with cam-face: design components, language switch, About, GitHub updates.
+        .package(url: "https://github.com/vdqvinh2004/cam-kit", exact: "0.1.0"),
     ],
     targets: [
         .target(
@@ -28,7 +30,8 @@ let package = Package(
         .target(
             name: "CamLidApp",
             dependencies: ["CamLidCore", "CamLidCLI", .product(name: "CamLidPowerWire", package: "CamLidPowerWire"),
-                           .product(name: "CamLidSensors", package: "CamLidSensors")],
+                           .product(name: "CamLidSensors", package: "CamLidSensors"),
+                           .product(name: "CamKit", package: "cam-kit")],
             path: "Sources/CamLidApp",
             resources: [.process("Resources")]
         ),
@@ -49,7 +52,8 @@ let package = Package(
         ),
         .testTarget(
             name: "CamLidAppTests",
-            dependencies: ["CamLidApp", .product(name: "CamLidSensors", package: "CamLidSensors")],
+            dependencies: ["CamLidApp", .product(name: "CamLidSensors", package: "CamLidSensors"),
+                           .product(name: "CamKit", package: "cam-kit")],
             path: "Tests/CamLidAppTests"
         ),
     ]

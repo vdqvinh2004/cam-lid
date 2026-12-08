@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import Foundation
 import Testing
 import CamLidCore

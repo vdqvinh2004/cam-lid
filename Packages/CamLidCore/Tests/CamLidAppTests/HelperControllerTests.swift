@@ -1,3 +1,4 @@
+import CamKit
 import Foundation
 import Testing
 @testable import CamLidApp
@@ -120,9 +121,9 @@ private final class Flag: @unchecked Sendable {
         let seen = Seen()
         let controller = HelperController(status: { .installed(loaded: true) },
             runAdmin: { op in seen.lock.withLock { seen.operations.append(op) }; return HelperOperationResult(accepted: true, reason: "installed", detail: nil) })
-        Localization.$languageOverride.withValue(true) { controller.install() }
+        CamLanguage.$override.withValue(true) { controller.install() }
         await settle { !controller.busy }
-        Localization.$languageOverride.withValue(true) { controller.uninstall() }
+        CamLanguage.$override.withValue(true) { controller.uninstall() }
         await settle { !controller.busy }
         #expect(seen.lock.withLock { seen.operations } == ["install", "uninstall"])
     }

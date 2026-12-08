@@ -1,3 +1,4 @@
+import CamKit
 import CamLidCore
 import Foundation
 import Testing
@@ -50,7 +51,7 @@ struct UpdateInstallTests {
         let controller = found(assets: assets, installer: installer, box: ContextBox())
         #expect(controller.canInstall)
         #expect(installer.requests.isEmpty)     // offering the update downloads nothing
-        controller.installAvailable(endingSession: false)
+        controller.installAvailable(consented: false)
         #expect(installer.requests == ["0.2.0"])
         #expect(controller.snapshot.phase == .preparing)
     }
@@ -60,7 +61,7 @@ struct UpdateInstallTests {
         let box = ContextBox()
         let noAssets = found(assets: nil, installer: installer, box: box)
         #expect(!noAssets.canInstall)
-        noAssets.installAvailable(endingSession: false)
+        noAssets.installAvailable(consented: false)
         #expect(installer.requests.isEmpty)
         installer.canInstall = false
         #expect(!found(assets: assets, installer: installer, box: box).canInstall)
@@ -71,7 +72,7 @@ struct UpdateInstallTests {
         let box = ContextBox()
         let controller = found(assets: assets, installer: installer, box: box)
         box.value.recoveryRequired = true
-        controller.installAvailable(endingSession: true)
+        controller.installAvailable(consented: true)
         // The release stays shown (the Dashboard notice depends on it); the reason says why the install waits.
         #expect(controller.snapshot.phase == .available && controller.snapshot.reason == "recoveryRequired")
         #expect(!controller.canInstall)
@@ -88,9 +89,9 @@ struct UpdateInstallTests {
         let controller = found(assets: assets, installer: installer, box: box)
         box.value.sessionActive = true
         #expect(controller.canInstall)                       // a session does not hold the install; the sheet asks first
-        controller.installAvailable(endingSession: false)
+        controller.installAvailable(consented: false)
         #expect(installer.requests.isEmpty)
-        controller.installAvailable(endingSession: true)
+        controller.installAvailable(consented: true)
         #expect(installer.requests == ["0.2.0"])
     }
 
@@ -98,7 +99,7 @@ struct UpdateInstallTests {
         let installer = FakeInstaller()
         let quits = Counter()
         let controller = found(assets: assets, installer: installer, box: ContextBox()) { quits.value += 1 }
-        controller.installAvailable(endingSession: false)
+        controller.installAvailable(consented: false)
         installer.finish(.launched(4242))
         #expect(controller.snapshot.phase == .installing)
         #expect(quits.value == 1)
@@ -107,7 +108,7 @@ struct UpdateInstallTests {
     @Test func aQuitThatStaysCancelledStopsTheSwapAndSaysWhy() {
         let installer = FakeInstaller()
         let controller = found(assets: assets, installer: installer, box: ContextBox())
-        controller.installAvailable(endingSession: false)
+        controller.installAvailable(consented: false)
         installer.finish(.launched(4242))
         #expect(controller.snapshot.phase == .installing)
         controller.installQuitWasCancelled()
@@ -118,7 +119,7 @@ struct UpdateInstallTests {
     @Test func aFailedInstallNamesItsCheckAndOffersNoRetryUntilTheNextCheck() {
         let installer = FakeInstaller()
         let controller = found(assets: assets, installer: installer, box: ContextBox())
-        controller.installAvailable(endingSession: false)
+        controller.installAvailable(consented: false)
         installer.finish(.failed("updateSignerMismatch"))
         #expect(controller.snapshot.phase == .error && controller.snapshot.reason == "updateSignerMismatch")
         #expect(!controller.canInstall)
@@ -129,26 +130,26 @@ struct UpdateInstallTests {
             ["assets": items.map { ["name": $0.0, "browser_download_url": $0.1] as [String: Any] }]
         }
         let complete = release([(zipName, base + zipName), (zipName + ".sha256", base + zipName + ".sha256")])
-        #expect(GitHubReleaseDriver.assets(of: complete, version: "0.2.0") == assets)
-        #expect(GitHubReleaseDriver.assets(of: release([(zipName, base + zipName)]), version: "0.2.0") == nil)
+        #expect(GitHubReleaseFeed.assets(of: complete, version: "0.2.0", identity: .camLid) == assets)
+        #expect(GitHubReleaseFeed.assets(of: release([(zipName, base + zipName)]), version: "0.2.0", identity: .camLid) == nil)
         let plainHTTP = base.replacingOccurrences(of: "https", with: "http")
-        #expect(GitHubReleaseDriver.assets(of: release([(zipName, plainHTTP + zipName), (zipName + ".sha256", base + zipName + ".sha256")]),
-                                           version: "0.2.0") == nil)
-        #expect(GitHubReleaseDriver.assets(of: release([(zipName, "https://example.com/" + zipName),
-                                                        (zipName + ".sha256", base + zipName + ".sha256")]), version: "0.2.0") == nil)
-        #expect(GitHubReleaseDriver.assets(of: [:], version: "0.2.0") == nil)
+        #expect(GitHubReleaseFeed.assets(of: release([(zipName, plainHTTP + zipName), (zipName + ".sha256", base + zipName + ".sha256")]),
+                                         version: "0.2.0", identity: .camLid) == nil)
+        #expect(GitHubReleaseFeed.assets(of: release([(zipName, "https://example.com/" + zipName),
+                                                      (zipName + ".sha256", base + zipName + ".sha256")]), version: "0.2.0", identity: .camLid) == nil)
+        #expect(GitHubReleaseFeed.assets(of: [:], version: "0.2.0", identity: .camLid) == nil)
     }
 
     /// Earlier updates' downloads are removed when a real app starts; a test host leaves a home folder alone.
     @Test @MainActor func earlierDownloadsAreRemovedOnlyByARealApp() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("cml-dl-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
-        let old = UpdateInstaller.downloadsFolder(home: home).appendingPathComponent("0.4.1/unpacked", isDirectory: true)
+        let old = UpdateInstaller.downloadsFolder(home: home, identity: .camLid).appendingPathComponent("0.4.1/unpacked", isDirectory: true)
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
-        UpdateInstaller.removeEarlierDownloads(home: home, isApp: false)
+        UpdateInstaller.removeEarlierDownloads(home: home, identity: .camLid, isApp: false)
         #expect(FileManager.default.fileExists(atPath: old.path))
-        UpdateInstaller.removeEarlierDownloads(home: home, isApp: true)
-        #expect(!FileManager.default.fileExists(atPath: UpdateInstaller.downloadsFolder(home: home).path))
-        #expect(UpdateInstaller.downloadsFolder(home: home).path.hasSuffix("/Library/Caches/CamLid/Update"))
+        UpdateInstaller.removeEarlierDownloads(home: home, identity: .camLid, isApp: true)
+        #expect(!FileManager.default.fileExists(atPath: UpdateInstaller.downloadsFolder(home: home, identity: .camLid).path))
+        #expect(UpdateInstaller.downloadsFolder(home: home, identity: .camLid).path.hasSuffix("/Library/Caches/CamLid/Update"))
     }
 }

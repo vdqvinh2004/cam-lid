@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import CamLidCore
 import CamLidCLI
 import Darwin
@@ -1412,7 +1413,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case .installUpdate(let endingSession):
             // The user agreed in the sheet to end this session. It is ended only when the restart starts.
             agreedSessionStart = endingSession ? session?.startedAtMonotonic : nil
-            updates.installAvailable(endingSession: endingSession); refresh()
+            updates.installAvailable(consented: endingSession); refresh()
         case .enableClosedLid(let revision): enableClosedLid(expectedRevision: revision)
         case .setAutomaticUpdateChecks(let on): updates.setAutomaticChecks(on); refresh()
         case .setMusicSource(let source, let on): setMusicSource(source, on)

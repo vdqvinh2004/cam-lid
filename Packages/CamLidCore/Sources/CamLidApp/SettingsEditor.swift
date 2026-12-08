@@ -1,3 +1,4 @@
+import CamKit
 import Foundation
 import SwiftUI
 import CamLidCore

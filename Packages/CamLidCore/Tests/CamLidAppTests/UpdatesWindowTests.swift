@@ -1,3 +1,4 @@
+import CamKit
 import Testing
 @testable import CamLidApp
 
@@ -6,7 +7,9 @@ import Testing
 struct UpdatesWindowTests {
     private func window(_ phase: UpdatePhase, _ reason: String, canInstall: Bool, canCheck: Bool = true,
                         sessionActive: Bool = false) -> UpdatesView {
-        UpdatesView(snapshot: UpdateSnapshot(phase: phase, reason: reason, version: "0.2.0"), canCheck: canCheck,
+        // The controller marks a release whose install a recovery or unsaved Settings holds as waiting.
+        let waiting = phase == .available && ["recoveryRequired", "unsavedSettings"].contains(reason)
+        return UpdatesView(snapshot: UpdateSnapshot(phase: phase, reason: reason, version: "0.2.0", waiting: waiting), canCheck: canCheck,
                     canInstall: canInstall, sessionActive: sessionActive, installedVersion: "0.1.0", onCheck: {})
     }
 

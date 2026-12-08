@@ -1,41 +1,25 @@
+import CamKit
 import Foundation
-import Observation
 
 /// Spec 028: the language CamLid shows. System follows macOS; English and Vietnamese are fixed choices.
-public enum AppLanguage: String, CaseIterable, Codable, Sendable {
-    case system, english, vietnamese
-}
-
-/// Observed storage: a SwiftUI body that calls `tr` redraws when the language changes.
-@Observable final class LanguageState: @unchecked Sendable {
-    var isVietnamese = false
-}
+public typealias AppLanguage = CamLanguageChoice
 
 /// Keys are the English text. The Vietnamese values come from `Localizable.xcstrings`, which SwiftPM compiles into the
 /// package's `vi.lproj`. CamLid chooses the language itself (Settings › General), so it does not use the system lookup.
 enum Localization {
-    nonisolated(unsafe) static let state = LanguageState()
-
-    /// Tests scope a language to their own task with `$languageOverride.withValue`, so no other test reads it.
-    @TaskLocal static var languageOverride: Bool? = nil
-
     /// True while Vietnamese is shown. The main app sets it from the saved choice; the utility process sets it from its state.
+    /// The switch is CamKit's (observed, so a SwiftUI body that calls `tr` redraws); tests scope a language to their own
+    /// task with `CamLanguage.$override.withValue`.
     static var isVietnamese: Bool {
-        get { languageOverride ?? state.isVietnamese }
-        set { state.isVietnamese = newValue }
+        get { CamLanguage.isVietnamese }
+        set { CamLanguage.isVietnamese = newValue }
     }
 
     /// Whether a saved choice shows Vietnamese now. System follows the first preferred language of macOS.
-    static func resolve(_ choice: AppLanguage) -> Bool {
-        switch choice {
-        case .vietnamese: true
-        case .english: false
-        case .system: Locale.preferredLanguages.first?.hasPrefix("vi") ?? false
-        }
-    }
+    static func resolve(_ choice: AppLanguage) -> Bool { CamLanguage.resolve(choice) }
 
     /// The formatting locale for dates and numbers (spec 028 FR-005), so they follow the chosen language.
-    static var locale: Locale { isVietnamese ? Locale(identifier: "vi_VN") : Locale(identifier: "en_US") }
+    static var locale: Locale { CamLanguage.locale }
 
     static func text(_ key: String) -> String { text(key, vietnamese: isVietnamese) }
 

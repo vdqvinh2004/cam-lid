@@ -112,32 +112,32 @@
         }
       }
     },
-    "%@ Installing stops the running session first. You will be asked to confirm.": {
+    "Installing stops the running session first. You will be asked to confirm.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ Việc cài đặt sẽ dừng phiên đang chạy trước. Bạn sẽ được hỏi xác nhận."
+            "value": "Việc cài đặt sẽ dừng phiên đang chạy trước. Bạn sẽ được hỏi xác nhận."
           }
         }
       }
     },
-    "%@ Installing waits until recovery is finished.": {
+    "Installing waits until recovery is finished.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ Việc cài đặt chờ cho đến khi phục hồi xong."
+            "value": "Việc cài đặt chờ cho đến khi phục hồi xong."
           }
         }
       }
     },
-    "%@ Installing waits until the pending Settings change is saved.": {
+    "Installing waits until the pending Settings change is saved.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ Việc cài đặt chờ cho đến khi thay đổi cài đặt đang chờ được lưu."
+            "value": "Việc cài đặt chờ cho đến khi thay đổi cài đặt đang chờ được lưu."
           }
         }
       }
