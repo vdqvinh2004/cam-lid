@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import SwiftUI
 import Testing
 @testable import CamLidApp
@@ -32,7 +33,7 @@ import Testing
                                             canCheck: true, canInstall: true, installedVersion: "0.1.0", onCheck: {})),
             ("available-session-active", UpdatesView(snapshot: UpdateSnapshot(phase: .available, reason: "updateAvailable", version: "0.2.0"),
                                                      canCheck: true, canInstall: true, sessionActive: true, installedVersion: "0.1.0", onCheck: {})),
-            ("available-waiting-settings", UpdatesView(snapshot: UpdateSnapshot(phase: .available, reason: "unsavedSettings", version: "0.2.0"),
+            ("available-waiting-settings", UpdatesView(snapshot: UpdateSnapshot(phase: .available, reason: "unsavedSettings", version: "0.2.0", waiting: true),
                                                        canCheck: true, canInstall: false, installedVersion: "0.1.0", onCheck: {})),
             ("available-no-installer", UpdatesView(snapshot: UpdateSnapshot(phase: .available, reason: "updateAvailable", version: "0.2.0"),
                                                    canCheck: true, canInstall: false, installedVersion: "0.1.0", onCheck: {})),

@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import Darwin
 import CamLidCore
 

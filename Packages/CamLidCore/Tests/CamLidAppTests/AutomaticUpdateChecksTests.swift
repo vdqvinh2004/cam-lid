@@ -1,3 +1,4 @@
+import CamKit
 import Foundation
 import Testing
 @testable import CamLidApp

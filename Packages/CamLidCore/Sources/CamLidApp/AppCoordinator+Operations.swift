@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import CamLidCLI
 import CamLidCore
 import CamLidPowerWire
@@ -439,7 +440,7 @@ extension AppCoordinator {
         if session != nil, !endingSession { return CLIReply.refused(command, reason: "sessionActive") }
         // The same agreement the Updates window records: a session ends only when the user agreed, and only at the restart.
         agreedSessionStart = endingSession ? session?.startedAtMonotonic : nil
-        updates.installAvailable(endingSession: endingSession)
+        updates.installAvailable(consented: endingSession)
         refresh()
         let phase = updates.snapshot.phase
         guard phase == .preparing || phase == .installing else {
@@ -527,7 +528,7 @@ extension AppCoordinator {
         case "diagnostics": menuBarOpenSleepDiagnostics()
         case "welcome": showOnboarding()
         case "about": AboutPanel.show()
-        case "releases": NSWorkspace.shared.open(GitHubReleaseDriver.releasesPage)
+        case "releases": NSWorkspace.shared.open(CamAppIdentity.camLid.releasesPage)
         default: return CLIReply.refused(command, reason: "unknownWindow", detail: window)
         }
         return CLIReply.done(command, changed: false, ["window": window])

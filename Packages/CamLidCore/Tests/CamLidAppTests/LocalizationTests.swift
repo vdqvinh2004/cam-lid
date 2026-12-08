@@ -1,3 +1,4 @@
+import CamKit
 import Foundation
 import Testing
 import CamLidCore
@@ -92,7 +93,7 @@ struct LocalizationTests {
     /// Vietnamese is scoped to this test only. The agent state stays a code (`camlid status` prints it), and the completion check
     /// that decides whether a Mac sleeps after agent work reads that code, so both must hold in either language.
     @Test @MainActor func machineOutputAndSafetyChecksStayEnglishInVietnamese() throws {
-        try Localization.$languageOverride.withValue(true) {
+        try CamLanguage.$override.withValue(true) {
             let badge = AgentBadgeState(provider: "codex", enabled: true, tasks: [], processCount: 1, observationKnown: false)
             #expect(badge.observedState == "Unknown")
             let json = String(decoding: try JSONEncoder().encode(badge), as: UTF8.self)
@@ -104,7 +105,7 @@ struct LocalizationTests {
     /// The Dashboard marks an unknown thermal or lid reading for attention by its code, whatever the language shows.
     @Test @MainActor func dashboardAttentionFollowsTheCodeInEitherLanguage() {
         for vietnamese in [false, true] {
-            Localization.$languageOverride.withValue(vietnamese) {
+            CamLanguage.$override.withValue(vietnamese) {
                 let rows = DashboardMetric.from(nil)
                 #expect(rows.first { $0.id == "thermal" }?.attention == true)
                 #expect(rows.first { $0.id == "lid" }?.attention == true)
@@ -116,7 +117,7 @@ struct LocalizationTests {
     @Test @MainActor func controlStatusKeepsAgentStatesAsCodesInVietnamese() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
         let app = fixture.makeCoordinator()
-        try await Localization.$languageOverride.withValue(true) {
+        try await CamLanguage.$override.withValue(true) {
             let reply = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.status, payload: Data()))
             let status = try #require(JSONSerialization.jsonObject(with: Data(reply.json.utf8)) as? [String: Any])
             let rows = try #require(status["agentDetection"] as? [[String: Any]])
@@ -161,7 +162,7 @@ struct LocalizationTests {
 
     /// Every item of the status menu is in Vietnamese in Vietnamese mode, the mode item included.
     @Test @MainActor func statusMenuHasNoEnglishItemInVietnamese() {
-        let titles = Localization.$languageOverride.withValue(true) { MenuBarController().buildMenu().items.map(\.title) }
+        let titles = CamLanguage.$override.withValue(true) { MenuBarController().buildMenu().items.map(\.title) }
         let english = ["Show Dashboard", "Auto", "Stop", "Settings…", "Activity Log…", "Why is my Mac awake?…",
                        "Welcome & Safety…", "Check for Updates…", "About CamLid", "Quit CamLid"]
         #expect(english.allSatisfy { !titles.contains($0) }, "English items left: \(titles.filter { english.contains($0) })")
@@ -186,8 +187,8 @@ struct LocalizationTests {
             guard let english = entry.english.filled(arguments), let vietnamese = entry.vietnamese.filled(arguments) else {
                 missed.append("unfillable entry"); continue
             }
-            let inVietnamese = Localization.$languageOverride.withValue(true) { Localization.display(english) }
-            let inEnglish = Localization.$languageOverride.withValue(false) { Localization.display(english) }
+            let inVietnamese = CamLanguage.$override.withValue(true) { Localization.display(english) }
+            let inEnglish = CamLanguage.$override.withValue(false) { Localization.display(english) }
             if inVietnamese != vietnamese || inEnglish != english { missed.append(english) }
         }
         #expect(missed.isEmpty, "Entries that do not show in the current language: \(missed.prefix(8))")
@@ -196,25 +197,25 @@ struct LocalizationTests {
     /// The battery notice that stayed in Vietnamese on the Dashboard reads in English after the switch; unknown text is kept.
     @Test func displayShowsAStoredNoticeInTheCurrentLanguage() {
         let stored = "Battery is below the start level. Connect the charger or check the entry level in Safety settings."
-        Localization.$languageOverride.withValue(true) {
+        CamLanguage.$override.withValue(true) {
             #expect(Localization.display(stored) == "Pin thấp hơn mức bắt đầu. Hãy cắm sạc, hoặc kiểm tra mức vào trong cài đặt An toàn.")
             #expect(Localization.display("Helper exited with code 3.") == "Helper exited with code 3.")
         }
-        Localization.$languageOverride.withValue(false) {
+        CamLanguage.$override.withValue(false) {
             #expect(Localization.display(stored) == stored)
         }
     }
 
     /// The helper's and the Settings editor's status lines are stored in English and shown in the current language.
     @Test @MainActor func statusLinesAreStoredInEnglishAndShownInTheCurrentLanguage() {
-        let helper = Localization.$languageOverride.withValue(true) { HelperController(status: { .notInstalled }, keepAwakeApps: { [] }) }
+        let helper = CamLanguage.$override.withValue(true) { HelperController(status: { .notInstalled }, keepAwakeApps: { [] }) }
         #expect(helper.message == "Helper status has not been checked.")
-        Localization.$languageOverride.withValue(true) {
+        CamLanguage.$override.withValue(true) {
             #expect(Localization.display(helper.message) == Localization.text("Helper status has not been checked.", vietnamese: true))
         }
-        let editor = Localization.$languageOverride.withValue(true) { SettingsEditor(configuration: try! Configuration(), revision: 1) }
+        let editor = CamLanguage.$override.withValue(true) { SettingsEditor(configuration: try! Configuration(), revision: 1) }
         #expect(editor.loginMessage == "Login registration has not been checked.")
-        Localization.$languageOverride.withValue(true) {
+        CamLanguage.$override.withValue(true) {
             #expect(Localization.display(editor.loginMessage) == Localization.text("Login registration has not been checked.", vietnamese: true))
         }
     }

@@ -187,6 +187,9 @@ only while the lid is closed or the screen is locked. The topic and tokens stay 
 
 Requires Xcode 27 (Swift 6.4, macOS 27 SDK).
 
+CamLidCore uses [CamKit](https://github.com/vdqvinh2004/cam-kit), the Cam Group package shared with cam-face (design
+components, language switch, About window, GitHub release updates). SwiftPM and Xcode fetch it at the pinned version.
+
 ```sh
 xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath "$HOME/CamLidBuild" \

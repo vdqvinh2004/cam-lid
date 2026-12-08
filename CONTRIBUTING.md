@@ -12,6 +12,8 @@ swift test --package-path Packages/LidNativeAdapter
 swift test --package-path Packages/LidRecoveryBroker
 xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build
 ```
+CamLidCore uses [CamKit](https://github.com/vdqvinh2004/cam-kit), the Cam Group package shared with cam-face (design
+components, language switch, About window, GitHub release updates). SwiftPM and Xcode fetch it at the pinned version.
 Xcode 27 (Swift 6.4) is the canonical toolchain. `project.yml` is the XcodeGen source (`xcodegen generate` after
 changing targets). An ad-hoc build changes the app's code hash, so click *Reinstall helper…* after installing one; a
 build signed with the release certificate keeps the installed helper working.

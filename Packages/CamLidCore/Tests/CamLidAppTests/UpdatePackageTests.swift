@@ -1,9 +1,10 @@
+import CamKit
 import Foundation
 import Testing
-@testable import CamLidCore
+@testable import CamLidApp
 
 /// Canned `codesign` answers: whether the signature verifies, and the designated requirement it names.
-private struct CodesignFake: HelperCommandRunning {
+private struct CodesignFake: CamCommandRunning {
     let verifies: Bool
     let requirement: String
     func run(_ executable: String, _ arguments: [String]) -> (status: Int32, output: String) {
@@ -55,29 +56,29 @@ struct UpdatePackageTests {
 
     @Test func theLeafCertificateIsReadOnlyFromACertificateRequirement() {
         let leaf = String(repeating: "f", count: 40)
-        #expect(CodeSignature.leaf(inDesignatedRequirement: "designated => identifier \"x\" and certificate leaf = H\"\(leaf)\"") == leaf)
-        #expect(CodeSignature.leaf(inDesignatedRequirement: "designated => cdhash H\"\(String(repeating: "a", count: 40))\"") == nil)
-        #expect(CodeSignature.leaf(inDesignatedRequirement: "certificate leaf = H\"\(String(repeating: "F", count: 40))\"") == nil)
+        #expect(CamKit.CodeSignature.leaf(inDesignatedRequirement: "designated => identifier \"x\" and certificate leaf = H\"\(leaf)\"") == leaf)
+        #expect(CamKit.CodeSignature.leaf(inDesignatedRequirement: "designated => cdhash H\"\(String(repeating: "a", count: 40))\"") == nil)
+        #expect(CamKit.CodeSignature.leaf(inDesignatedRequirement: "certificate leaf = H\"\(String(repeating: "F", count: 40))\"") == nil)
     }
 
     @Test func aBundleIsAcceptedOnlyWithThePinnedSignerTheIdentifierAndTheReleasedVersion() throws {
         let app = try fixtureApp()
         defer { try? FileManager.default.removeItem(at: app.deletingLastPathComponent()) }
         let good = CodesignFake(verifies: true, requirement: requirement())
-        #expect(UpdatePackage.verifyBundle(app, pinnedLeaf: leaf, version: "0.2.0", runner: good) == nil)
-        #expect(UpdatePackage.verifyBundle(app, pinnedLeaf: leaf, version: "0.2.0",
+        #expect(UpdatePackage.verifyBundle(app, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0", runner: good) == nil)
+        #expect(UpdatePackage.verifyBundle(app, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0",
                                            runner: CodesignFake(verifies: false, requirement: requirement())) == .signatureInvalid)
-        #expect(UpdatePackage.verifyBundle(app, pinnedLeaf: leaf, version: "0.2.0",
+        #expect(UpdatePackage.verifyBundle(app, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0",
                                            runner: CodesignFake(verifies: true, requirement: requirement(leaf: String(repeating: "a", count: 40)))) == .signerMismatch)
-        #expect(UpdatePackage.verifyBundle(app, pinnedLeaf: leaf, version: "0.2.0",
+        #expect(UpdatePackage.verifyBundle(app, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0",
                                            runner: CodesignFake(verifies: true, requirement: "designated => cdhash H\"\(String(repeating: "b", count: 40))\""))
                 == .signerMismatch)
-        #expect(UpdatePackage.verifyBundle(app, pinnedLeaf: leaf, version: "0.3.0", runner: good) == .versionMismatch)
-        #expect(UpdatePackage.verifyBundle(app.appendingPathComponent("missing.app"), pinnedLeaf: leaf, version: "0.2.0",
+        #expect(UpdatePackage.verifyBundle(app, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.3.0", runner: good) == .versionMismatch)
+        #expect(UpdatePackage.verifyBundle(app.appendingPathComponent("missing.app"), identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0",
                                            runner: good) == .bundleMissing)
         let other = try fixtureApp(identifier: "com.example.other")
         defer { try? FileManager.default.removeItem(at: other.deletingLastPathComponent()) }
-        #expect(UpdatePackage.verifyBundle(other, pinnedLeaf: leaf, version: "0.2.0", runner: good) == .identifierMismatch)
+        #expect(UpdatePackage.verifyBundle(other, identifier: CamAppIdentity.camLid.bundleIdentifier, pinnedLeaf: leaf, version: "0.2.0", runner: good) == .identifierMismatch)
     }
 
     @Test func theSwapScriptWaitsForTheAppThenSwapsThenOpensItWithTheSameArguments() throws {
@@ -91,6 +92,6 @@ struct UpdatePackageTests {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("swap-\(UUID().uuidString).sh")
         try script.write(to: file, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(ProcessCommandRunner().run("/bin/sh", ["-n", file.path]).status == 0)
+        #expect(CamProcessRunner().run("/bin/sh", ["-n", file.path]).status == 0)
     }
 }

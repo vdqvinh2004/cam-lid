@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import SwiftUI
 import Testing
 import CamLidCore
