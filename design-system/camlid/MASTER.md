@@ -105,7 +105,7 @@ with no selected agent; Timed stays available. Popover height is formula-driven
 and verified against SwiftUI fitting size at exact width plus live Quartz bounds and AX frames.
 Activity rows show relative time (`2m ago`) with the absolute timestamp in help;
 a count line (`camlid.activity.count`) states `N records` or `M of N records` under filters.
-All Settings panes share one scroll container (`camlid.settings.scroll`) so Safety content
+All Settings panes share one scroll container (`cam.settings.scroll`, CamKit's `CamSettingsPane`) so Safety content
 cannot clip. No model, identifier, policy or backend change; semantic colors, focus, help
 and VoiceOver labels preserved.
 

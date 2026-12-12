@@ -1,4 +1,5 @@
 import SwiftUI
+import CamKit
 import CamLidCore
 
 /// One enrolled task row. `stateText`/`confidenceText` are preformatted by the
@@ -375,7 +376,7 @@ public struct DashboardView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
+        CamDashboardHeader(onActivity: onOpenLog) {
             if let grace = data.graceRemainingSeconds {
                 // Waiting to sleep: the countdown is the status. The icon replaces the "Sleep requested in" label.
                 HStack(spacing: 8) {
@@ -397,10 +398,6 @@ public struct DashboardView: View {
                     .accessibilityIdentifier(CamLidAccessibility.IDs.statusHeader)
                     .help(data.statusTitle + (data.displayedReasonText.isEmpty ? "" : ": " + data.displayedReasonText))
             }
-            Spacer(minLength: 4)
-            Button(action: onOpenLog) { Label(tr("Activity"), systemImage: "clock.arrow.circlepath") }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help(tr("Open Activity Log"))
-                .accessibilityIdentifier(CamLidAccessibility.IDs.viewLogButton)
         }
     }
 

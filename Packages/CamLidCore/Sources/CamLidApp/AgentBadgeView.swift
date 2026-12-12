@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CamKit
 import CamLidCore
 
 /// Provider mark: official artwork fitted into one fixed square. Raster marks
@@ -372,24 +373,12 @@ struct ModeBadges: View {
     var body: some View {
         HStack(spacing: 5) {
             ForEach([RequestedMode.auto, .timed], id: \.self) { mode in
-                Button { onSelect(mode) } label: {
-                    // Primary text and the menu bar's own marks: grey text on grey read as disabled.
-                    Label(buttonLabel(mode), systemImage: mode == .auto ? "arrow.triangle.2.circlepath" : "timer")
-                        .font(.callout.weight(isSelected(mode) ? .semibold : .regular))
-                        .foregroundStyle(isSelected(mode) ? Color.accentColor : Color.primary)
-                        .padding(.horizontal, 9).padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                        .camLidPill(isSelected(mode) ? .selected : .neutral)
-                        // Explicit colours do not dim with .disabled, so an unavailable Auto needs this to look unavailable.
-                        .opacity(isUnavailable(mode) ? 0.4 : 1)
-                }
-                    .buttonStyle(.borderless)
-                    .accessibilityAddTraits(isSelected(mode) ? .isSelected : [])
+                CamActionPill(buttonLabel(mode), systemImage: mode == .auto ? "arrow.triangle.2.circlepath" : "timer",
+                              selected: isSelected(mode), available: !isUnavailable(mode)) { onSelect(mode) }
                     .accessibilityValue(isSelected(mode) ? tr("Selected") : (isUnavailable(mode) ? tr("Unavailable") : tr("Not selected")))
                     .accessibilityLabel(accessibilityLabel(mode))
                     .accessibilityIdentifier("camlid.mode." + mode.rawValue)
                     .help(modeHelp(mode) + (isUnavailable(mode) ? tr(" Select an agent in Settings → Agents first.") : ""))
-                    .disabled(isUnavailable(mode))
             }
         }.accessibilityElement(children: .contain)
             .accessibilityLabel(tr("Session mode"))

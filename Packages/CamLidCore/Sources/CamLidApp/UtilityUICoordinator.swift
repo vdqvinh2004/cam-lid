@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import SwiftUI
 import Combine
 import CamLidCore
@@ -19,7 +20,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     private var settingsEditor: SettingsEditor?
     private var editorObservation: AnyCancellable?
     private var closeGuard: SettingsCloseGuard?
-    private var toolbar: SettingsToolbar?
+    private var settings: CamSettingsWindow?
     private var activityWindow: NSWindow?
     private var activity = ActivitySnapshot()
     private var historyInitiallySized = false
@@ -165,8 +166,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     /// Spec 028: the menu bar and the window titles are AppKit, so they are set again when the language changes.
     private func refreshLanguage() {
         installMenu()
-        toolbar?.refreshLabels()
-        settingsWindow?.title = tr("Settings")
+        settings?.refreshLabels()   // also titles the window with the pane name again
         activityWindow?.title = tr("Activity")
         onboardingWindow?.title = tr("Welcome to CamLid")
         sleepDiagnosticsWindow?.title = tr("Why Is My Mac Awake?")
@@ -314,14 +314,14 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         let view = SettingsView(editor: editor, statusSummary: tr("Power protection unavailable"),
             onCommit: { _, _ in .failed("App unavailable. Draft preserved.") },
             onClose: { [weak self] in self?.settingsWindow?.performClose(nil) },
-            onSectionChange: { [weak self] section in self?.send(.section(section)); self?.toolbar?.select(section) }, showsPanePicker: false)
-        let host = NSHostingController(rootView: view)
-        host.sizingOptions = []
-        let window = NSWindow(contentViewController: host)
-        window.isReleasedWhenClosed = false; window.title = tr("Settings")
-        window.contentMinSize = NSSize(width: 500, height: 360)   // SettingsView lays out from 500 pt; the picker and some content stay visible
-        window.setContentSize(NSSize(width: 580, height: SettingsSection.windowHeight)); window.center()
-        window.setFrameAutosaveName("CamLid.Settings")   // restores the size and position the person left, when one is saved
+            onSectionChange: { [weak self] section in self?.send(.section(section)); self?.settings?.select(section.rawValue) }, showsPanePicker: false)
+        // CamKit's Settings window (toolbar, 580 × 700, smallest 500 × 360, frame saved as "CamLid.Settings"); the pane
+        // shown follows the editor's section.
+        let panes = SettingsSection.allCases.map { section in
+            CamSettingsWindow.Pane(id: section.rawValue, symbol: section.symbol) { section.title }
+        }
+        let settings = CamSettingsWindow(name: "CamLid", panes: panes, selected: editor.section.rawValue) { _ in view }
+        let window = settings.window
         settingsWindow = window
         closeGuard = SettingsCloseGuard(editor: editor,
             installationPending: { [weak self] in self?.state?.installationPending ?? true },
@@ -333,7 +333,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
                 return self?.state?.installationPending == false
             }, onClose: { [weak self] in
                 guard let self else { return }
-                self.settingsWindow = nil; self.closeGuard = nil; self.toolbar = nil; self.settingsEditor = nil
+                self.settingsWindow = nil; self.closeGuard = nil; self.settings = nil; self.settingsEditor = nil
                 self.editorObservation = nil; self.send(.editorState(dirty: false))
                 if self.quitAfterSettingsClose {
                     self.send(.quitDecision(true)); self.acceptingQuit = true; NSApp.terminate(nil)
@@ -341,7 +341,18 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
             }, onKeepOpen: { [weak self] in
                 self?.quitAfterSettingsClose = false; self?.send(.quitDecision(false))
             })
-        window.delegate = closeGuard; toolbar = SettingsToolbar(editor: editor, window: window)
+        // The close guard keeps Settings open while edits are still being applied.
+        settings.shouldClose = { [weak self, weak window] in
+            guard let window, let closeGuard = self?.closeGuard else { return true }
+            return closeGuard.windowShouldClose(window)
+        }
+        settings.onClose = { [weak self, weak window] _ in
+            self?.closeGuard?.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: window))
+        }
+        settings.onSelect = { [weak editor] id in
+            if let section = SettingsSection(rawValue: id) { editor?.section = section }
+        }
+        self.settings = settings
         Self.bringToFront(window)
         visibilityChanged()
     }

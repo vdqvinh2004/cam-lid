@@ -55,7 +55,7 @@ public enum CamLidAccessibility {
         public static let taskList = "camlid.tasks.list"
         public static let stopButton = "camlid.actions.stop"
         public static let optionsButton = "camlid.actions.options"
-        public static let viewLogButton = "camlid.actions.viewLog"
+        public static let viewLogButton = "cam.dashboard.activity"   // set by CamKit's CamDashboardHeader
         public static let closeButton = "camlid.actions.close"
         public static let startMenuItem = "camlid.menu.start"
         public static let settingsMenuItem = "camlid.menu.settings"

@@ -19,9 +19,6 @@ public enum SettingsSection: String, Codable, CaseIterable, Sendable {
         case .updates: "arrow.down.circle"
         }
     }
-    /// One content height for every pane, so switching panes never moves the window. Closed Lid, the tallest pane by default,
-    /// fits beside the picker; taller content (General) scrolls inside its pane.
-    public static let windowHeight: CGFloat = 700
 }
 
 public enum SettingsCommitResult: Codable, Sendable {

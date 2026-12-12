@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import SwiftUI
 import Testing
 import CamLidCore
@@ -57,14 +58,15 @@ import CamLidCore
     /// Switching panes never moves or resizes the Settings window (replaces the 2026-11-01 fit-to-pane rule).
     @Test func settingsTabsKeepWindowFrame() throws {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
-        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 580, height: 540),
-            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        let toolbar = SettingsToolbar(editor: editor, window: window)
+        let panes = SettingsSection.allCases.map { section in
+            CamSettingsWindow.Pane(id: section.rawValue, symbol: section.symbol) { section.title }
+        }
+        let settings = CamSettingsWindow(name: "CamLidTests", panes: panes, selected: editor.section.rawValue) { Text($0) }
+        let window = settings.window
         let initial = window.frame
         for section in SettingsSection.allCases {
             editor.section = section
-            toolbar.select(section)
+            settings.select(section.rawValue)
             #expect(window.frame == initial, "Tab \(section) changed the Settings window")
             #expect(window.title == section.title)
         }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CamKit
 import UniformTypeIdentifiers
 import CamLidCore
 
@@ -213,31 +214,26 @@ public struct SettingsView: View {
                 .padding(12).accessibilityIdentifier(CamLidAccessibility.IDs.settingsTabs)
                 Divider()
             }
-            ScrollView { settingsForm }
-                .accessibilityIdentifier("camlid.settings.scroll")
-            if let stored = editor.message, editor.fieldMessages.isEmpty,
-                !["Applied", "Changes saved.", "Current settings loaded.", "Editing…", "Applying…"].contains(stored) {
-                let message = Localization.display(stored)
-                CamLidStatusLabel(message, systemImage: "exclamationmark.circle",
-                                  tone: .danger, help: message)
-                    .padding(.horizontal, 16).padding(.bottom, 12)
+            CamSettingsPane {
+                switch editor.section {
+                case .general: SettingsGeneralPane(editor: editor)
+                case .agents: SettingsAgentsPane(editor: editor)
+                case .notifications: SettingsNotificationsPane(editor: editor)
+                case .updates: SettingsUpdatesPane(editor: editor)
+                case .safety: SettingsSafetyPane(editor: editor, isExpanded: $safetyExpanded)
+                }
+            } footer: {
+                if let stored = editor.message, editor.fieldMessages.isEmpty,
+                    !["Applied", "Changes saved.", "Current settings loaded.", "Editing…", "Applying…"].contains(stored) {
+                    let message = Localization.display(stored)
+                    CamLidStatusLabel(message, systemImage: "exclamationmark.circle",
+                                      tone: .danger, help: message)
+                        .padding(.horizontal, 16).padding(.bottom, 12)
+                }
             }
         }
-        .frame(minWidth: 500, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: editor.section) { _, section in onSectionChange(section) }
         .onAppear { editor.configureAutosave(onCommit) }
-    }
-
-    private var settingsForm: some View {
-        Form {
-            switch editor.section {
-            case .general: SettingsGeneralPane(editor: editor)
-            case .agents: SettingsAgentsPane(editor: editor)
-            case .notifications: SettingsNotificationsPane(editor: editor)
-            case .updates: SettingsUpdatesPane(editor: editor)
-            case .safety: SettingsSafetyPane(editor: editor, isExpanded: $safetyExpanded)
-            }
-        }.formStyle(.grouped).padding(.horizontal, 8)
     }
 }
 
@@ -246,22 +242,11 @@ private struct SettingsUpdatesPane: View {
     @ObservedObject var editor: SettingsEditor
 
     var body: some View {
-        Section {
+        CamUpdatesSettings(automaticChecks: Binding(get: { editor.automaticUpdateChecks },
+                                                    set: { editor.setAutomaticUpdateChecks($0) })) {
             UpdatesView(snapshot: editor.updates, canCheck: editor.canCheckUpdates, canInstall: editor.canInstallUpdates,
                         sessionActive: editor.updatesSessionActive, onCheck: { editor.onCheckUpdates?() },
                         onInstall: { editor.onInstallUpdate?($0) })
-                .padding(.vertical, 4)
-        }
-        Section {
-            LabeledContent(tr("Installed version"), value: UpdatesView.bundleVersion)
-                .accessibilityIdentifier("camlid.settings.installedVersion")
-            Toggle(tr("Check for new releases once a day"), isOn: Binding(get: { editor.automaticUpdateChecks },
-                set: { editor.setAutomaticUpdateChecks($0) }))
-                .help(tr("Ask GitHub once a day whether a newer release exists"))
-                .accessibilityLabel(tr("Check for new releases once a day"))
-                .accessibilityIdentifier("camlid.settings.updateChecks")
-        } footer: {
-            Text(tr("Checks ask GitHub only when you click Check for Updates, or once a day if the daily check is on. They send no account, no cookies and no system profile. Downloads start only when you click Update."))
         }
     }
 }
@@ -326,25 +311,14 @@ private struct SettingsGeneralPane: View {
         } footer: {
             Text(tr("The Dashboard changes only the current session."))
         }
-        Section {
-            Picker(tr("Language"), selection: Binding(get: { editor.language }, set: { editor.setLanguage($0) })) {
-                Text(tr("System")).tag(AppLanguage.system)
-                Text("English").tag(AppLanguage.english)
-                Text("Tiếng Việt").tag(AppLanguage.vietnamese)
-            }
-            .help(tr("Applies right away. System follows the macOS language."))
-            .accessibilityIdentifier("camlid.settings.language")
-            Toggle(tr("Launch at login"), isOn: Binding(get: { editor.draft.launchAtLogin }, set: editor.setLaunchAtLogin))
-                .help(tr("Open CamLid at login without starting a session"))
-                .accessibilityLabel(tr("Launch at login"))
-                .accessibilityIdentifier("camlid.settings.launchAtLogin")
+        CamAppSection(language: Binding(get: { editor.language }, set: { editor.setLanguage($0) }),
+                      launchAtLogin: Binding(get: { editor.draft.launchAtLogin }, set: editor.setLaunchAtLogin),
+                      launchHelp: tr("Open CamLid at login without starting a session")) {
             if editor.loginState == "error" || editor.loginState == "requiresApproval" || (editor.draft.launchAtLogin != (editor.loginState == "enabled")) {
                 Text(Localization.display(editor.loginMessage)).font(.caption).foregroundStyle(.secondary)
                 Button(tr("Apply startup preference")) { editor.onApplyLogin?() }
             }
             SettingsFieldOutcome(editor: editor, key: "launchAtLogin")
-        } header: {
-            Text(tr("App"))
         }
     }
 }
