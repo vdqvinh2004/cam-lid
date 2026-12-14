@@ -2,7 +2,7 @@
 
 **Feature context**: `011-awake-automation` | **Date**: 2026-10-08 | **Spec**: [spec.md](spec.md)
 **Branch**: Existing checkout retained; feature context is independent of Git branch.
-**Input**: [Comparison](external-comparison.md) and user-requested milestone planning.
+**Input**: A [other app] comparison (since removed from the repository) and user-requested milestone planning.
 
 ## Summary
 
@@ -42,9 +42,8 @@ Lease guarantees are limited to healthy executor timing. Joint app/helper failur
 ```text
 specs/011-awake-automation/
   spec.md, plan.md, tasks.md, research.md, data-model.md, quickstart.md
-  external-comparison.md
   contracts/awake-automation.md
-  evidence/external-cli-2026-10-08.md
+  evidence/integration-readiness.md
   checklists/requirements.md
 ```
 

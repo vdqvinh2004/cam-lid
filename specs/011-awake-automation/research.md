@@ -1,6 +1,6 @@
 # Research: M8 Awake Automation & Diagnostics
 
-**Date**: 2026-10-08. Installed CLI read-only inventory plus official [other app] and Apple sources; [comparison](external-comparison.md) owns detailed source links. Spec Kit research delegation reviewed vendor pages independently. No remaining design clarification; hardware qualification remains an explicit execution gate.
+**Date**: 2026-10-08. Installed CLI read-only inventory plus official [other app] and Apple sources. Spec Kit research delegation reviewed vendor pages independently. No remaining design clarification; hardware qualification remains an explicit execution gate.
 
 ## 1. Incremental scope
 

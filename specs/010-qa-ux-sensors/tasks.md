@@ -7,7 +7,7 @@
 ## Phase 1: Setup
 
 - [X] T001 Capture QA baseline, source/OS versions, severity and reproduction for every user finding (FR-001–017); no gate claims from code inspection.
-- [X] T002 [P] Inspect installed [other app] native dashboard/options/settings through bounded automated navigation and document exact visible evidence or unresolved surface in specs/010-qa-ux-sensors/external-comparison.md; no power/provider/license changes.
+- [X] T002 [P] Inspect installed [other app] native dashboard/options/settings through bounded automated navigation and document exact visible evidence or unresolved surface in a comparison note (since removed from the repository); no power/provider/license changes.
 - [X] T003 [P] Record source/model/build/reference/permission feasibility inventory for numerical temperature and lid candidate; vendor mocks are not qualification (FR-009–011).
 
 ## Phase 2: Foundation

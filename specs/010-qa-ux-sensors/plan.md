@@ -25,7 +25,7 @@ Pre-research and post-design: PASS for the design. Safety precedence/verified re
 
 ## Project Structure
 
-Documentation: `specs/010-qa-ux-sensors/{spec,plan,research,data-model,quickstart,external-comparison,tasks}.md`, `contracts/{interaction,status}.md`, `checklists/requirements.md`.
+Documentation: `specs/010-qa-ux-sensors/{spec,plan,research,data-model,quickstart,tasks}.md`, `contracts/{interaction,status}.md`, `checklists/requirements.md`.
 
 Existing implementation seams (future edits only):
 
