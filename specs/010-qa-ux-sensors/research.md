@@ -31,7 +31,7 @@ Decision: native toggle-button badges express Detection On/Off, with separate Ac
 
 ## R7 Closed-lid resolution remains M1-owned
 
-Decision: improve readiness explanation now; qualify backend in M1, integrate only after its support/recovery gate. [other app] documents global SleepDisabled plus helper/watchdog; this is feasibility evidence, not proof of crash restoration/manual Sleep. Existing L01–L20 govern independent recovery, durable owned journal, bounded leases/readbacks and conflicts. Alternative: delegate production control to user's [other app] CLI rejected for v1: its exposed commands affect shared app mode, have no CamLid ownership lease contract, and user holds could be overwritten. No licensing changes/private socket integration. Apple external-display clamshell is a distinct qualified topology, not fulfillment of no-monitor use.
+Decision: improve readiness explanation now; qualify backend in M1, integrate only after its support/recovery gate. A global SleepDisabled plus helper/watchdog design is feasibility evidence, not proof of crash restoration/manual Sleep. Existing L01–L20 govern independent recovery, durable owned journal, bounded leases/readbacks and conflicts. Alternative: delegate production control to another app's CLI rejected for v1: it has no CamLid ownership lease contract, and user holds could be overwritten. Apple external-display clamshell is a distinct qualified topology, not fulfillment of no-monitor use.
 
 ## R8 Quality and dependency order
 

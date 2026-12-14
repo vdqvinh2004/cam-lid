@@ -131,9 +131,9 @@ struct SleepDiagnosticsCopyTests {
 
     @Test func knownUtilitiesGetPurposefulSymbols() {
         let causes = SleepDiagnosticsCopy.causes(for: snapshot([
-            blocker("1", "PreventUserIdleSystemSleep", .systemIdle, "[other app]"),
+            blocker("1", "PreventUserIdleSystemSleep", .systemIdle, "lidrun"),
         ]))
-        #expect(causes.map(\.title) == ["[other app] is active"])
+        #expect(causes.map(\.title) == ["Another keep-awake app is active"])
         #expect(causes.first?.symbol == "laptopcomputer")
     }
 

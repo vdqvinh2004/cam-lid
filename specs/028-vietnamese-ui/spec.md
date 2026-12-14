@@ -4,7 +4,7 @@
 
 ## Goal
 
-Show CamLid in Vietnamese as well as English, as [other app] does, so a Vietnamese-speaking user can read every screen, menu item and notification without switching the system to English.
+Show CamLid in Vietnamese as well as English, so a Vietnamese-speaking user can read every screen, menu item and notification without switching the system to English.
 
 ## Before this change (read in the code, 2026-11-19)
 
@@ -14,7 +14,7 @@ Show CamLid in Vietnamese as well as English, as [other app] does, so a Vietname
 
 ## Decisions (owner to confirm)
 
-- **D1. Language choice.** By default the app follows the macOS language: Vietnamese gives Vietnamese, anything else gives English. Settings › General › Language offers System, English and Tiếng Việt, as [other app] does. *Recommended.*
+- **D1. Language choice.** By default the app follows the macOS language: Vietnamese gives Vietnamese, anything else gives English. Settings › General › Language offers System, English and Tiếng Việt. *Recommended.*
 - **D2. Machine output stays English.** CLI messages, JSON keys, command names, flags, log lines and file names are not translated. Scripts and the agent skill depend on them. *Recommended.*
 - **D3. Glossary.** The terms below are the proposal. The owner confirms or changes them before translation starts. *Owner, 2026-11-20: Auto is shown as Tự động and Timed stays Hẹn giờ. English keeps Auto and Timed, and the machine codes auto and timed do not change.*
 

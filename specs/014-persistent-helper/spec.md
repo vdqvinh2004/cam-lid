@@ -60,8 +60,8 @@ explicitly accepting that the configuration is untested. A Mac with a qualified 
 
 ### User Story 7 — Learn when another app fights over the sleep setting (Priority: P2)
 **Acceptance**
-1. If a known helper that resets `pmset disablesleep` is loaded (today: [other app]), Settings and
-   the Dashboard warn before a session that closed lid will be interrupted, and name the app.
+1. If a known helper that resets `pmset disablesleep` is loaded, Settings and
+   the Dashboard warn before a session that closed lid will be interrupted.
 2. If a session ends because the setting was changed under it (`overrideChanged`), the Dashboard says another app
    changed the sleep setting, instead of a generic stop.
 

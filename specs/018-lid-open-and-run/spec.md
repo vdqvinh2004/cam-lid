@@ -6,9 +6,9 @@
 ## Problem
 
 - Auto and Timed hold the Mac awake only when the closed-lid opt-in is on **and** the helper is installed (`holdDesired`, AppCoordinator around line 567). `closedLidOptIn` defaults to false (`Configuration.swift`). A new user who starts Auto gets no hold, while the README promises "Auto keeps the Mac awake while the agents you selected are working".
-- [other app] and [other app] keep the Mac awake with the lid open without root, through ordinary power assertions.
+- Keeping the Mac awake with the lid open needs no root: ordinary power assertions do it.
 - `camlid run` returns `externalObservationOnly` (`Commands.swift` around line 226). `RunCommand` and its `EnrollmentSet` (max 20) exist but are not wired. Admit, renew and finish are refused with `backendPendingM1` (around line 1559).
-- There is no global shortcut. [other app] has ⌃⌥⌘K.
+- There is no global shortcut.
 
 ## Owner decisions (2026-11-05)
 
@@ -60,7 +60,7 @@ One recorded calibration run per agent (Claude Code, Codex, OpenCode). Threshold
 - **FR-003** Release at session end, at a safety stop, at app quit, and at process death (the OS releases a process's assertions).
 - **FR-004** Closed lid: the helper path is unchanged; the untested-Mac gate applies there only.
 - **FR-005** `camlid run -- <command>` holds the Mac awake while the child runs. It passes stdin, stdout, stderr and the exit code through, forwards SIGINT and SIGTERM to the child, and stores no argv or output. Activity records exit status, duration and whether the hold was active.
-- **FR-006** App not running → exit 4, reason `appUnavailable`, command not started. No unprotected fallback. [other app]'s wrapper works without the app; this difference is deliberate.
+- **FR-006** App not running → exit 4, reason `appUnavailable`, command not started. No unprotected fallback; this is deliberate.
 - **FR-007** Safety stops end the hold, never the child process.
 - **FR-008** Admit, renew and finish over the existing IPC commands. Owner = CLI process id and user id. Renewal every 10 s, expiry 30 s, at most 20 concurrent admissions, one-use receipts (`AutomationModels`).
 - **FR-009** ⌃⌥⌘K toggles Auto. Carbon hot key; no Accessibility permission; fixed binding in this version.

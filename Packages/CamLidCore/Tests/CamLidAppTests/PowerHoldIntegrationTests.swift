@@ -169,8 +169,8 @@ struct PowerHoldIntegrationTests {
         #expect(transport.lowPowerFlags.last == false)
     }
 
-    @Test @MainActor func aHelperRefusalKeepsTheLidOpenSessionAndOutranksTheOtherAppNotice() async throws {
-        let (app, transport, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "[other app]", resetsSleepSetting: true)])
+    @Test @MainActor func aHelperRefusalKeepsTheLidOpenSessionAndOutranksTheConflictingAppNotice() async throws {
+        let (app, transport, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "com.lidrun.app", resetsSleepSetting: true)])
         defer { support.cleanup() }
         transport.refuseAcquireWith = "safetyRefused"
         await app.startPreviewSession()
@@ -225,12 +225,12 @@ struct PowerHoldIntegrationTests {
         #expect(app.closedLidPermit() == .notPermitted)
     }
 
-    @Test @MainActor func aConflictingHelperIsNamedBeforeTheSessionIsInterrupted() async throws {
-        let (app, _, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "[other app]", resetsSleepSetting: true)])
+    @Test @MainActor func aConflictingHelperIsReportedBeforeTheSessionIsInterrupted() async throws {
+        let (app, _, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "com.lidrun.app", resetsSleepSetting: true)])
         defer { support.cleanup() }
         await app.startPreviewSession()
-        await settle { app.dashboardData().bannerMessage?.contains("[other app]") == true }
-        #expect(app.dashboardData().bannerMessage?.contains("[other app] resets the sleep setting") == true)
+        await settle { app.dashboardData().bannerMessage?.contains("resets the sleep setting") == true }
+        #expect(app.dashboardData().bannerMessage == "Another keep-awake app resets the sleep setting, so closed lid will be interrupted. Quit it or remove its helper.")
     }
 
     @Test @MainActor func aSettingChangedUnderTheSessionIsExplained() {
@@ -238,11 +238,11 @@ struct PowerHoldIntegrationTests {
     }
 
     @Test @MainActor func otherKeepAwakeAppsGetAGeneralNotice() async throws {
-        let (app, _, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "[other app]", resetsSleepSetting: false)])
+        let (app, _, support) = try await rig(row: "test-row", keepAwake: [KeepAwakeApp(name: "com.if.Amphetamine", resetsSleepSetting: false)])
         defer { support.cleanup() }
         await app.startPreviewSession()
-        await settle { app.dashboardData().bannerMessage?.contains("[other app]") == true }
-        #expect(app.dashboardData().bannerMessage?.contains("Another keep-awake app is running ([other app])") == true)
+        await settle { app.dashboardData().bannerMessage?.contains("Another keep-awake app is running") == true }
+        #expect(app.dashboardData().bannerMessage?.contains("com.if.Amphetamine") == false)
     }
 
     @Test @MainActor func theNoticeLineTellsWhetherThisMacCanKeepAwake() async throws {

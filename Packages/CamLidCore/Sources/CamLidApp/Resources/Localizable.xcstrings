@@ -172,22 +172,22 @@
         }
       }
     },
-    "%@ resets the sleep setting and will interrupt closed lid. Quit %@ or remove its helper.": {
+    "Another keep-awake app resets the sleep setting and will interrupt closed lid. Quit it or remove its helper.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ đặt lại cài đặt ngủ và sẽ làm gián đoạn chế độ đóng nắp. Hãy thoát %@ hoặc gỡ helper của nó."
+            "value": "Một ứng dụng giữ thức khác đặt lại cài đặt ngủ và sẽ làm gián đoạn chế độ đóng nắp. Hãy thoát ứng dụng đó hoặc gỡ helper của nó."
           }
         }
       }
     },
-    "%@ resets the sleep setting, so closed lid will be interrupted. Quit %@ or remove its helper.": {
+    "Another keep-awake app resets the sleep setting, so closed lid will be interrupted. Quit it or remove its helper.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ đặt lại cài đặt ngủ, nên chế độ đóng nắp sẽ bị gián đoạn. Hãy thoát %@ hoặc gỡ helper của nó."
+            "value": "Một ứng dụng giữ thức khác đặt lại cài đặt ngủ, nên chế độ đóng nắp sẽ bị gián đoạn. Hãy thoát ứng dụng đó hoặc gỡ helper của nó."
           }
         }
       }
@@ -1042,12 +1042,12 @@
         }
       }
     },
-    "Also keeping the Mac awake: %@.": {
+    "Another keep-awake app is also keeping the Mac awake.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cũng đang giữ Mac thức: %@."
+            "value": "Một ứng dụng giữ thức khác cũng đang giữ Mac thức."
           }
         }
       }
@@ -1082,22 +1082,22 @@
         }
       }
     },
-    "Another app changed the sleep setting (for example [other app]), so closed lid stopped.": {
+    "Another app changed the sleep setting, so closed lid stopped.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ứng dụng khác đã đổi cài đặt ngủ (ví dụ [other app]), nên chế độ đóng nắp đã dừng."
+            "value": "Ứng dụng khác đã đổi cài đặt ngủ, nên chế độ đóng nắp đã dừng."
           }
         }
       }
     },
-    "Another keep-awake app is running (%@). It won’t stop closed lid, but your Mac may stay awake after CamLid finishes.": {
+    "Another keep-awake app is running. It won’t stop closed lid, but your Mac may stay awake after CamLid finishes.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang chạy ứng dụng giữ thức khác (%@). Ứng dụng đó không dừng chế độ đóng nắp, nhưng Mac có thể vẫn thức sau khi CamLid kết thúc."
+            "value": "Đang chạy ứng dụng giữ thức khác. Ứng dụng đó không dừng chế độ đóng nắp, nhưng Mac có thể vẫn thức sau khi CamLid kết thúc."
           }
         }
       }
@@ -4102,12 +4102,12 @@
         }
       }
     },
-    "[other app] is active": {
+    "Another keep-awake app is active": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "[other app] đang hoạt động"
+            "value": "Ứng dụng giữ thức khác đang hoạt động"
           }
         }
       }
@@ -6962,12 +6962,12 @@
         }
       }
     },
-    "They won’t stop closed lid, but your Mac may stay awake after CamLid finishes.": {
+    "It won’t stop closed lid, but your Mac may stay awake after CamLid finishes.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chúng không dừng chế độ đóng nắp, nhưng Mac có thể vẫn thức sau khi CamLid kết thúc."
+            "value": "Ứng dụng đó không dừng chế độ đóng nắp, nhưng Mac có thể vẫn thức sau khi CamLid kết thúc."
           }
         }
       }

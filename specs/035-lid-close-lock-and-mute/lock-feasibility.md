@@ -30,7 +30,7 @@ write this note.
 | `pmset displaysleepnow` (public) | No, not reliably | It locks only through the "after display off" setting. With the lid closed the internal display is already off. |
 | Starting the screen saver (public) | No | Same dependency, and nothing is on screen. |
 | Posting Control-Command-Q as a key event | Yes | Needs the Accessibility permission. Fragile; it acts as a keystroke into whatever app is in front. |
-| `SACLockScreenImmediate()` in `/System/Library/PrivateFrameworks/login.framework` (private) | Yes | The call behind the menu's Lock Screen command. Present on this macOS: checked with `dlopen` and `dlsym`, never called. Used by [other app] for this purpose. No permission needed. |
+| `SACLockScreenImmediate()` in `/System/Library/PrivateFrameworks/login.framework` (private) | Yes | The call behind the menu's Lock Screen command. Present on this macOS: checked with `dlopen` and `dlsym`, never called. No permission needed. |
 
 **Choice: `SACLockScreenImmediate`.** It meets each item the constitution requires for an undocumented mechanism:
 

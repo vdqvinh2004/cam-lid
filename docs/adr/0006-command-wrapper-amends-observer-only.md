@@ -11,8 +11,8 @@
 ADR 0002 keeps agent activity observer-only: CamLid installs nothing inside an agent, reads only external metadata,
 and never treats a running process as proof of work. That rule stays.
 
-Users also want a way to keep the Mac awake for one command they start themselves, without an agent. [other app] offers
-this with its CLI. CamLid had `camlid run`, which only sent observation events, and the app refused it with
+Users also want a way to keep the Mac awake for one command they start themselves, without an agent.
+CamLid had `camlid run`, which only sent observation events, and the app refused it with
 `externalObservationOnly`.
 
 ## Decision
@@ -36,7 +36,7 @@ this with its CLI. CamLid had `camlid run`, which only sent observation events, 
 
 - Closed-lid behaviour is unchanged. The helper path (ADR 0001, 0003) is used only when the closed-lid setting is on
   and the helper is healthy. Otherwise a `run` holds only while the lid is open, and the CLI says so.
-- Users who expect [other app]'s wrapper to work without CamLid running get an exit 4 instead. That is deliberate.
+- Users who expect the wrapper to work without CamLid running get an exit 4 instead. That is deliberate.
 - ADR 0002 is otherwise in force.
 
 ## Implementation (2026-11-05)

@@ -71,7 +71,7 @@ enum SleepDiagnosticsCopy {
         Rule(names: ["caffeinate"], key: "awake",
              title: tr("An app asked your Mac to stay awake"), symbol: "cup.and.saucer"),
         Rule(names: ["orca"], key: "orca", title: tr("Orca is running a task"), symbol: "terminal"),
-        Rule(names: ["lidrun"], key: "lidrun", title: tr("[other app] is active"), symbol: "laptopcomputer"),
+        Rule(names: ["lidrun"], key: "keepAwakeApp", title: tr("Another keep-awake app is active"), symbol: "laptopcomputer"),
         Rule(names: ["brave", "brave browser", "brave browser helper"], key: "brave",
              title: tr("Brave Browser is active"), symbol: "globe"),
         Rule(names: ["camlid", "com.camlid.power-helper"], key: "camlid",

@@ -15,15 +15,6 @@ play sound from its own speakers while closed.
   not been checked on this Mac.
 - CamLid neither locks the screen nor changes audio output.
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: calls `SACLockScreenImmediate()` when `AppleClamshellState` turns closed.
-- [other app]: optional "Password After Close", "Quiet Close" (mute on close) and "Bluetooth Off While Closed" modules.
-- [other app]: "mute on lid close", off by default, shown only on MacBooks, not applied while an external display is
-  on, and audio the user muted stays muted.
-- [other app]: closed-lid speaker mute, restored when the lid opens.
-- [other app] "On Call": keeps the Mac awake with the lid shut and the screen locked.
-
 ## Decisions
 
 - **D1. Check first.** Record on this Mac whether the session is locked when the lid is opened after a closed-lid

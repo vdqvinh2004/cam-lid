@@ -17,7 +17,7 @@ M4b addresses all reported interactions and exposes truthful sensors/capability.
 **Project Type**: Native menu-bar app/core/CLI.
 **Performance Goals**: Existing shared SC-005: idle mean<1% of one core over10 min, RSS<100 MiB, dashboard ready p95<200 ms over30 opens. New dismissal250 ms, healthy preference status1 s, awake lid update2 s.
 **Constraints**: No UI-thread hardware I/O; no fabricated degrees/sleep; critical thermal uncached; caps not renewed by preference changes; no host override before M1; local private metadata only.
-**Scale/Scope**: Four providers/four numeric settings; existing20-task bound. No cloud, fan/charging control, global hotkey remapping, automatic agent installation or dependency on [other app].
+**Scale/Scope**: Four providers/four numeric settings; existing20-task bound. No cloud, fan/charging control, global hotkey remapping, automatic agent installation or dependency on another keep-awake app.
 
 ## Constitution Check
 
@@ -38,7 +38,7 @@ Structure decision: deepen existing app coordinator/editor/sensor seams; keep pu
 
 ## Phase 0: Evidence and feasibility decisions
 
-Baseline every user finding with build/OS/input/actual, source reference and severity. User outside-dismiss report remains a defect to reproduce; current transient code alone is not proof of correct behavior. Installed [other app] liveCLI reviewed; native GUI comparison blocked by unresolved exact surface, follow-up bounded navigation required. Website examples remain labeled illustrative.
+Baseline every user finding with build/OS/input/actual, source reference and severity. User outside-dismiss report remains a defect to reproduce; current transient code alone is not proof of correct behavior. Website examples remain labeled illustrative.
 
 Temperature spike: identify physical sensor meaning (CPU/SoC versus battery/chassis), stable source API/model/build, units/freshness, precision/aggregation, permissions/sandbox/signing implications and source overhead. Prefer public/model-documented sources. Investigate SMC only as read-only candidate with internal-API caveats; never import fan writes. Set accuracy criterion before integration: source unit decoding exact; same named source readback within source resolution; independently identified reference across normal idle and ordinary coding workload within max(2°C, documented resolution) with synchronized≤2 s readings. If reference measures a different physical sensor, record mismatch and do not claim accuracy. No forced overheating/stress or broad “Mac temperature”. Candidate manifest and evidence precede numerical UI. Unsupported outcome leaves numerical feature open on that row.
 
@@ -60,11 +60,11 @@ Canonical edit/sensor/badge/capability entities: [data-model.md](data-model.md).
 
 ## Closed-lid limitation resolution (US5 / M1 dependency)
 
-Step A: read-only inventory exact model/chip/macOS/power/display, current global state/assertions and competing utility ownership. [other app] remains untouched; matching SleepDisabled value does not prove owner. On ambiguous state fail closed and explain conflict.
+Step A: read-only inventory exact model/chip/macOS/power/display, current global state/assertions and competing utility ownership. Other keep-awake apps remain untouched; matching SleepDisabled value does not prove owner. On ambiguous state fail closed and explain conflict.
 Step B: supervised M1 candidate comparison in existing002 folder: ordinary assertions as negative/control, supported external-display topology separately, OS-expiring candidate if compatible, then persistent SleepDisabled only if independent executor/journal/recovery acceptable. Vendor implementation informs candidate, not selection.
 Step C: durable write-before-mutate owned baseline/generation, authenticated narrow helper, bounded lease and independently running recovery; compare-before-restore and actual readback. App/helper crash/hang/joint failure/OS power failure have separate guarantees and residual risks. No blanket30-second recovery or rescue that blindly sets0.
 Step D: three30-minute runs per supported row with workload continuity, physical internal-screen-off observation, completion grace/restoration/system sleep, Stop/Quit/manual Sleep, AC removal, timer expiry, crash/restart/logout/reboot, journal write/corruption/storage failure and external writer races. Fault simulation cannot prove actual hardware recovery; dangerous joint/OS failures documented, not deliberately induced.
-Step E: M1 verdict exactrow supported/unsupported/blocked, then integrate in M2 with safety and owned-only recovery. M4b consumes verdict and verifies readiness/Protected only on live qualified row. Preview still cannot actuate. If no candidate meets manual Sleep/recovery requirements, core feature blocked; do not weaken requirement or depend on [other app] mode commands to manufacture success.
+Step E: M1 verdict exactrow supported/unsupported/blocked, then integrate in M2 with safety and owned-only recovery. M4b consumes verdict and verifies readiness/Protected only on live qualified row. Preview still cannot actuate. If no candidate meets manual Sleep/recovery requirements, core feature blocked; do not weaken requirement or depend on another app's commands to manufacture success.
 
 ## QA coverage and residuals
 

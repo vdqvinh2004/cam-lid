@@ -12,7 +12,7 @@ CamLid keeps a Mac awake with the lid closed while AI agents work. Changing the 
 - `SMAppService` LaunchDaemons need notarization, which the owner excludes.
 - `authopen` opens one file; it is not a complete bootstrap.
 
-The result is that the helper cannot be installed, and no closed-lid run has been possible. Meanwhile an independent implementation on the same machine ([other app], `[other project]`) installs a root LaunchDaemon once with administrator authentication, authenticates callers by code signature and CDHash pin, owns a persisted deadline, restores after restart and runs.
+The result is that the helper cannot be installed, and no closed-lid run has been possible. The usual design for this kind of tool is a root LaunchDaemon installed once with administrator authentication that authenticates callers by code signature and CDHash pin, owns a persisted deadline and restores after restart.
 
 ## Decision
 
@@ -52,7 +52,7 @@ The result is that the helper cannot be installed, and no closed-lid run has bee
 
 1. Independent recovery when the helper hangs or dies (separate worker or scheduled job). Highest-priority safety item; neither mode has it today.
 2. Installer: `helper install`, `uninstall`, `trust`; fixed-command admin prompt in the app; clean removal.
-3. Restart recovery from the persisted record, matching the [other app] behaviour.
+3. Restart recovery from the persisted record.
 4. Mode selection and mutual exclusion in the app coordinator and Settings; current mode visible on the Dashboard.
 5. Fix the production reference plist: it has no explicit `ProgramArguments` for a lid-specific mode, and `main.swift` picks the global pmset backend on empty argv.
 6. Controlled physical qualification (G2) for Standard mode: sustained closed-lid progress, manual Sleep, helper kill / app kill / reboot with a record present, low battery, thermal pressure.
@@ -74,7 +74,7 @@ The result is that the helper cannot be installed, and no closed-lid run has bee
 Owner decision (spec 014 plan D8, option D): a Mac without a qualified support row may run Standard mode after the user
 explicitly accepts "untested configuration" for its exact model and macOS build; a qualified row needs no such step. The
 acceptance is a user preference, never a default, and is voided by a macOS update or another Mac. All other invariants
-above are unchanged. Known conflicting helpers ([other app]) are detected read-only and reported, never modified.
+above are unchanged. Known conflicting helpers of other apps are detected read-only and reported, never modified.
 
 ## Not decided here
 

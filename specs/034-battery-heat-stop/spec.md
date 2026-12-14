@@ -20,14 +20,6 @@ heats its battery first. Thermal pressure on Apple silicon rises late because it
   six services named "gas gauge battery", which read 28.0–28.7 °C with the lid open and the Mac idle. No root was
   needed.
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: pauses with the lid closed at a battery temperature of 40 °C or more; resumes 2 °C lower.
-- [other app]: warns at 42 °C, sleeps at 45 °C.
-- [other app]: `batteryTempLimitC` 45, called "bag mode".
-- [other app]: die temperature of 92 °C or more forces sleep.
-- [other app]: blocks re-arming until the Mac has cooled.
-
 ## Decisions
 
 - **D1. Source chain (owner decision 2026-12-02).** The first source that gives a valid reading on this Mac, in this

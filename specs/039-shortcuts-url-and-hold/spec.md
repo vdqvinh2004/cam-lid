@@ -10,19 +10,11 @@ awake for a process that is already running, or until a clock time.
 
 ## Before this change
 
-- App Intents and Shortcuts were "Deferred: not needed for the agent-first product" in spec 023's comparison.
+- App Intents and Shortcuts were "Deferred: not needed for the agent-first product" in spec 023.
 - No URL scheme is registered (`CamLidApp/Info.plist`).
 - `camlid start --mode timed --duration 45m` takes a duration only. `camlid run -- <command>` holds while a command it
   starts runs (ADR 0006). There is no way to hold for a process that is already running.
 - Deployment target macOS 14; App Intents are available.
-
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: no built-in triggers by design; Shortcuts actions "Set Enabled State" and "Adjust Time"; its own URL scheme.
-- [other app]: `other-app://activate?minutes=X`, `deactivate`, `toggle`.
-- [other app]: `other-app://start?duration=60`, `?until=18:00`, Shortcuts actions; CLI `-w PID`.
-- [other app]: `other-app://arm`, `disarm`. [other app]: `other-app://` commands.
-- [other app]: `--pid`, `--use-parent-pid`, `--expire-at`.
 
 ## Decisions
 

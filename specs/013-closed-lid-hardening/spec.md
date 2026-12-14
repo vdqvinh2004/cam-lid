@@ -12,7 +12,7 @@ operator attestation; T502 remains blocked. The owner completed the separately a
 auth-only install/inspect and native retry. No app integration, entitlement change or
 shipping-gate change was performed. This is not a qualification. Evidence:
 offline QA note.
-**Input:** Owner request following the [other app] review; closed-lid product path;
+**Input:** Owner request; closed-lid product path;
 [012 spec](../012-closed-lid-best-effort/spec.md); [012 plan](../012-closed-lid-best-effort/plan.md).
 
 ## Reproducibility follow-up — 2026-10-21

@@ -10,7 +10,7 @@ lease that ends when the app stops, restoration after a crash, and sleep when th
 
 ## What is already known (CamLid's own research)
 
-From [strict-lid-mechanism-2026-10-31](../../docs/research/strict-lid-mechanism-2026-10-31.md), on Mac17,3 / 26A434:
+From the local research note strict-lid-mechanism-2026-10-31 (not in the repository), on Mac17,3 / 26A434:
 
 - Selector 12 (`kPMSetClamshellSleepState`) needs no privilege. Experiment E1: an unprivileged process set the bit,
   and the Mac stayed awake with the lid closed for 80 seconds with `SleepDisabled` at 0.
@@ -22,21 +22,13 @@ From [strict-lid-mechanism-2026-10-31](../../docs/research/strict-lid-mechanism-
 - Strict today runs this bit inside the root helper (ADR 0003). Per that research, the helper is needed for recovery,
   not for the write.
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: "no sudo, no privileged helper, no kernel extension" for its core; arms by holding Option while closing
-  the lid (needs a lid-angle sensor) or from the menu bar; optional modules use a helper approved in Login Items. It
-  does not name its mechanism.
-- [other app]: "uses an undocumented lid interface", Fn while closing.
-- [other app]'s CDMManager clears the same selector from an ordinary app.
-
 ## Decisions
 
 - **D1. Candidate design.** "Strict without the helper": the app sets selector 12 and holds an expiring idle assertion,
   as the helper's `LidOnlyLeaseMechanism` does today. Recovery comes from a user LaunchAgent registered with
   `SMAppService.agent`. It needs no password, and the user can see and switch it off in System Settings › Login Items.
   The agent clears the bit when the app's lease lapses (30 seconds), the same lease as today. *To be tested.*
-- **D2. Observation of [other app].** Observe only from outside, with the owner's approval and a trial copy, without
+- **D2. Observation of another app.** Observe only from outside, with the owner's approval and a trial copy, without
   decompiling: `pmset -g log`, `pmset -g assertions`, `ioreg` root-domain properties and `log stream` for powerd while
   it is armed and while the lid closes. Clean-room rule as in spec 023: behaviour only, no code or assets.
 - **D3. Remaining experiments, each attended and approved at the time.**

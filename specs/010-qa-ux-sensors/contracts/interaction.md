@@ -2,7 +2,7 @@
 
 ## Dashboard (US1; FR-001–003)
 
-Left-click toggles an anchored NSPopover. Right/Control-click closes the dashboard before native options. Keep effective status/reason first, all four Mode button badges and contextual Start/Stop always visible; read-only wrapping icon/value badges show battery/power, CPU, independent pressure, lid and qualified temperature. Metric help and accessibility labels retain sensor meaning/source; Activity retains event diagnostics and Settings owns timing limits. Dashboard Details is removed by explicit 2026-10-07 user feedback; no Options button or redundant settings shortcut. Empty content-height target 180 pt, bounded scrolling for overflow. Native spacing/fonts/semantic colors/SF Symbols; no copied [other app] branding or product screenshots as app assets.
+Left-click toggles an anchored NSPopover. Right/Control-click closes the dashboard before native options. Keep effective status/reason first, all four Mode button badges and contextual Start/Stop always visible; read-only wrapping icon/value badges show battery/power, CPU, independent pressure, lid and qualified temperature. Metric help and accessibility labels retain sensor meaning/source; Activity retains event diagnostics and Settings owns timing limits. Dashboard Details is removed by explicit 2026-10-07 user feedback; no Options button or redundant settings shortcut. Empty content-height target 180 pt, bounded scrolling for overflow. Native spacing/fonts/semantic colors/SF Symbols; no copied third-party branding or product screenshots as app assets.
 
 Close on outside mouse down, Escape, actual app deactivation and second status click. Inside controls and their owned menus count as inside. Use one dismissal owner; exclude the status anchor from both local and global outside-click handling. If required, scoped local/global mouse monitors plus deactivation notification; no keyboard event tap/TCC permission just for dismissal. Retain one set only while open; remove on close/quit; avoid reopening from the same mouse event. Changing rootView on refresh must not re-show/re-key. Delegate close reconciles visibility; restore keyboard focus appropriately without stealing other apps' focus.
 
@@ -40,7 +40,7 @@ Current preview supersession by user feedback: Safety shows Preview only and one
 
 Further dashboard feedback: working-provider rows use provider mark/name and icon/count, omitting redundant Active/positive summary. Duration and Activity use icons with native help/accessibility names; preserve important mode/Start/Stop/state/capability text. Omit only the redundant Ready-to-start subtitle. Current icon UI/provenance/mode explanation. Timed/Manual behavior remains finite and unchanged; no infinite timer implemented.
 
-M1 selects backend only after physical evidence. This feature adds readiness presentation and acceptance integration, not an alternative shortcut around that gate. Do not issue [other app] start/stop/sleep/fan commands from badge/settings flows or take ownership of its helper.
+M1 selects backend only after physical evidence. This feature adds readiness presentation and acceptance integration, not an alternative shortcut around that gate. Do not issue commands to another keep-awake app from badge/settings flows or take ownership of its helper.
 
 ## Accessibility/layout
 

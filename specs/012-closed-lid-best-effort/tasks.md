@@ -338,15 +338,14 @@ owner approved/completed b4c121364, result574fb275…: SleepDisabled=true,
 AppleClamshellCausesSleep=true/lid open; cause/ownership/restoration unknown, read consumed.
 No new root/IPC/lifecycle/power/log query. Need fresh read-only configuration/assertion
 attribution approved bc45b2c71/completed0/resultb31c6d1c…: systemWide SleepDisabled1,
-[other app]/PID359 idle assertion, no setter/app mapping proof. Owner reports another app,
-initially named [other app]; owner confirmed discovered [other app]. CLI b6281ec6e/
+another app's idle assertion (PID359), no setter/app mapping proof. Owner confirmed another
+keep-awake app was installed. CLI b6281ec6e/
 e1f85bea… already Awake Off/both flagsfalse before/after, zero Stop. Authorized follow-up
 b52a14170/b58c810b… still SleepDisabled=true/CausesSleep=true/lid-open; no induced change/
 setter/restoration proof. Read consumed; fresh scope for further native attribution/repair,
 no forced clear/daemon kill. Signed67/no G2/task credit unchanged.
 
-**Latest:** actual development [other app] in [other project], distinct from installed [other app]:
-owner disabled Close Lid; separately approved ordinary Stop baa2675e9/bc6f2e0c… confirms
+**Latest:** owner disabled the other app's closed-lid option; separately approved ordinary Stop baa2675e9/bc6f2e0c… confirms
 live keepAwake=false/displayAwake=false/sleepPolicy=off. No CamLid retest. Private stderr
 preparation nil/21 fake
 tests PASS/original guard/signed67 unchanged. Fresh helper/journal diagnostic scope needed

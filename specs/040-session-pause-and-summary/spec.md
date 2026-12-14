@@ -33,13 +33,6 @@ it end.
 - A session can only be stopped. Stopping loses the mode, the Timed end and the agent selection for that run.
 - Activity records each transition (mode changes, safety stops, agent states) but no per-session summary.
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: "Pause for 30 minutes or 1 hour".
-- [other app]: each history entry records the lid-closed time, the battery change and the end reason.
-- [other app]: a "Journal" of each hold.
-- [other app]: a Statistics pane.
-
 ## Decisions
 
 - **D1. Pause.** Pause for 30 minutes, 1 hour or until resumed. While paused, CamLid holds nothing: the power assertion

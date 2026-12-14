@@ -80,8 +80,9 @@ public enum ClosedLidPermit: Equatable, Sendable {
     }
 }
 
-/// Another keep-awake app found on this Mac. `resetsSleepSetting` marks apps seen to undo `pmset disablesleep` set by
-/// someone else ([other app], found in G2), which interrupts closed lid; the others only keep the Mac awake alongside CamLid.
+/// Another keep-awake app found on this Mac, named by its main bundle identifier. `resetsSleepSetting` marks apps seen to
+/// undo `pmset disablesleep` set by someone else (found in G2), which interrupts closed lid; the others only keep the Mac
+/// awake alongside CamLid.
 public struct KeepAwakeApp: Codable, Equatable, Hashable, Sendable {
     public let name: String
     public let resetsSleepSetting: Bool
@@ -91,24 +92,24 @@ public struct KeepAwakeApp: Codable, Equatable, Hashable, Sendable {
 /// Read-only detection of other keep-awake apps (spec 014 FR-019). CamLid never stops or changes them.
 /// shortcut: a fixed list of well-known apps, helpers and `caffeinate`; extend it when another app is found.
 public enum KeepAwakeApps {
-    static let otherApp = KeepAwakeApp(name: "[other app]", resetsSleepSetting: true)
+    static let resetting = KeepAwakeApp(name: "com.lidrun.app", resetsSleepSetting: true)
     public static let bundleIDs: [String: KeepAwakeApp] = [
-        "com.if.Amphetamine": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
-        "info.marcel-dierkes.KeepingYouAwake": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
-        "com.sindresorhus.Lungo": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
-        "com.lightheadsw.Caffeine": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
-        "com.lidrun.app": otherApp,
-        "com.lidwalk.app": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
+        "com.if.Amphetamine": KeepAwakeApp(name: "com.if.Amphetamine", resetsSleepSetting: false),
+        "info.marcel-dierkes.KeepingYouAwake": KeepAwakeApp(name: "info.marcel-dierkes.KeepingYouAwake", resetsSleepSetting: false),
+        "com.sindresorhus.Lungo": KeepAwakeApp(name: "com.sindresorhus.Lungo", resetsSleepSetting: false),
+        "com.lightheadsw.Caffeine": KeepAwakeApp(name: "com.lightheadsw.Caffeine", resetsSleepSetting: false),
+        "com.lidrun.app": resetting,
+        "com.lidwalk.app": KeepAwakeApp(name: "com.lidwalk.app", resetsSleepSetting: false),
     ]
     public static let helperLabels: [String: KeepAwakeApp] = [
-        "com.lidrun.app.helper": otherApp,
-        "com.lidwalk.helper": KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
+        "com.lidrun.app.helper": resetting,
+        "com.lidwalk.helper": KeepAwakeApp(name: "com.lidwalk.app", resetsSleepSetting: false),
     ]
     public static let processNames: [String: KeepAwakeApp] = [
         "caffeinate": KeepAwakeApp(name: "caffeinate", resetsSleepSetting: false),
     ]
 
-    /// One entry per app name, sorted; an app is marked as resetting if any of its sources is.
+    /// One entry per app, sorted; an app is marked as resetting if any of its sources is.
     public static func detect(runningBundleIDs: Set<String>, runningProcesses: Set<String>,
                               isRunning: (String) -> Bool) -> [KeepAwakeApp] {
         let found = bundleIDs.filter { runningBundleIDs.contains($0.key) }.map(\.value)

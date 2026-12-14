@@ -667,17 +667,16 @@ private struct SettingsClosedLidSection: View {
                 Spacer(minLength: 12)
                 helperButtons
             }
-            ForEach(editor.keepAwakeApps.filter(\.resetsSleepSetting), id: \.self) { app in
-                Label(trf("%@ resets the sleep setting and will interrupt closed lid. Quit %@ or remove its helper.", app.name, app.name),
+            if editor.keepAwakeApps.contains(where: \.resetsSleepSetting) {
+                Label(tr("Another keep-awake app resets the sleep setting and will interrupt closed lid. Quit it or remove its helper."),
                       systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            let others = editor.keepAwakeApps.filter { !$0.resetsSleepSetting }.map(\.name)
-            if !others.isEmpty {
-                Label(trf("Also keeping the Mac awake: %@.", others.joined(separator: ", ")), systemImage: "info.circle")
+            if editor.keepAwakeApps.contains(where: { !$0.resetsSleepSetting }) {
+                Label(tr("Another keep-awake app is also keeping the Mac awake."), systemImage: "info.circle")
                     .font(.caption)
-                    .help(tr("They won’t stop closed lid, but your Mac may stay awake after CamLid finishes."))
+                    .help(tr("It won’t stop closed lid, but your Mac may stay awake after CamLid finishes."))
             }
             Toggle(isOn: Binding(get: { editor.draft.closedLidOptIn }, set: editor.setClosedLidOptIn)) {
                 Text(tr("Keep awake with the lid closed"))

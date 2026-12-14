@@ -4,7 +4,7 @@
 
 ## Goal
 
-An Auto session also stays awake while any app plays audio, not only the four sources in spec 025. [other app] does this for the default output device.
+An Auto session also stays awake while any app plays audio, not only the four sources in spec 025.
 
 ## Before this change (read in the code and specs, 2026-11-19)
 
@@ -12,7 +12,6 @@ An Auto session also stays awake while any app plays audio, not only the four so
 - Spec 025 measured that the output flag closed 2.6 to 2.7 seconds after playback paused, in all four runs. The quiet period therefore has a few seconds of latency built in.
 - Spec 019 T070 (2026-11-05): power assertions are not a generic signal. `coreaudiod` holds `PreventUserIdleSystemSleep` with or without playback, and only Chromium browsers name a playback assertion.
 - The gap: other players (for example VLC, IINA, podcast apps), Firefox, and any app outside the four sources do not hold the Mac awake.
-- [other app] watches the default output device, holds while anything plays, and stops when the audio goes quiet.
 
 ## Decisions (owner to confirm)
 

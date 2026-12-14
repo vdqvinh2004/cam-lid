@@ -2,12 +2,10 @@
 
 **Status:** Decided 2026-11-09: D1–D4 accepted as recommended. Released in v0.2.0 (GitHub pre-release) on 2026-11-18.
 Open: the live checks in [tasks.md](tasks.md) (T034 and the parts marked partly).
-Comparison: [comparison.md](comparison.md).
 
 ## Context
 
-The comparison with [other app] and [other app] ([comparison.md](comparison.md)) found that CamLid already covers most of what they
-offer. Two items are needed:
+A feature review found that CamLid already covers most of what users need. Two items are missing:
 
 - **A display option.** `allowDisplaySleep` is stored and can be set from the CLI, and its default lets the display sleep.
   No assertion uses it and no app control shows it. The setting therefore does nothing, and the app does not say so.
@@ -19,8 +17,8 @@ tells playback apart in general. Only Chromium browsers name "Playing audio" in 
 
 ## Goal
 
-Make the stored display setting real, let a user copy a redacted diagnostics report, and leave the rest of the [other app] and
-[other app] list out until a user need appears.
+Make the stored display setting real, let a user copy a redacted diagnostics report, and leave other ideas out until a user
+need appears.
 
 ## User stories
 
@@ -74,14 +72,14 @@ Make the stored display setting real, let a user copy a redacted diagnostics rep
 
 ## Out of scope
 
-The excluded and deferred rows in [comparison.md](comparison.md): fan control, wake scheduling, phone and chat push,
+Excluded or deferred: fan control, wake scheduling, phone and chat push,
 webhooks, command output capture, charge limiting, updates installed in place, weekly reports, time windows and smart
 rules, and App Intents. The Vietnamese interface stays in spec 019.
 
 ## Clean room
 
 The behaviour is taken from observation and documentation only. No code, assets, identifiers, keys or credentials from
-[other app] or [other app] are used.
+other apps are used.
 
 ## Tasks
 

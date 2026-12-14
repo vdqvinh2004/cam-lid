@@ -15,14 +15,7 @@ away from the Mac can get the same notices on their phone.
 - Notifications come only after the fact. There is no warning before a battery-floor stop or before a Timed session
   ends.
 - The only network use is the update check (README Privacy, ADR 0004 as amended by spec 021). Phone alerts were
-  "Excluded: privacy and credentials" in spec 023's comparison. The owner reversed that on 2026-12-02.
-
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: ntfy push with "Keep awake 1h" and "Sleep now" buttons, or a generic webhook; warns about 15 minutes
-  before the battery floor and about 5 minutes before idle sleep.
-- [other app]: Telegram bot or chat webhook, with an "only when away" mode.
-- [other app], [other app], [other app]: their own phone apps and relays (not considered here).
+  "Excluded: privacy and credentials" in spec 023. The owner reversed that on 2026-12-02.
 
 ## Decisions
 
@@ -45,7 +38,7 @@ away from the Mac can get the same notices on their phone.
 - **D7. When.** The phone gets the categories that local notifications have on. A switch "Only while the lid is closed
   or the screen is locked" is on by default. At most 20 alerts an hour. One retry after 30 seconds, then the alert is
   dropped and Activity records the reason code (never the secret).
-- **D8. No actions from the phone.** Alerts are one-way. Buttons that act on the Mac (like [other app]'s) would need an
+- **D8. No actions from the phone.** Alerts are one-way. Buttons that act on the Mac would need an
   inbound channel, which this spec does not add.
 
 ## Requirements

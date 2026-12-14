@@ -40,9 +40,8 @@ not the only way to run. All nine rows pass on the exact model and OS build, evi
 (`id`, `model`, `osBuild`) in a commit of its own. Any failure leaves the table empty.
 
 ## Results on Mac17,3 / 26A434 (owner's Mac)
-Pre-trial finding (2026-10-31): the [other app] helper resets `pmset disablesleep` 40–60 s after
-another process sets it ([other app] paused → held 81 s; [other app] paused → reset after 47 s).
-Trials run with the [other app] helper booted out.
+Pre-trial finding (2026-10-31): another keep-awake app's helper resets `pmset disablesleep` 40–60 s after another
+process sets it. Trials run with that helper booted out.
 
 | # | Date | Result | Evidence |
 |---|---|---|---|
@@ -70,7 +69,7 @@ Orca observation on; "Sleep when done" 1 min; AC power.
 
 | Run | Result | Evidence |
 |---|---|---|
-| 1 (13:10) | **FAIL**, fixed | Hold 13:12:53, released 5 s at 13:13:16 (`workUncertain`), released again 13:15:31 with the lid closed and no grace. **The Mac did not sleep**: restoring the setting with the lid already closed does not sleep a Mac. At 13:16:20 a new hold was refused (`safetyRefused`, lid closed) and latched "Stopped — safety", with the reason hidden behind the [other app] notice. |
+| 1 (13:10) | **FAIL**, fixed | Hold 13:12:53, released 5 s at 13:13:16 (`workUncertain`), released again 13:15:31 with the lid closed and no grace. **The Mac did not sleep**: restoring the setting with the lid already closed does not sleep a Mac. At 13:16:20 a new hold was refused (`safetyRefused`, lid closed) and latched "Stopped — safety", with the reason hidden behind the conflicting-app notice. |
 | 2 (13:33) | Partial, fixed | Hold 13:33:14, lid closed, released 13:36:32 still `workUncertain` (no grace); **Mac slept 13:36:37** (`Software Sleep`, CamLid). On wake, sensors read unknown and latched "Stopped — safety". Causes: idle Codex/OpenCode read Unknown, every process scan was "incomplete" (root processes unreadable). |
 | 3 (14:13) | **PASS** | Prompt 14:13:40, hold 14:13:43, lid closed 14:13; Claude finished 14:14:09; `completionGrace` 14:14:56 (47 s quiet); `graceExpired, sleepRequested` 14:15:57; helper restored, logged `sleep requested reason=clientRelease`, and **the Mac slept at 14:16:02** (`Software Sleep pid=55009`, the helper). Lid opened 14:19:18: Dashboard "Ready", no safety stop. |
 

@@ -1,6 +1,6 @@
 # Tasks: display option, copyable diagnostics, Chromium audio hold (v0.2)
 
-**Feature context:** `023-feature-parity` · **Status:** 16/18 checked, 2 partly, 0 open. Sources: [spec.md](spec.md), [comparison.md](comparison.md).
+**Feature context:** `023-feature-parity` · **Status:** 16/18 checked, 2 partly, 0 open. Sources: [spec.md](spec.md).
 
 Implemented 2026-11-09, not committed. Evidence is the focused and full CamLidCore test runs (354 tests in 69 suites pass) and a Release build. No live check was run: the open items are the ones that need a real Mac.
 

@@ -227,8 +227,8 @@ CamLid has no third-party code dependencies.
   own release certificate, not against Apple.
 - Apple silicon only. No fan or charging control.
 - The lid-open hold and `camlid run` were checked on one Mac only.
-- [other app]'s helper resets the sleep setting and interrupts closed lid. While [other app] is running, Settings › Closed Lid
-  warns about it.
+- Another keep-awake app whose helper resets the sleep setting interrupts closed lid. While one is running, Settings ›
+  Closed Lid warns about it.
 
 ## Documentation
 

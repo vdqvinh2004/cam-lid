@@ -29,8 +29,8 @@ administrator password ([ADR 0001](adr/0001-persistent-helper-and-strict-experim
   offered only on Macs that passed its trials ([ADR 0003](adr/0003-strict-mode-lid-only-on-the-persistent-helper.md),
   [spec 016](../specs/016-strict-lid-only/spec.md)).
 
-Known conflict: [other app]'s helper resets the sleep setting and interrupts closed lid. While [other app] is running,
-Settings › Closed Lid warns about it.
+Known conflict: another keep-awake app whose helper resets the sleep setting interrupts closed lid. While one is
+running, Settings › Closed Lid warns about it.
 
 ## Battery heat
 

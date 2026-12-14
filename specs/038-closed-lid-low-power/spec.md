@@ -16,12 +16,6 @@ and puts it back afterwards. It never stops a session because the user chose Low
 - The helper writes only `SleepDisabled` (Standard) and the clamshell bit (Strict), journaled, with read-back
   (ADR 0001, ADR 0003).
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app]: turns on Low Power Mode while the lid is closed and a hold runs on battery; turns it off when the lid opens.
-- [other app]: closed-lid Low Power Mode, restored when the lid opens.
-- [other app]: stops its session when the user turns on Low Power Mode (CamLid will not do that, D2).
-
 ## Decisions
 
 - **D1. When (owner decision: on by default).** While a closed-lid session runs, the lid is closed, the Mac is on

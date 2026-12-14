@@ -6,7 +6,7 @@
 
 ## Problem
 
-- The UI is English only. The repo has no `.lproj` or String Catalog. [other app] ships English and Vietnamese.
+- The UI is English only. The repo has no `.lproj` or String Catalog.
 - Hardware evidence covers one Mac (Mac17,3, macOS 26A434). The untested-Mac gate keeps everything else off.
 - A helper source change without a `PowerHelperVersion` bump would reach users silently; the ADR 0005 rule is manual.
 - `camlid simulate` reads built-in defaults, not the user's stored configuration (`CommandContext` default in `Commands.swift`), so a simulation cannot reproduce a user's settings.

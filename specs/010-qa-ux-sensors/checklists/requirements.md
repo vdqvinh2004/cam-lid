@@ -19,7 +19,7 @@
 - [x] Success criteria technology-agnostic.
 - [x] Acceptance scenarios defined for all five stories.
 - [x] Edge cases identified.
-- [x] Scope bounded; no fan/charging control or runtime [other app] dependency.
+- [x] Scope bounded; no fan/charging control or runtime dependency on another app.
 - [x] Dependencies/assumptions identified; M1 and release/user gates retained.
 
 ## Feature Readiness
@@ -31,4 +31,4 @@
 
 ## Notes
 
-One document validation pass complete. All45 implementation/acceptance tasks remain unchecked. Numerical-temperature source qualification, [other app] native window inspection, M1 hardware backend/recovery and final accessibility/user gates remain outstanding; these are executable gates with conservative failure outcomes, not unresolved product scope. Detailed primary sources in research.md. No extension hooks registered (extensions.yml absent).
+One document validation pass complete. All45 implementation/acceptance tasks remain unchecked. Numerical-temperature source qualification, M1 hardware backend/recovery and final accessibility/user gates remain outstanding; these are executable gates with conservative failure outcomes, not unresolved product scope. Detailed primary sources in research.md. No extension hooks registered (extensions.yml absent).

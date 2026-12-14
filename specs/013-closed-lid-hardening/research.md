@@ -13,8 +13,6 @@ helper command, no power action, no install and no app integration.
 - `LidSpecificMechanism.swift`, `LeasePowerMechanism.swift`, `PowerLeaseService.swift`,
   `NativeHelperEnvironment.swift`.
 - `BestEffortProductModel.swift` and its fake tests.
-- [other app] report in `<local>/[other project]` (external reference, not vendored
-  and not copied into CamLid).
 - R0 attempts #1–#3 and the T001 clear-path audit.
 
 ## Decisions
@@ -102,7 +100,7 @@ actor's policy. The owner already accepted the residual "until reboot" risk.
 AppleScript fallback in M9.
 
 **Rationale:** an in-helper watchdog cannot run when the helper is hung. A separate watchdog is
-a new privileged component that needs its own journal, arbitration and approval. The [other app]
+a new privileged component that needs its own journal, arbitration and approval. An AppleScript
 fallback is a weaker, broader write path and is explicitly rejected by the product constraints.
 The offline projection maps a missing connection, invalid reply or helper restart to
 `helperUnavailable`, and a timeout to `helperTimeout`; it never retries the clear or claims an
@@ -110,7 +108,7 @@ active/cleanup state from a missing reply. Reboot guidance remains the fallback 
 
 **Alternatives considered:**
 
-- Copy [other app]'s helper watchdog: not a hard OS lease; helper hang/kill defeats it. Rejected.
+- A helper watchdog: not a hard OS lease; helper hang/kill defeats it. Rejected.
 - Copy the AppleScript fallback: no post-fallback readback, broad global write, extra auth UX.
   Rejected.
 

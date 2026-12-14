@@ -4,7 +4,7 @@
 **Owner correction — 2026-10-13:** Third-person agent observation overrides the older agent integration/launch-wrapper path in this milestone. CamLid must not participate in agent workflow or wrap/relaunch an agent to obtain lifecycle evidence. Passive exact lifetime rules are not working/completion evidence. Existing diagnostics/notifications/safety/physical gates otherwise remain; legacy wrapper source is not claimed removed.
 **Created**: 2026-10-08
 **Status**: Partial implementation; integrated acceptance and hardware gates remain open.
-**Input**: Compare [other app] with current CamLid, recommend useful gaps and better behavior, and create a milestone with all implementation tasks.
+**Input**: Recommend useful gaps and better behavior for current CamLid, and create a milestone with all implementation tasks.
 
 ## User Scenarios & Testing
 
@@ -158,4 +158,3 @@ A user enables Launch at login in app Settings and sees the actual operating-sys
 - M1 selects and qualifies power mechanisms; M2 implements owned resources/recovery. M8 consumes their accepted output and does not bypass M5/M6/M7 release gates.
 - Default proposed bounds and interaction threshold are detailed in the contracts; changes need recorded rationale and validation, not a new preference for every constant.
 - Fan/charging control remain outside v1. Remote push/webhooks, weekly reports, schedules, GUI command launcher, arbitrary scripts and forced sleep are deferred.
-- [other app] capabilities are vendor-advertised unless explicitly confirmed by the read-only CLI inventory; closed-lid behavior has not been physically compared.

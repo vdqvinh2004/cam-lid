@@ -60,15 +60,15 @@ import Testing
         let found = KeepAwakeApps.detect(runningBundleIDs: ["com.if.Amphetamine", "com.apple.Safari"],
                                          runningProcesses: ["caffeinate", "zsh"],
                                          isRunning: { $0 == "com.lidrun.app.helper" })
-        #expect(found == [KeepAwakeApp(name: "[other app]", resetsSleepSetting: false),
-                          KeepAwakeApp(name: "[other app]", resetsSleepSetting: true),
-                          KeepAwakeApp(name: "caffeinate", resetsSleepSetting: false)])
+        #expect(found == [KeepAwakeApp(name: "caffeinate", resetsSleepSetting: false),
+                          KeepAwakeApp(name: "com.if.Amphetamine", resetsSleepSetting: false),
+                          KeepAwakeApp(name: "com.lidrun.app", resetsSleepSetting: true)])
         #expect(KeepAwakeApps.detect(runningBundleIDs: [], runningProcesses: [], isRunning: { _ in false }).isEmpty)
     }
 
     @Test func anAppSeenThroughTwoSourcesIsListedOnceAndKeepsTheResetFlag() {
         let found = KeepAwakeApps.detect(runningBundleIDs: ["com.lidrun.app"], runningProcesses: [],
                                          isRunning: { $0 == "com.lidrun.app.helper" })
-        #expect(found == [KeepAwakeApp(name: "[other app]", resetsSleepSetting: true)])
+        #expect(found == [KeepAwakeApp(name: "com.lidrun.app", resetsSleepSetting: true)])
     }
 }

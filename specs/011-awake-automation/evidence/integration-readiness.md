@@ -2,7 +2,7 @@
 
 Source baseline: AppCoordinator explicitly reports powerActuation=false, leaseVerified=false, backendVerified=false and backendPendingM1. PowerBackend is a contract, not a qualified live executor. No accepted closed-lid/display/sleep support row is present.
 
-Read-only diagnostics, alerts and login integration may proceed. Live US2/3/4/5 acceptance remains blocked by M1/M2. No host power mutation or [other app] changes authorized by this evidence. Existing modes, pickers, safety policy, passive agent observation and history are reused.
+Read-only diagnostics, alerts and login integration may proceed. Live US2/3/4/5 acceptance remains blocked by M1/M2. No host power mutation or third-party app changes authorized by this evidence. Existing modes, pickers, safety policy, passive agent observation and history are reused.
 
 The explicit display preference amendment preserves default display sleep and closed-lid internal panel-off behavior.
 

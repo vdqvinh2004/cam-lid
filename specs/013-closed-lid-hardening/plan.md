@@ -13,9 +13,7 @@ offline QA note.
 **Spec:** [spec.md](spec.md)
 **Inputs:** [012 spec](../012-closed-lid-best-effort/spec.md),
 [012 plan](../012-closed-lid-best-effort/plan.md),
-closed-lid product path,
-[other app] report (external path `<local>/[other project]/reports/`; not copied into
-CamLid).
+closed-lid product path.
 
 ## Reproducibility follow-up — 2026-10-21
 

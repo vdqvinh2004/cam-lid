@@ -882,12 +882,11 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if let stop = (session.stopReasons + holdReconciler.stopReasons).first(where: { $0.hasPrefix("helper") }) {
             return Self.helperStopText(stop)
         }
-        if let app = helper.keepAwakeApps.first(where: \.resetsSleepSetting)?.name {
-            return trf("%@ resets the sleep setting, so closed lid will be interrupted. Quit %@ or remove its helper.", app, app)
+        if helper.keepAwakeApps.contains(where: \.resetsSleepSetting) {
+            return tr("Another keep-awake app resets the sleep setting, so closed lid will be interrupted. Quit it or remove its helper.")
         }
-        let others = helper.keepAwakeApps.filter { !$0.resetsSleepSetting }.map(\.name)
-        if !others.isEmpty {
-            return trf("Another keep-awake app is running (%@). It won’t stop closed lid, but your Mac may stay awake after CamLid finishes.", others.joined(separator: ", "))
+        if helper.keepAwakeApps.contains(where: { !$0.resetsSleepSetting }) {
+            return tr("Another keep-awake app is running. It won’t stop closed lid, but your Mac may stay awake after CamLid finishes.")
         }
         if permit == .untestedAcknowledged { return trf("Untested configuration: %@.", identity) }
         switch holdReconciler.status {
@@ -952,7 +951,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         case "mechanismUnavailable": tr("The installed helper doesn’t offer Strict yet. Reinstall it in Settings › Closed Lid.")
         case "safetyRefused": tr("Closed lid can only start with the lid open, a temperature below critical, no external display, on the charger (or on battery above the stop level when battery sessions are allowed).")
         case "preexistingOverride", "foreignGlobalSleepDisabled": tr("Another app already disables sleep, so CamLid left it alone.")
-        case "overrideChanged": tr("Another app changed the sleep setting (for example [other app]), so closed lid stopped.")
+        case "overrideChanged": tr("Another app changed the sleep setting, so closed lid stopped.")
         case "recoveryRequired", "restorationFailed", "startupInspectionFailed":
             tr("The helper needs recovery before it can hold the Mac awake. Restart the Mac or reinstall the helper in Settings › Closed Lid.")
         case "notReady": tr("The helper isn’t ready. Reinstall it in Settings › Closed Lid or restart the Mac.")

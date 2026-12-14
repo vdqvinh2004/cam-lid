@@ -9,8 +9,8 @@
 
 ## Context
 
-A Mac working with its lid closed on battery runs warmer and drains faster than it needs to. Low Power Mode helps, and
-[other app] and [other app] turn it on for that time. It is a per-power-source system setting (`pmset -b lowpowermode`) and
+A Mac working with its lid closed on battery runs warmer and drains faster than it needs to. Low Power Mode helps for that
+time. It is a per-power-source system setting (`pmset -b lowpowermode`) and
 writing it needs root, so only the helper can do it.
 
 ## Decision

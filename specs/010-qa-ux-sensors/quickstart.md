@@ -1,6 +1,6 @@
 # Validation guide
 
-**Today**: UI simplicity increment T046–T052 implemented; 335 Swift tests (200 Core/42 CLI/93 App) and seven canonical checks pass. Native bounded preview done partial (290 pt dashboard, 4 badges, footer gone, outside dismissal, menu Start/Stop refusal); full 30-cycle/IME/VoiceOver/appearance/device matrix remains open. Physical/full milestone acceptance remains partial/open; see tasks.md. These procedures are not passes. Use isolated QA state; do not mutate [other app] or production provider files for comparison. All host-power tests supervised and gated by M1.
+**Today**: UI simplicity increment T046–T052 implemented; 335 Swift tests (200 Core/42 CLI/93 App) and seven canonical checks pass. Native bounded preview done partial (290 pt dashboard, 4 badges, footer gone, outside dismissal, menu Start/Stop refusal); full 30-cycle/IME/VoiceOver/appearance/device matrix remains open. Physical/full milestone acceptance remains partial/open; see tasks.md. These procedures are not passes. Use isolated QA state; do not mutate other keep-awake apps or production provider files. All host-power tests supervised and gated by M1.
 
 ## Prerequisites and documentation checks
 
@@ -32,7 +32,7 @@ All four badges mouse/keyboard: Detection On/Off persistence, pending/failure fe
 
 ## US5 protection
 
-Use fixtures for Preview/Needs setup/Untested/Conflict/Recovery required/Ready/Protected; fixtures can never actuate. Verify exact blocker text and unqualified live refusal. M1 `specs/002-power-feasibility/tasks.md` T003–T008 remain backend owners. Only after qualified backend+M2 safety, execute existing supervised PowerFeasibility/RecoveryFailureMatrix and three30-minute runs per supported row. Observe system progress/internal panel sleep/restoration/system sleep separately. [other app] competing-state rows require separately authorized supervised configuration; no automatic stop/start to make test pass. Manual Sleep/global ownership failure rejects candidate.
+Use fixtures for Preview/Needs setup/Untested/Conflict/Recovery required/Ready/Protected; fixtures can never actuate. Verify exact blocker text and unqualified live refusal. M1 `specs/002-power-feasibility/tasks.md` T003–T008 remain backend owners. Only after qualified backend+M2 safety, execute existing supervised PowerFeasibility/RecoveryFailureMatrix and three30-minute runs per supported row. Observe system progress/internal panel sleep/restoration/system sleep separately. Competing-state rows with another keep-awake app require separately authorized supervised configuration; no automatic stop/start to make test pass. Manual Sleep/global ownership failure rejects candidate.
 
 ## Final quality and user gate
 

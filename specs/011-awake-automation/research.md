@@ -1,12 +1,12 @@
 # Research: M8 Awake Automation & Diagnostics
 
-**Date**: 2026-10-08. Installed CLI read-only inventory plus official [other app] and Apple sources. Spec Kit research delegation reviewed vendor pages independently. No remaining design clarification; hardware qualification remains an explicit execution gate.
+**Date**: 2026-10-08. Read-only inventory plus official Apple sources. No remaining design clarification; hardware qualification remains an explicit execution gate.
 
 ## 1. Incremental scope
 
 **Decision**: Seven workflows: shared diagnostics, display preference integration, protected command wrapper, exact lifetime rules, guarded sleep, local alerts, and operational login startup.
 **Rationale**: They fill demonstrated gaps. Auto/Timed/Infinite, battery/thermal/CPU policy, icon/tooltip/disclosure work, read-only diagnostics and history already exist. Current live backend does not.
-**Alternatives considered**: Copy every competitor feature; duplicate M1/M2; build an automation framework. Rejected as unnecessary and misleading.
+**Alternatives considered**: Copy every feature idea; duplicate M1/M2; build an automation framework. Rejected as unnecessary and misleading.
 
 ## 2. Power and display semantics
 
@@ -23,7 +23,7 @@
 ## 4. Command wrapper ownership
 
 **Decision**: Extend `camlid run --keep-awake -- <argv>`; existing run remains evidence-only. App admits a session-bound job before launch. Same-user authenticated channel, opaque admission ID, boot ID and monotonic sequence; renewal every 10 seconds, 30-second expiry using continuous elapsed time. Lost ownership initiates release but never kills the child. Revoked jobs cannot reacquire without a fresh user command.
-**Rationale**: Existing RunCommand preserves direct-child IO/exit; IPC and policy already exist. [other app]'s independent wrapper lacks app battery/thermal safety when app is absent ([official CLI]([link removed])). All protected work should share CamLid safety. Lease timing applies to a healthy executor; joint failure/OS hangs retain existing limitations.
+**Rationale**: Existing RunCommand preserves direct-child IO/exit; IPC and policy already exist. A wrapper that works without the app would lack its battery/thermal safety. All protected work should share CamLid safety. Lease timing applies to a healthy executor; joint failure/OS hangs retain existing limitations.
 **Alternatives considered**: Standalone raw assertion wrapper, login-shell argument joining, automatic app start/re-arm. Rejected: safety bypass, quoting drift, hidden activation. Protected wrappers join only an existing explicit Auto session; never alter Timed or defaults.
 
 ## 5. Exact lifetime rules

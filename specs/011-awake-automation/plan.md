@@ -2,7 +2,7 @@
 
 **Feature context**: `011-awake-automation` | **Date**: 2026-10-08 | **Spec**: [spec.md](spec.md)
 **Branch**: Existing checkout retained; feature context is independent of Git branch.
-**Input**: A [other app] comparison (since removed from the repository) and user-requested milestone planning.
+**Input**: User-requested milestone planning.
 
 ## Summary
 

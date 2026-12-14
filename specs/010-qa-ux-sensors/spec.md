@@ -3,7 +3,7 @@
 **Feature Branch**: None; feature context `010-qa-ux-sensors` (no Git repository).
 **Created**: 2026-10-05
 **Status**: Planned; this request authorizes investigation/design only.
-**Input**: Remove dashboard Options, dismiss outside, numerical temperature, real lid state, remove Settings section label, resolve unavailable closed-lid protection, presets with Custom last, automatic preferences without Save Changes, clickable agent badges; compare installed [other app].
+**Input**: Remove dashboard Options, dismiss outside, numerical temperature, real lid state, remove Settings section label, resolve unavailable closed-lid protection, presets with Custom last, automatic preferences without Save Changes, clickable agent badges.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -82,7 +82,7 @@ Understand exact prerequisites and use protection only on qualified hardware aft
 - Input composition, pasted decimal/negative/huge numbers, locale separators, Custom matching a preset, externally loaded non-preset values, rapid edits, disk full.
 - Concurrent external edits, restart/write failure, quit during retry, update readiness during pending input.
 - Enabled-but-uninstalled agent, disconnected bridge, ambiguous Orca identity, stream EOF, parallel work, disabled integration with current work.
-- Pre-existing [other app] holds, corrupt recovery journal, helper mismatch, partial restore/manual Sleep. CPU is never proof of work completion or thermal safety.
+- Pre-existing holds by another keep-awake app, corrupt recovery journal, helper mismatch, partial restore/manual Sleep. CPU is never proof of work completion or thermal safety.
 
 ## Requirements *(mandatory)*
 
@@ -131,7 +131,7 @@ Understand exact prerequisites and use protection only on qualified hardware aft
 - Preset-first covers completion delay, waiting retention, battery floor and session cap; no speculative numerical thermal threshold.
 - Active/Inactive describes observed work; Detection On/Off is separate intent. Disconnected is not evidence of inactivity.
 - Custom applies after a short pause or field commit; setup and session arming remain explicit.
-- Apple native conventions govern. [other app] is comparison/conflict evidence, not a runtime dependency.
+- Apple native conventions govern. Other keep-awake apps are conflict evidence, not a runtime dependency.
 - M1–M7 and L01–L20 remain binding. Honest unsupported temperature rows may ship; complete closed-lid product still requires qualified support.
 - M4b refines M4a with engineering SC-001–006 before M5 final acceptance/M6 and user SC-007 after M6 in M7; supersedes only its Options/Save/raw-number/checkbox choices, without retroactive acceptance.
 

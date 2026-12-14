@@ -118,6 +118,6 @@ under existing scope; semantic labels/roles/values and keyboard behavior remain 
 See implementation evidence for verified cases
 and subsequent compact UI feedback. Older screenshots/reports are historical and are not current acceptance evidence.
 
-Prior mode/disclosure follow-up and [other app] feature decisions: review and evidence.
+Prior mode/disclosure follow-up and feature decisions: review and evidence.
 
 Current duration/defaults follow-up: review and evidence.

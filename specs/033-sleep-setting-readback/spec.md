@@ -20,13 +20,6 @@ turns it back off during a session.
 - On this Mac (Mac17,3, macOS 27.0.1, build 26A434) `pmset -g` lists `SleepDisabled 0`, and the registry has
   `"SleepDisabled" = No`.
 
-## Evidence from other projects (not verified here)
-
-- [other app]'s README says `pmset -g` no longer lists `SleepDisabled` on macOS 27 and reads the registry instead. That is
-  not true on this Mac. It may be true on a Mac where the value was never written.
-- [other site] cites an unlinked report: on an M2 MacBook Air with macOS 26.6.2, `disablesleep` read 1 for about 2 seconds
-  and then went back to 0.
-
 ## Decisions
 
 - **D1. Read source.** The registry value on `IOPMrootDomain` is the read-back for Standard. `pmset` stays the writer.

@@ -8,7 +8,7 @@ intent records.
 
 - Swift 6 / macOS 13+ package using Foundation, CryptoKit and Darwin only; no third-party dependencies.
 - No IOKit, assertions, lid/display/power setters, helpers, login registration, sudoers or Apple account/contact activity.
-- Tests create private temporary roots, run only the package's own fixture processes and remove those owned roots. SIGKILL targets an owned fixture, never installed CamLid, [other app] or a foreign process.
+- Tests create private temporary roots, run only the package's own fixture processes and remove those owned roots. SIGKILL targets an owned fixture, never installed CamLid or a foreign process.
 - There is no IPC admission, authenticated broker, clock/boot identity provider, physical recovery, automatic rearm, production enable switch or schema migration here.
 
 ## API

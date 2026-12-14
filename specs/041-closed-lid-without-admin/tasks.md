@@ -5,7 +5,7 @@
 ## Phase 1 — Probes (no product code)
 
 - [x] T001 Extend the E1 probe (`e1 hold`) with a lease file and a throw-away user LaunchAgent that clears the bit when the lease is older than 30 s. Scratch only, not in the app.
-- [ ] T002 D2: observe [other app] from outside while armed and while the lid closes, with the owner's approval. Record behaviour only.
+- [ ] T002 D2: observe another app from outside while armed and while the lid closes, with the owner's approval. Record behaviour only.
 
 ## Phase 2 — Experiments (each attended and approved)
 

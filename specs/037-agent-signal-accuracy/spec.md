@@ -18,12 +18,6 @@ with little CPU (Pi, Copilot CLI, a long model answer), and a local model that r
 - No GPU signal exists. On this Mac, `AGXDeviceUserClient` entries in the registry carry `IOUserClientCreator`
   ("pid N, name") and `AppUsage` with `accumulatedGPUTime`, readable without root (checked 2026-12-02, 67 clients).
 
-## Evidence from other projects (their documentation, not verified here)
-
-- [other app], [other app], [other app] and [other app] judge Claude Code and Codex by transcript writes; [other app] judges Codex by
-  its session files by default.
-- [other app] detects about 40 tools, including Ollama and LM Studio, by process and GPU activity.
-
 ## Decisions
 
 - **D1. Re-measure first.** For Claude Code, Codex, OpenCode, Gemini CLI, Pi and Copilot CLI, at their current

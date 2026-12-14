@@ -83,7 +83,7 @@ the lid closed on battery was not seen.
 
 - **E5** (display connect and remove; dark wake, then full wake): there is no external display, and it was not
   approved this time. It is the open risk named in October: powerd may clear the bit by itself.
-- **D2** (observing [other app] from outside): not approved this time.
+- **D2** (observing another app from outside): not approved this time.
 
 ## Go/no-go (D5): not decided
 
