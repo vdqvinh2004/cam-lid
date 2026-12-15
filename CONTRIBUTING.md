@@ -12,7 +12,7 @@ swift test --package-path Packages/LidNativeAdapter
 swift test --package-path Packages/LidRecoveryBroker
 xcodebuild -project CamLid.xcodeproj -scheme CamLid -configuration Release -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build
 ```
-CamLidCore uses [CamKit](https://github.com/vdqvinh2004/cam-kit), the Cam Group package shared with CamNotch and cam-face
+CamLidCore uses [CamKit](https://github.com/vdqvinh2004/cam-kit), the Cam Group package shared with CamNotch and CamFace
 (design components, menus, launch at login, language switch, About window, GitHub release updates). SwiftPM and Xcode
 fetch it at the pinned version. CamKit is the standard (owner decision, 2026-12-15): CamLid follows its DESIGN.md like
 every Cam app, uses its parts instead of its own, and `scripts/release.sh` runs its `check-source.sh` and `check-app.sh`.

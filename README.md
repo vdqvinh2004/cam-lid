@@ -167,5 +167,5 @@ MIT, see [LICENSE](LICENSE). Bundled agent marks remain their owners' trademarks
 
 <div align="center"><sub>
 Part of the Cam apps: <b>CamLid</b> · <a href="https://github.com/vdqvinh2004/cam-notch">CamNotch</a> ·
-<a href="https://github.com/vdqvinh2004/cam-face">cam-face</a>, built on <a href="https://github.com/vdqvinh2004/cam-kit">CamKit</a>.
+<a href="https://github.com/vdqvinh2004/cam-face">CamFace</a>, built on <a href="https://github.com/vdqvinh2004/cam-kit">CamKit</a>.
 </sub></div>
