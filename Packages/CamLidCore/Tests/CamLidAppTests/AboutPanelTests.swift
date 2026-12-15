@@ -17,7 +17,7 @@ struct AboutPanelTests {
 
     @Test @MainActor func statusMenuOffersAboutCamLid() {
         let item = MenuBarController().buildMenu().item(withTitle: "About CamLid")
-        #expect(item?.accessibilityIdentifier() == "camlid.menu.about")
+        #expect(item?.accessibilityIdentifier() == "cam.menu.about")
     }
 
     @Test @MainActor func menuBarApplicationMenuOffersAboutCamLid() {

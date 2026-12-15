@@ -213,10 +213,5 @@ struct LocalizationTests {
         CamLanguage.$override.withValue(true) {
             #expect(Localization.display(helper.message) == Localization.text("Helper status has not been checked.", vietnamese: true))
         }
-        let editor = CamLanguage.$override.withValue(true) { SettingsEditor(configuration: try! Configuration(), revision: 1) }
-        #expect(editor.loginMessage == "Login registration has not been checked.")
-        CamLanguage.$override.withValue(true) {
-            #expect(Localization.display(editor.loginMessage) == Localization.text("Login registration has not been checked.", vietnamese: true))
-        }
     }
 }

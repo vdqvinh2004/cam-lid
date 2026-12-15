@@ -58,8 +58,9 @@ public final class SettingsEditor: ObservableObject {
     @Published public private(set) var fieldMessages: [String: String] = [:]
     @Published public var badges: [AgentBadgeState] = []
     @Published public var protection: ProtectionReadiness?
+    /// The login item state from the main app (`CamLoginItem.State` raw value): what macOS reports.
     @Published public var loginState = "notRegistered"
-    @Published public var loginMessage = "Login registration has not been checked."
+    public var loginItemState: CamLoginItem.State { CamLoginItem.State(rawValue: loginState) ?? .error }
     @Published public var helperState = "unknown"
     @Published public var helperMessage = "Helper status has not been checked."
     @Published public var helperBusy = false
@@ -118,9 +119,9 @@ public final class SettingsEditor: ObservableObject {
         onSetAnyAudioHold?(on)
     }
     /// Spec 028: the language, applied at once (System follows macOS).
-    @Published public var language: AppLanguage = .system
-    public var onSetLanguage: ((AppLanguage) -> Void)?
-    public func setLanguage(_ choice: AppLanguage) {
+    @Published public var language: CamLanguageChoice = .system
+    public var onSetLanguage: ((CamLanguageChoice) -> Void)?
+    public func setLanguage(_ choice: CamLanguageChoice) {
         language = choice
         onSetLanguage?(choice)
     }

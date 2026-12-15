@@ -1,9 +1,6 @@
 import CamKit
 import Foundation
 
-/// Spec 028: the language CamLid shows. System follows macOS; English and Vietnamese are fixed choices.
-public typealias AppLanguage = CamLanguageChoice
-
 /// Keys are the English text. The Vietnamese values come from `Localizable.xcstrings`, which SwiftPM compiles into the
 /// package's `vi.lproj`. CamLid chooses the language itself (Settings › General), so it does not use the system lookup.
 enum Localization {
@@ -16,21 +13,18 @@ enum Localization {
     }
 
     /// Whether a saved choice shows Vietnamese now. System follows the first preferred language of macOS.
-    static func resolve(_ choice: AppLanguage) -> Bool { CamLanguage.resolve(choice) }
+    static func resolve(_ choice: CamLanguageChoice) -> Bool { CamLanguage.resolve(choice) }
 
     /// The formatting locale for dates and numbers (spec 028 FR-005), so they follow the chosen language.
     static var locale: Locale { CamLanguage.locale }
 
     static func text(_ key: String) -> String { text(key, vietnamese: isVietnamese) }
 
-    /// The text in a given language. Tests use it, so they never change the shared language.
-    static func text(_ key: String, vietnamese: Bool) -> String {
-        guard vietnamese, let bundle = vietnameseBundle else { return key }
-        return bundle.localizedString(forKey: key, value: key, table: nil)
-    }
+    /// The text in a given language (CamKit's lookup). Tests use it, so they never change the shared language.
+    static func text(_ key: String, vietnamese: Bool) -> String { CamLanguage.text(key, bundle: .module, vietnamese: vietnamese) }
 
-    /// The `vi.lproj` that SwiftPM builds from Localizable.xcstrings. A key without a value falls back to its English text.
-    static let vietnameseBundle: Bundle? = Bundle.module.path(forResource: "vi", ofType: "lproj").flatMap { Bundle(path: $0) }
+    /// The `vi.lproj` that SwiftPM builds from Localizable.xcstrings.
+    static let vietnameseBundle: Bundle? = CamLanguage.vietnameseBundle(of: .module)
 
     /// The catalogue as pairs of templates, one per entry: the English key and its Vietnamese value, from the strings file.
     nonisolated(unsafe) static let catalogue: [(english: CatalogueTemplate, vietnamese: CatalogueTemplate)] = {

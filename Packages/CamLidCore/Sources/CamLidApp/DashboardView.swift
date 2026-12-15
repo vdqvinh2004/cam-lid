@@ -339,7 +339,7 @@ public struct DashboardView: View {
             DashboardMetrics(metrics: data.metrics)
             agentsSection
             if let message = data.bannerMessage {
-                CamLidStatusLabel(message, systemImage: "exclamationmark.triangle",
+                CamStatusLabel(message, systemImage: "exclamationmark.triangle",
                                   tone: .warning, help: message)
             }
         }.padding(10).frame(minWidth: 232, maxWidth: .infinity, alignment: .topLeading)
@@ -507,7 +507,7 @@ struct DashboardMetrics: View {
     }
 
     private func metricChip(_ metric: DashboardMetric) -> some View {
-        CamLidMetricChip(value: Self.display(metric.value), systemImage: metric.symbol, detail: metric.detail,
+        CamMetricChip(value: Self.display(metric.value), systemImage: metric.symbol, detail: metric.detail,
                          attention: metric.attention && metric.value != "Unknown", widest: Self.widest(metric))
     }
 

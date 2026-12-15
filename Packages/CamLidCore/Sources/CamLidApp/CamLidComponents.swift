@@ -1,18 +1,6 @@
 import CamKit
 import SwiftUI
 
-// The Cam Group components live in CamKit (cam-kit/DESIGN.md), shared with cam-face. CamLid keeps its names for them.
-typealias CamLidTone = CamTone
-typealias CamLidStatusLabel = CamStatusLabel
-typealias CamLidNoticeCard = CamNoticeCard
-typealias CamLidMetricChip = CamMetricChip
-typealias CamLidEmptyState = CamEmptyState
-typealias CamLidPillTone = CamPillTone
-
-extension View {
-    func camLidPill(_ tone: CamLidPillTone) -> some View { camPill(tone) }
-}
-
 /// The one preview-build message shared by the dashboard and Settings.
 struct PreviewBuildNotice: View {
     /// Closed-lid readiness from the app; nil keeps the generic preview line (fixtures, before the first update).
@@ -22,7 +10,7 @@ struct PreviewBuildNotice: View {
     private var ready: Bool { text?.hasPrefix(tr("Closed lid ready")) == true }
 
     var body: some View {
-        CamLidStatusLabel(
+        CamStatusLabel(
             text ?? tr("Can’t keep your Mac awake"),
             systemImage: ready ? "checkmark.circle" : "info.circle",
             tone: ready ? .success : .info,

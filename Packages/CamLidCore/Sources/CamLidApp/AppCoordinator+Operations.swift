@@ -368,7 +368,7 @@ extension AppCoordinator {
     private func languageSetOperation(_ options: CLIOptions) -> CLIResult {
         let command = "languageSet"
         guard options.positionals.count == 1 else { return CLIReply.refused(command, reason: "invalidOptions") }
-        guard let choice = AppLanguage(rawValue: options.positionals[0]) else {
+        guard let choice = CamLanguageChoice(rawValue: options.positionals[0]) else {
             return CLIReply.refused(command, reason: "invalidLanguage", detail: options.positionals[0])
         }
         let changed = language != choice
@@ -537,11 +537,11 @@ extension AppCoordinator {
     private func loginOperation() -> CLIResult {
         let command = "loginApply"
         let before = loginItem.state
-        loginItem.apply(config.launchAtLogin)
+        loginItem.set(config.launchAtLogin)
         refresh()
         let state = loginItem.state
-        guard state != "error" else { return CLIReply.refused(command, reason: "loginItemFailed") }
-        return CLIReply.done(command, changed: before != state, ["launchAtLogin": config.launchAtLogin, "state": state])
+        guard state != .error else { return CLIReply.refused(command, reason: "loginItemFailed") }
+        return CLIReply.done(command, changed: before != state, ["launchAtLogin": config.launchAtLogin, "state": state.rawValue])
     }
 
     private func versionOperation() -> CLIResult {

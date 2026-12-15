@@ -274,10 +274,10 @@ enum AgentBadgeMetrics {
 struct AgentBadge<Accessory: View>: View {
     let provider: String
     let title: String
-    var tone: CamLidPillTone = .neutral
+    var tone: CamPillTone = .neutral
     private let accessory: Accessory
 
-    init(provider: String, title: String, tone: CamLidPillTone = .neutral,
+    init(provider: String, title: String, tone: CamPillTone = .neutral,
          @ViewBuilder accessory: () -> Accessory) {
         self.provider = provider
         self.title = title
@@ -297,11 +297,11 @@ struct AgentBadge<Accessory: View>: View {
 /// The badge shell shared by agents and music sources: a mark, a name, then an optional accessory.
 struct BadgeShell<Mark: View, Accessory: View>: View {
     let title: String
-    var tone: CamLidPillTone = .neutral
+    var tone: CamPillTone = .neutral
     private let mark: Mark
     private let accessory: Accessory
 
-    init(title: String, tone: CamLidPillTone = .neutral,
+    init(title: String, tone: CamPillTone = .neutral,
          @ViewBuilder mark: () -> Mark, @ViewBuilder accessory: () -> Accessory) {
         self.title = title
         self.tone = tone
@@ -320,14 +320,14 @@ struct BadgeShell<Mark: View, Accessory: View>: View {
         .padding(.leading, 6)
         .padding(.trailing, AgentBadgeMetrics.horizontalPadding)
         .padding(.vertical, AgentBadgeMetrics.verticalPadding)
-        .camLidPill(tone)
+        .camPill(tone)
         .fixedSize(horizontal: true, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }
 
 extension AgentBadge where Accessory == EmptyView {
-    init(provider: String, title: String, tone: CamLidPillTone = .neutral) {
+    init(provider: String, title: String, tone: CamPillTone = .neutral) {
         self.init(provider: provider, title: title, tone: tone) { EmptyView() }
     }
 }

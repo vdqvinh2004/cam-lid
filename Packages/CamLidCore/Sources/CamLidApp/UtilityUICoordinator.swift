@@ -74,7 +74,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         windowBeforePrompt = nil
         // Back to this process already, or the window is gone: nothing to restore.
         guard pid != ProcessInfo.processInfo.processIdentifier, window.isVisible else { return }
-        NSApp.activate(ignoringOtherApps: true)   // cooperative activate() is refused while another app is frontmost
+        CamMenus.bringToFront()   // cooperative activate() is refused while another app is frontmost
         window.makeKeyAndOrderFront(nil)
     }
     public func applicationDidBecomeActive(_ notification: Notification) {
@@ -118,7 +118,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         settingsEditor?.installationPending = state.installationPending
         settingsEditor?.badges = state.dashboard.agents
         settingsEditor?.protection = state.protection
-        settingsEditor?.loginState = state.loginState; settingsEditor?.loginMessage = state.loginMessage
+        settingsEditor?.loginState = state.loginState
         settingsEditor?.helperState = state.helperState; settingsEditor?.helperMessage = state.helperMessage
         settingsEditor?.helperBusy = state.helperBusy; settingsEditor?.helperOutdated = state.helperOutdated
         settingsEditor?.closedLidPermit = state.closedLidPermit; settingsEditor?.strictTested = state.strictTested
@@ -244,7 +244,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         if show, let anchor = anchorWindow?.contentView {
             // Cooperative `activate()` is refused while another app is frontmost (checked on macOS 26: only
             // ignoringOtherApps activates), and an inactive app never gets Escape or notices an app switch.
-            NSApp.activate(ignoringOtherApps: true)
+            CamMenus.bringToFront()
             popover?.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
             // The transparent, non-key anchor cannot transfer keyboard focus.
             // Explicitly focus the presented surface, never a timer refresh.
@@ -275,7 +275,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
             }
         }
         editor.badges = state.dashboard.agents; editor.protection = state.protection
-        editor.loginState = state.loginState; editor.loginMessage = state.loginMessage
+        editor.loginState = state.loginState
         editor.helperState = state.helperState; editor.helperMessage = state.helperMessage; editor.helperBusy = state.helperBusy
         editor.helperOutdated = state.helperOutdated
         editor.onInstallHelper = { [weak self] in self?.send(.installHelper) }
@@ -427,7 +427,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     /// Opens a window in front of every other app's windows, also when it was already open behind them.
     static func bringToFront(_ window: NSWindow) {
         // Cooperative activate() is refused while another app is frontmost (commit 93fad85): the window showed but got no keys.
-        NSApp.activate(ignoringOtherApps: true)
+        CamMenus.bringToFront()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
     }
@@ -477,34 +477,16 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
         }
         send(.quitDecision(true)); return .terminateNow
     }
+    /// CamKit's main menu, as in the main process: Show Dashboard, Auto and CamLid's windows join the app menu.
     func installMenu() {
-        let main = NSMenu(); let root = NSMenuItem(); main.addItem(root)
-        let app = NSMenu(); root.submenu = app
-        let dashboard = NSMenuItem(title: tr("Show Dashboard"), action: #selector(openDashboard), keyEquivalent: "d"); dashboard.target = self; app.addItem(dashboard)
-        let settings = NSMenuItem(title: tr("Settings…"), action: #selector(openSettings), keyEquivalent: ","); settings.target = self; app.addItem(settings)
-        let start = NSMenuItem(title: tr("Auto"), action: #selector(startPreview), keyEquivalent: ""); start.tag = 1; start.target = self; app.addItem(start)
-        let activity = NSMenuItem(title: tr("Activity Log…"), action: #selector(openActivity), keyEquivalent: "l"); activity.target = self; app.addItem(activity)
-        let diagnostics = NSMenuItem(title: tr("Why is my Mac awake?…"), action: #selector(openSleepDiagnostics), keyEquivalent: ""); diagnostics.target = self; app.addItem(diagnostics)
-        let welcome = NSMenuItem(title: tr("Welcome & Safety…"), action: #selector(openWelcome), keyEquivalent: ""); welcome.target = self; app.addItem(welcome)
-        let updates = NSMenuItem(title: tr("Check for Updates…"), action: #selector(openUpdates), keyEquivalent: ""); updates.target = self; app.addItem(updates)
-        let about = NSMenuItem(title: tr("About CamLid"), action: #selector(openAbout), keyEquivalent: ""); about.target = self; app.addItem(about)
-        let quit = NSMenuItem(title: tr("Quit CamLid"), action: #selector(quitMain), keyEquivalent: "q"); quit.target = self; app.addItem(quit)
-        let editItem = NSMenuItem(title: tr("Edit"), action: nil, keyEquivalent: "")
-        let edit = NSMenu(title: tr("Edit")); editItem.submenu = edit; main.addItem(editItem)
-        edit.addItem(withTitle: tr("Undo"), action: Selector("undo:"), keyEquivalent: "z")
-        let redo = edit.addItem(withTitle: tr("Redo"), action: Selector("redo:"), keyEquivalent: "z")
-        redo.keyEquivalentModifierMask = [.command, .shift]
-        edit.addItem(.separator())
-        // Nil targets let the focused native editor handle and validate commands.
-        for (title, action, key) in [(tr("Cut"), #selector(NSText.cut(_:)), "x"),
-                                   (tr("Copy"), #selector(NSText.copy(_:)), "c"),
-                                   (tr("Paste"), #selector(NSText.paste(_:)), "v"),
-                                   (tr("Select All"), #selector(NSText.selectAll(_:)), "a")] {
-            edit.addItem(withTitle: title, action: action, keyEquivalent: key)
-        }
-        let windowItem = NSMenuItem(title: tr("Window"), action: nil, keyEquivalent: ""); let windows = NSMenu(title: tr("Window")); windowItem.submenu = windows; main.addItem(windowItem)
-        windows.addItem(withTitle: tr("Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        NSApp.mainMenu = main; NSApp.windowsMenu = windows
+        let actions = CamMenus.Actions(target: self, settings: #selector(openSettings), checkForUpdates: #selector(checkUpdates),
+                                       about: #selector(openAbout), openUpdates: #selector(openUpdates), quit: #selector(quitMain))
+        let items = [CamMenus.item(tr("Show Dashboard"), action: #selector(openDashboard), key: "d", target: self),
+                     CamMenus.item(tr("Auto"), action: #selector(startPreview), target: self, tag: 1),
+                     CamMenus.item(tr("Activity Log…"), action: #selector(openActivity), key: "l", target: self),
+                     CamMenus.item(tr("Why is my Mac awake?…"), action: #selector(openSleepDiagnostics), target: self),
+                     CamMenus.item(tr("Welcome & Safety…"), action: #selector(openWelcome), target: self)]
+        CamMenus.installMainMenu(appName: "CamLid", actions: actions, items: items)
     }
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.tag {
@@ -521,6 +503,7 @@ public final class UtilityUICoordinator: NSObject, NSApplicationDelegate, NSWind
     @objc private func openActivity() { send(.activity) }
     @objc private func openWelcome() { send(.onboarding) }
     @objc private func openUpdates() { send(.updates) }
+    @objc private func checkUpdates() { send(.updates); send(.checkUpdates) }
     @objc private func quitMain() { send(.quit) }
 }
 

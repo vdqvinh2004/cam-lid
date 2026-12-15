@@ -1,4 +1,5 @@
 import AppKit
+import CamKit
 import CamLidCore
 
 /// Actions the host app provides. The controller owns no engine state and
@@ -13,6 +14,10 @@ public protocol MenuBarActions: AnyObject {
     func menuBarOpenSleepDiagnostics()
     func menuBarOpenActivityLog()
     func menuBarOpenUpdates()
+    /// Opens Settings › Updates and asks GitHub now (CamKit's Check for Updates…).
+    func menuBarCheckForUpdates()
+    /// The newer release the update check found: the menu's Update to x.y.z… and the icon's dot.
+    var menuBarAvailableUpdate: String? { get }
     func menuBarShowWelcome()
     func menuBarQuit()
     /// Whether Start/Stop items are currently meaningful (drives item enablement).
@@ -32,6 +37,8 @@ public extension MenuBarActions {
     var menuBarActiveMode: RequestedMode? { nil }
     func menuBarOpenSleepDiagnostics() {}
     func menuBarOpenUpdates() {}
+    func menuBarCheckForUpdates() { menuBarOpenUpdates() }
+    var menuBarAvailableUpdate: String? { nil }
     func menuBarShowWelcome() {}
     func menuBarStartTimedProtection() {}
 }
@@ -144,6 +151,7 @@ public final class MenuBarController: NSObject {
     private var renderedStatus: MenuBarStatus?
     private var renderedMode: RequestedMode?
     private var renderedTimerText: String?
+    private var renderedUpdate: String?
     /// The arc that turns while activity keeps an Auto session awake: a subview of the status button, so the laptop stays still.
     private var autoSpinner: PassThroughImageView?
     private static let autoSpinKey = "camlid.autoSpin"
@@ -198,10 +206,13 @@ public final class MenuBarController: NSObject {
         let isTimedSession = activeMode == .timed || activeMode == .manual
         let timerText = Self.timerText(for: activeMode, status: status)
         let showsInfinite = isTimedSession && status.tone != .stopped && status.timerRemainingSeconds == nil
-        guard status != renderedStatus || activeMode != renderedMode || timerText != renderedTimerText else { return }
+        let update = actions?.menuBarAvailableUpdate
+        guard status != renderedStatus || activeMode != renderedMode || timerText != renderedTimerText
+            || update != renderedUpdate else { return }
         renderedStatus = status
         renderedMode = activeMode
         renderedTimerText = timerText
+        renderedUpdate = update
 
         let autoWorking = activeMode == .auto && status.tone != .stopped && status.activityHolding
         if let timerText {
@@ -232,8 +243,8 @@ public final class MenuBarController: NSObject {
             } else {
                 stopAutoAnimation()
                 let iconMode: RequestedMode? = activeMode == .auto ? .auto : nil
-                button.image = CamLidStatusIcon.image(for: status.tone, activeMode: iconMode,
-                                                      activityHolding: false)
+                let image = CamLidStatusIcon.image(for: status.tone, activeMode: iconMode, activityHolding: false)
+                button.image = update != nil ? image.map(CamMenus.withUpdateDot) : image
             }
         }
 
@@ -248,7 +259,8 @@ public final class MenuBarController: NSObject {
         }
         let workingText = activeMode == .auto
             ? (status.activityHolding ? tr(", working") : tr(", not working")) : ""
-        let label = status.accessibilityLabel + modeText + countdownText + workingText
+        let updateText = update.map { ", " + CamMenus.updateNote($0) } ?? ""
+        let label = status.accessibilityLabel + modeText + countdownText + workingText + updateText
         button.setAccessibilityLabel(label)
         button.setAccessibilityValue(label)
         button.toolTip = label
@@ -376,24 +388,36 @@ public final class MenuBarController: NSObject {
         buildMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
     }
 
+    private var menuActions: CamMenus.Actions {
+        CamMenus.Actions(target: self, settings: #selector(didSelectSettings), checkForUpdates: #selector(didSelectCheckUpdates),
+                         about: #selector(didSelectAbout), openUpdates: #selector(didSelectUpdates), quit: #selector(didSelectQuit))
+    }
+
+    /// The modes, then Activity Log…, Why is my Mac awake?… and Welcome & Safety…: CamLid's own items in both menus.
+    private func modeItems() -> [NSMenuItem] {
+        let enabled = modeItemsEnabled()
+        let start = CamMenus.item(tr("Auto"), action: #selector(didSelectStart), target: self,
+                                  identifier: CamLidAccessibility.IDs.startMenuItem, tag: 1)
+        start.isEnabled = enabled.auto
+        start.state = actions?.menuBarActiveMode == .auto ? .on : .off
+        // Timed runs for the Default Timed duration in Settings, as the Dashboard's Timed button does.
+        let timed = CamMenus.item(tr("Timed"), action: #selector(didSelectStartTimed), target: self, tag: 3)
+        timed.isEnabled = enabled.timed
+        timed.state = Self.isTimedActive(actions?.menuBarActiveMode) ? .on : .off
+        return [start, timed]
+    }
+
+    private func windowItems() -> [NSMenuItem] {
+        [CamMenus.item(tr("Activity Log…"), action: #selector(didSelectActivityLog), key: "l", target: self),
+         CamMenus.item(tr("Why is my Mac awake?…"), action: #selector(didSelectSleepDiagnostics), target: self),
+         CamMenus.item(tr("Welcome & Safety…"), action: #selector(didSelectWelcome), target: self)]
+    }
+
+    /// CamKit's main menu. The app menu adds Show Dashboard (⌘D, not in the icon's menu), the modes and CamLid's windows.
     func installApplicationMenu() {
-        let root = NSMenu()
-        let application = NSMenuItem(title: tr("CamLid"), action: nil, keyEquivalent: "")
-        let appMenu = buildMenu()
-        // The icon's menu has no Dashboard item. The app's own menu keeps it, with its ⌘D shortcut.
-        let dashboard = NSMenuItem(title: tr("Show Dashboard"), action: #selector(didSelectDashboard), keyEquivalent: "d")
-        dashboard.target = self
-        appMenu.insertItem(dashboard, at: 0)
-        appMenu.insertItem(.separator(), at: 1)
-        application.submenu = appMenu
-        root.addItem(application)
-        let window = NSMenuItem(title: tr("Window"), action: nil, keyEquivalent: "")
-        let windowMenu = NSMenu(title: tr("Window"))
-        windowMenu.addItem(NSMenuItem(title: tr("Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
-        window.submenu = windowMenu
-        root.addItem(window)
-        NSApp.windowsMenu = windowMenu
-        NSApp.mainMenu = root
+        let dashboard = CamMenus.item(tr("Show Dashboard"), action: #selector(didSelectDashboard), key: "d", target: self)
+        CamMenus.installMainMenu(appName: "CamLid", actions: menuActions, items: [dashboard] + modeItems() + windowItems())
+        NSApp.mainMenu?.items.first?.submenu?.autoenablesItems = false   // the modes' enablement is set in update(status:)
     }
 
     /// There is no Stop item: choosing the mode that is running stops it, so that item stays enabled while it runs.
@@ -404,75 +428,19 @@ public final class MenuBarController: NSObject {
                 Self.isTimedActive(mode) ? actions.menuBarCanStop : actions.menuBarCanStart)
     }
 
+    /// CamKit's status menu: Update to x.y.z… while a release waits, the modes, Settings…, CamLid's windows, Check for
+    /// Updates…, About, Quit. There is no Stop item: choosing the running mode stops it.
     func buildMenu() -> NSMenu {
-        let menu = NSMenu()
+        let menu = CamMenus.statusMenu(appName: "CamLid", availableUpdate: actions?.menuBarAvailableUpdate,
+                                       actions: menuActions, leading: modeItems(), afterSettings: windowItems())
         menu.autoenablesItems = false
-
-        let start = NSMenuItem(
-            title: tr("Auto"), action: #selector(didSelectStart),
-            keyEquivalent: ""
-        )
-        start.tag = 1
-        start.target = self
-        start.isEnabled = modeItemsEnabled().auto
-        start.state = actions?.menuBarActiveMode == .auto ? .on : .off
-        start.setAccessibilityIdentifier(CamLidAccessibility.IDs.startMenuItem)
-        menu.addItem(start)
-
-        // Timed runs for the Default Timed duration in Settings, as the Dashboard's Timed button does.
-        let timed = NSMenuItem(title: tr("Timed"), action: #selector(didSelectStartTimed), keyEquivalent: "")
-        timed.tag = 3
-        timed.target = self
-        timed.isEnabled = modeItemsEnabled().timed
-        timed.state = Self.isTimedActive(actions?.menuBarActiveMode) ? .on : .off
-        menu.addItem(timed)
-
-        menu.addItem(.separator())
-
-        // MASTER Quick Options: Settings…; Activity Log…; separator; Quit.
-        let settings = NSMenuItem(
-            title: tr("Settings…"), action: #selector(didSelectSettings),
-            keyEquivalent: ","
-        )
-        settings.target = self
-        settings.setAccessibilityIdentifier(CamLidAccessibility.IDs.settingsMenuItem)
-        menu.addItem(settings)
-
-        let log = NSMenuItem(
-            title: tr("Activity Log…"), action: #selector(didSelectActivityLog),
-            keyEquivalent: "l"
-        )
-        log.target = self
-        menu.addItem(log)
-
-        let diagnostics = NSMenuItem(title: tr("Why is my Mac awake?…"), action: #selector(didSelectSleepDiagnostics), keyEquivalent: "")
-        diagnostics.target = self; menu.addItem(diagnostics)
-
-        let welcome = NSMenuItem(title: tr("Welcome & Safety…"), action: #selector(didSelectWelcome), keyEquivalent: "")
-        welcome.target = self; menu.addItem(welcome)
-        let updates = NSMenuItem(title: tr("Check for Updates…"), action: #selector(didSelectUpdates), keyEquivalent: "")
-        updates.target = self
-        updates.setAccessibilityIdentifier("camlid.menu.updates")
-        menu.addItem(updates)
-        let about = NSMenuItem(title: tr("About CamLid"), action: #selector(didSelectAbout), keyEquivalent: "")
-        about.target = self
-        about.setAccessibilityIdentifier("camlid.menu.about")
-        menu.addItem(about)
-        menu.addItem(.separator())
-
-        let quit = NSMenuItem(
-            title: tr("Quit CamLid"), action: #selector(didSelectQuit),
-            keyEquivalent: "q"
-        )
-        quit.target = self
-        quit.setAccessibilityIdentifier(CamLidAccessibility.IDs.quitMenuItem)
-        menu.addItem(quit)
         return menu
     }
 
     @objc private func didSelectDashboard() { onToggleDashboard?() }
     @objc private func didSelectSleepDiagnostics() { actions?.menuBarOpenSleepDiagnostics() }
     @objc private func didSelectUpdates() { actions?.menuBarOpenUpdates() }
+    @objc private func didSelectCheckUpdates() { actions?.menuBarCheckForUpdates() }
     @objc private func didSelectAbout() { AboutPanel.show() }
     @objc private func didSelectWelcome() { actions?.menuBarShowWelcome() }
     @objc private func didSelectStart() {

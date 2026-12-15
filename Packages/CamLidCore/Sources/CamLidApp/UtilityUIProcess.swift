@@ -22,7 +22,6 @@ struct UtilityUIState: Codable, Sendable {
     /// Spec 026: a session is running. Installing asks first, and ends the session only if the user agrees.
     var updatesSessionActive = false
     var loginState = "notRegistered"
-    var loginMessage = "Login registration has not been checked."
     var notificationPermission = "notDetermined"
     var accessibilityPermission = "unavailable"
     var permissionSettingsError: String?
@@ -40,7 +39,7 @@ struct UtilityUIState: Codable, Sendable {
     var agentSkillPath: String?
     var watchedMusic: Set<MusicSource> = []
     var anyAudioHold = false
-    var language: AppLanguage = .system
+    var language: CamLanguageChoice = .system
     var phoneAlerts = PhoneAlertsStatus()
 }
 enum UtilityUICommand: Codable, Sendable {
@@ -90,7 +89,7 @@ case settings(SettingsSection)
     case setAutomaticUpdateChecks(Bool)
     case setMusicSource(MusicSource, Bool)
     case setAnyAudioHold(Bool)
-    case setLanguage(AppLanguage)
+    case setLanguage(CamLanguageChoice)
     case agentSkill(AgentSkillRequest)
 }
 

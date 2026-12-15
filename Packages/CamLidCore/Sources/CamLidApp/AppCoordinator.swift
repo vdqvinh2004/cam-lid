@@ -41,7 +41,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     let history: AsyncHistoryRecorder
     private let sensors = LiveSensorProvider()
     private let healthReader: (() -> HealthSnapshot)?
-    let loginItem: LoginItemController
+    let loginItem: CamLoginItem
     /// True for a QA copy: its folders, helper, login item and shortcut are its own (see `StateLocations`).
     let isQACopy: Bool
     let helper: HelperController
@@ -71,7 +71,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     static let anyAudioKey = "CamLidAnyAudioHold"
     /// Spec 028: the language choice, System by default.
     static let languageKey = "CamLidLanguage"
-    var language: AppLanguage { AppLanguage(rawValue: preferences.string(forKey: Self.languageKey) ?? "") ?? .system }
+    var language: CamLanguageChoice { CamLanguageChoice(rawValue: preferences.string(forKey: Self.languageKey) ?? "") ?? .system }
     private let shortcut = GlobalHotKey()
     private var commandAdmissions = CommandAdmissions()
     /// Identifies this app instance in admissions: a relaunch makes older receipts stale.
@@ -256,7 +256,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let transport: () -> any PowerHoldTransport = locations.isQA ? { UnreachableHoldTransport() } : { XPCPowerHoldTransport() }
         self.makeHoldTransport = holdTransportFactory ?? transport
         let refuseLogin: (() throws -> Void)? = locations.isQA ? { throw QACopyRefusal() } : nil
-        self.loginItem = LoginItemController(register: refuseLogin)
+        self.loginItem = CamLoginItem(register: refuseLogin)
         self.systemIdentity = systemIdentity ?? { QualifiedSupportRows.currentSystem() }
         self.closedLidSupportRow = closedLidSupportRow ?? {
             let system = QualifiedSupportRows.currentSystem()
@@ -1251,7 +1251,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     }
 
     /// Spec 028: the language takes effect at once: the Localization state redraws the windows, and the menus are rebuilt.
-    func setLanguage(_ choice: AppLanguage) {
+    func setLanguage(_ choice: CamLanguageChoice) {
         preferences.set(choice.rawValue, forKey: Self.languageKey)
         Localization.isVietnamese = Localization.resolve(choice)
         menuBar.installApplicationMenu()
@@ -1330,7 +1330,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             observationReady: uptime() - lastProcessSuccess <= 15,
             updates: updates.snapshot, canCheckUpdates: updates.canCheck, canInstallUpdates: updates.canInstall,
             updatesSessionActive: session != nil,
-            loginState: loginItem.state, loginMessage: loginItem.message,
+            loginState: loginItem.state.rawValue,
             notificationPermission: outcomeNotifications.permissionState,
             accessibilityPermission: permissions.accessibility, permissionSettingsError: permissions.settingsError,
             helperState: helper.state, helperMessage: helper.message, helperBusy: helper.busy, helperOutdated: helper.outdated,
@@ -1396,7 +1396,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 utilityUI?.send(.update(utilityUIState()))
                 Task { await outcomeNotifications.refresh() }
             }
-        case .applyLoginPreference: loginItem.apply(config.launchAtLogin); refresh()
+        case .applyLoginPreference: loginItem.set(config.launchAtLogin); refresh()
         case .installHelper: helper.install()
         case .setUntestedAcknowledgement(let accepted): setUntestedAcknowledgement(accepted)
         case .uninstallHelper: helper.uninstall()
@@ -1627,6 +1627,13 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     public func menuBarOpenUpdates() {
         showSettingsPane(.updates)
     }
+
+    public func menuBarCheckForUpdates() {
+        menuBarOpenUpdates()
+        updates.check()
+    }
+
+    public var menuBarAvailableUpdate: String? { updates.snapshot.phase == .available ? updates.snapshot.version : nil }
 
     private func updateSafetyContext() -> UpdateSafetyContext {
         var context = UpdateSafetyContext()
@@ -2454,7 +2461,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
             lastOrcaMetadataPoll = -Double.infinity
         }
         outcomeNotifications.configure(categories: candidate.notificationCategories ?? [])
-        if changedLogin { loginItem.apply(candidate.launchAtLogin) }
+        if changedLogin { loginItem.set(candidate.launchAtLogin) }
         if config.mode == .off, session != nil {
             record(category: .stateTransition, newState: .off, reasons: ["modeOff"]); sessionEndReason = "modeOff"; session = nil
         } else if var active = session, active.requestedMode != config.mode {

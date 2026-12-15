@@ -226,7 +226,7 @@ public struct SettingsView: View {
                 if let stored = editor.message, editor.fieldMessages.isEmpty,
                     !["Applied", "Changes saved.", "Current settings loaded.", "Editing…", "Applying…"].contains(stored) {
                     let message = Localization.display(stored)
-                    CamLidStatusLabel(message, systemImage: "exclamationmark.circle",
+                    CamStatusLabel(message, systemImage: "exclamationmark.circle",
                                       tone: .danger, help: message)
                         .padding(.horizontal, 16).padding(.bottom, 12)
                 }
@@ -283,7 +283,7 @@ private struct SettingsNotificationsPane: View {
                 }
             }
             if let error = editor.permissionSettingsError {
-                CamLidStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
+                CamStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
             }
             SettingsFieldOutcome(editor: editor, key: "notificationCategories")
         } header: {
@@ -312,12 +312,16 @@ private struct SettingsGeneralPane: View {
             Text(tr("The Dashboard changes only the current session."))
         }
         CamAppSection(language: Binding(get: { editor.language }, set: { editor.setLanguage($0) }),
-                      launchAtLogin: Binding(get: { editor.draft.launchAtLogin }, set: editor.setLaunchAtLogin),
+                      // The toggle shows what macOS reports (CamKit), or the choice being saved. Choosing the value
+                      // already saved, which macOS no longer matches, applies it again.
+                      launchAtLogin: Binding(get: {
+                          editor.pendingKeys.contains("launchAtLogin") ? editor.draft.launchAtLogin
+                              : [.enabled, .requiresApproval].contains(editor.loginItemState)
+                      }, set: { on in
+                          if on == editor.draft.launchAtLogin { editor.onApplyLogin?() } else { editor.setLaunchAtLogin(on) }
+                      }),
                       launchHelp: tr("Open CamLid at login without starting a session")) {
-            if editor.loginState == "error" || editor.loginState == "requiresApproval" || (editor.draft.launchAtLogin != (editor.loginState == "enabled")) {
-                Text(Localization.display(editor.loginMessage)).font(.caption).foregroundStyle(.secondary)
-                Button(tr("Apply startup preference")) { editor.onApplyLogin?() }
-            }
+            CamLoginItemNote(state: editor.loginItemState)
             SettingsFieldOutcome(editor: editor, key: "launchAtLogin")
         }
     }
@@ -351,19 +355,19 @@ private struct PermissionStatusLabel: View {
     var body: some View {
         switch status {
         case "granted", "authorized":
-            CamLidStatusLabel(Text(tr("Allowed")), systemImage: "checkmark.circle", tone: .success)
+            CamStatusLabel(Text(tr("Allowed")), systemImage: "checkmark.circle", tone: .success)
         case "provisional":
-            CamLidStatusLabel(Text(tr("Allowed — quiet delivery")), systemImage: "checkmark.circle", tone: .success)
+            CamStatusLabel(Text(tr("Allowed — quiet delivery")), systemImage: "checkmark.circle", tone: .success)
         case "notGranted", "denied":
-            CamLidStatusLabel(Text(tr("Not allowed")), systemImage: "lock.circle", tone: .warning)
+            CamStatusLabel(Text(tr("Not allowed")), systemImage: "lock.circle", tone: .warning)
         case "notDetermined":
-            CamLidStatusLabel(Text(tr("Not requested")), systemImage: "questionmark.circle")
+            CamStatusLabel(Text(tr("Not requested")), systemImage: "questionmark.circle")
         case "requesting":
-            CamLidStatusLabel(Text(tr("Waiting for macOS approval")), systemImage: "clock")
+            CamStatusLabel(Text(tr("Waiting for macOS approval")), systemImage: "clock")
         case "unavailable":
-            CamLidStatusLabel(Text(tr("Unavailable in this app host")), systemImage: "exclamationmark.circle", tone: .warning)
+            CamStatusLabel(Text(tr("Unavailable in this app host")), systemImage: "exclamationmark.circle", tone: .warning)
         default:
-            CamLidStatusLabel(Text(tr("Unknown")), systemImage: "questionmark.circle")
+            CamStatusLabel(Text(tr("Unknown")), systemImage: "questionmark.circle")
         }
     }
 }
@@ -392,7 +396,7 @@ private struct EditorAccessibilityRow: View {
             Text(tr("With Accessibility, CamLid sees the Stop button in VS Code’s chat while an answer is written. Without it, CamLid estimates from CPU use."))
                 .font(.caption).foregroundStyle(.secondary)
             if let error = editor.permissionSettingsError {
-                CamLidStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
+                CamStatusLabel(error, systemImage: "exclamationmark.triangle", tone: .warning)
             }
         }
     }
@@ -567,7 +571,7 @@ private struct AddWatchedProgramSheet: View {
                 }
             }
             if let error {
-                CamLidStatusLabel(error, systemImage: "exclamationmark.circle", tone: .danger, font: .caption)
+                CamStatusLabel(error, systemImage: "exclamationmark.circle", tone: .danger, font: .caption)
                     .accessibilityIdentifier("camlid.settings.lifetime.error")
             }
             HStack {
@@ -878,7 +882,7 @@ private struct SettingsFieldOutcome: View {
         if let message = editor.fieldMessages[key] {
             let shown = Localization.display(message)
             VStack(alignment: .leading, spacing: 4) {
-                CamLidStatusLabel(shown,
+                CamStatusLabel(shown,
                                   systemImage: message == "Applying…" ? "clock" : "exclamationmark.circle",
                                   tone: message == "Applying…" ? .neutral : .danger,
                                   help: shown)
@@ -921,7 +925,7 @@ private struct SettingsNumberField: View {
                 CustomNumberInput(editor: editor, title: title, field: field, unit: unit)
             }
             if let error = editor.errors.first(where: { $0.field == field }) {
-                CamLidStatusLabel(error.message, systemImage: "exclamationmark.circle",
+                CamStatusLabel(error.message, systemImage: "exclamationmark.circle",
                                   tone: .danger, help: error.message)
             }
             SettingsFieldOutcome(editor: editor, key: SettingsEditor.key(field))

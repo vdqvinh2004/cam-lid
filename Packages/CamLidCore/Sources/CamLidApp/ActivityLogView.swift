@@ -1,4 +1,5 @@
 import SwiftUI
+import CamKit
 import CamLidCore
 
 /// Filter for the activity timeline. Injected alongside the snapshot rows;
@@ -198,7 +199,7 @@ public struct ActivityLogView: View {
     }
 
     private var errorBanner: some View {
-        CamLidNoticeCard(
+        CamNoticeCard(
             tone: .warning, systemImage: "exclamationmark.triangle.fill",
             title: transitions.isEmpty ? tr("History could not be read.") : tr("History could not be refreshed. Showing previously loaded activity."),
             message: tr("Your saved activity hasn’t changed. Check available storage and try again."),
@@ -208,7 +209,7 @@ public struct ActivityLogView: View {
     }
 
     private var emptyState: some View {
-        CamLidEmptyState(
+        CamEmptyState(
             systemImage: "clock.arrow.circlepath", title: tr("No activity yet"),
             message: tr("Session, safety and agent changes will appear here."),
             actionTitle: tr("Refresh"), onAction: onRefresh
@@ -216,7 +217,7 @@ public struct ActivityLogView: View {
     }
 
     private var filteredEmptyState: some View {
-        CamLidEmptyState(
+        CamEmptyState(
             systemImage: "line.3.horizontal.decrease.circle",
             title: hiddenSensorCount > 0 ? tr("Only routine updates are available.") : tr("No events match these filters."),
             actionTitle: hiddenSensorCount > 0 ? tr("Show Sensor Updates") : (filter.isActive ? tr("Clear Filters") : nil),

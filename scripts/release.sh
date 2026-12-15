@@ -91,6 +91,7 @@ verify() {
 }
 verify "$APP"
 # The Cam Group rules the compiler cannot see (cam-kit DESIGN.md): menu bar app, x.y.z version, CamKit text, SDK stamp.
+sh "$BUILD/SourcePackages/checkouts/cam-kit/scripts/check-source.sh" Packages/*/Sources CamLidApp >/dev/null || fail "CamKit source check (cam-kit scripts/check-source.sh)"
 sh "$BUILD/SourcePackages/checkouts/cam-kit/scripts/check-app.sh" "$APP" >/dev/null || fail "CamKit app check (cam-kit scripts/check-app.sh)"
 APP_CDHASH="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CDHash=//p')"
 HELPER_CDHASH="$(codesign -dvvv "$HELPER" 2>&1 | sed -n 's/^CDHash=//p')"

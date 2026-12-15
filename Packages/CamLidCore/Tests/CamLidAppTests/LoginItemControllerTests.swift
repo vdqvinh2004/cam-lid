@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import CamLidCLI
+import CamKit
 import CamLidCore
 @testable import CamLidApp
 
@@ -18,19 +19,22 @@ import CamLidCore
         #expect(object["configuredMode"] as? String == "auto")
         #expect(object["activeSessionMode"] is NSNull && object["powerActuation"] as? Bool == false)
     }
+    /// CamLid's login item is CamKit's: reading the state never registers, and a failure stays visible until a refresh.
     @Test @MainActor func noRegistrationDuringStatusReadAndErrorsRemainVisible() {
         var registered = 0; var disabled = 0
-        let controller = LoginItemController(status: { "notRegistered" }, register: { registered += 1 }, unregister: { disabled += 1 })
-        controller.refresh()
-        #expect(controller.state == "notRegistered" && registered == 0 && disabled == 0)
-        controller.apply(true)
-        #expect(registered == 1 && controller.state == "notRegistered")
-        controller.apply(false)
+        let item = CamLoginItem(status: { .notRegistered }, register: { registered += 1 }, unregister: { disabled += 1 })
+        item.refresh()
+        #expect(item.state == .notRegistered && registered == 0 && disabled == 0)
+        item.set(true)
+        #expect(registered == 1 && item.state == .notRegistered)
+        item.set(false)
         #expect(disabled == 1)
-        let failing = LoginItemController(status: { "requiresApproval" }, register: { throw TestFailure.denied }, unregister: {})
-        failing.apply(true)
-        #expect(failing.state == "error" && failing.message.contains("Couldn’t"))
-        failing.refresh(); #expect(failing.state == "requiresApproval")
+        let failing = CamLoginItem(status: { .requiresApproval }, register: { throw TestFailure.denied }, unregister: {})
+        failing.set(true)
+        #expect(failing.state == .error && failing.note != nil)
+        failing.refresh(); #expect(failing.state == .requiresApproval)
+        // The state crosses to the Settings process as its raw value, the strings CamLid used before.
+        #expect(CamLoginItem.State.allCases.map(\.rawValue) == ["enabled", "requiresApproval", "notRegistered", "notFound", "error"])
     }
 }
 private enum TestFailure: Error { case denied }

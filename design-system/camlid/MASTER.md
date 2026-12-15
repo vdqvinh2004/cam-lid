@@ -1,5 +1,8 @@
 # CamLid Native Design System
 
+CamKit's [DESIGN.md](https://github.com/vdqvinh2004/cam-kit/blob/main/DESIGN.md) is the standard for every Cam app,
+CamLid included (owner decision, 2026-12-15). This file adds CamLid's own layout and never overrides it.
+
 Current UI contract, updated 2026-10-07 from the UI/UX audit.
 Native macOS utility: SwiftUI content, AppKit menu/popover/window hosting. macOS 14 minimum.
 Apple HIG governs behavior. See the SwiftUI/HIG source review.

@@ -1,4 +1,5 @@
 import SwiftUI
+import CamKit
 
 public enum OnboardingPage: Int, Sendable, CaseIterable {
     case welcome, detection, rollback
@@ -57,7 +58,7 @@ public struct OnboardingView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if finishFailed {
-                CamLidStatusLabel(
+                CamStatusLabel(
                     tr("Couldn’t complete Welcome. Keep CamLid open and try again. Your settings are unchanged."),
                     systemImage: "exclamationmark.circle", tone: .danger,
                     help: tr("Welcome could not finish; retry without changing settings")
@@ -129,7 +130,7 @@ private struct OnboardingContent: View {
                     OnboardingModeRow(symbol: "timer", title: tr("Timed"),
                                       text: tr("Keeps it awake for a time you choose, or until you stop it."))
                 }
-                CamLidNoticeCard(
+                CamNoticeCard(
                     tone: .info, systemImage: "info.circle", title: tr("Closed lid"),
                     message: tr("Keeping the Mac awake with the lid closed needs the CamLid helper, and works on tested Macs or on this Mac after you allow it in Settings › Closed Lid. Until then you can explore sessions, agents and safety limits.")
                 )
@@ -157,7 +158,7 @@ private struct OnboardingContent: View {
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .rollback:
-                CamLidNoticeCard(
+                CamNoticeCard(
                     tone: .warning, systemImage: "exclamationmark.triangle.fill",
                     title: tr("Use a ventilated desk, never a closed bag."),
                     help: tr("Ventilation is required; keep the Mac out of closed bags")
