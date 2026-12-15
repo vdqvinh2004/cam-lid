@@ -302,6 +302,13 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if !isQACopy { _ = shortcut.register { [weak self] in self?.toggleAutoFromShortcut() } }
     }
 
+    /// Opening CamLid again (Finder, Spotlight) while it runs shows Settings, at Updates while an update waits, as every
+    /// Cam app does (cam-kit DESIGN.md › App structure).
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if updates.snapshot.phase == .available { menuBarOpenUpdates() } else { showSettings() }
+        return false
+    }
+
     public func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         shortcut.unregister()
