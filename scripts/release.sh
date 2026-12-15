@@ -90,6 +90,8 @@ verify() {
   [ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$1/Contents/Info.plist")" = "14.0" ] || fail "minimum macOS"
 }
 verify "$APP"
+# The Cam Group rules the compiler cannot see (cam-kit DESIGN.md): menu bar app, x.y.z version, CamKit text, SDK stamp.
+sh "$BUILD/SourcePackages/checkouts/cam-kit/scripts/check-app.sh" "$APP" >/dev/null || fail "CamKit app check (cam-kit scripts/check-app.sh)"
 APP_CDHASH="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CDHash=//p')"
 HELPER_CDHASH="$(codesign -dvvv "$HELPER" 2>&1 | sed -n 's/^CDHash=//p')"
 [ -n "$APP_CDHASH" ] && [ -n "$HELPER_CDHASH" ] && [ "$APP_CDHASH" != "$HELPER_CDHASH" ] || fail "code hashes"
