@@ -20,7 +20,7 @@ when they finish.
 
 [Install](#install) · [Features](#features) · [Agents](#supported-agents) · [Command line](#command-line) · [Privacy](#privacy) · [Build](#build-from-source)
 
-<img src="docs/assets/dashboard.png" alt="CamLid Dashboard: an Auto session keeps the Mac awake while Orca works" width="480">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/dashboard-light.png"><img src="docs/assets/dashboard.png" alt="CamLid Dashboard: an Auto session keeps the Mac awake while Orca works" width="480"></picture>
 
 </div>
 
@@ -44,7 +44,7 @@ when they finish.
 - English and Tiếng Việt.
 
 <p align="center">
-  <img src="docs/assets/agents.png" alt="Settings › Agents: the agents and music sources that may delay sleep" width="420">
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/agents-light.png"><img src="docs/assets/agents.png" alt="Settings › Agents: the agents and music sources that may delay sleep" width="420"></picture>
 </p>
 
 ## Supported agents
