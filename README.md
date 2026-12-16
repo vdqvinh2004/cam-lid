@@ -9,8 +9,8 @@
 
 **Close the lid. Your AI agents keep working.**
 
-A menu bar app that keeps your Mac awake, even with the lid closed, while AI coding agents work, and lets it sleep
-when they finish.
+A menu bar app that keeps your Mac awake, even with the lid closed, while it sees your AI coding agents work, and lets
+it sleep when they finish. Heat, low battery or a pulled charger stops it first.
 
 [![Download the latest release](https://img.shields.io/github/v/release/vdqvinh2004/cam-lid?style=for-the-badge&label=Download&logo=apple&color=F28C28)](https://github.com/vdqvinh2004/cam-lid/releases/latest)
 
@@ -18,7 +18,7 @@ when they finish.
 ![Apple silicon](https://img.shields.io/badge/Apple%20silicon-arm64-black)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Install](#install) · [Features](#features) · [Agents](#supported-agents) · [Command line](#command-line) · [Privacy](#privacy) · [Build](#build-from-source)
+[Website and demo](https://vdqvinh2004.github.io/cam-site/camlid/) · [Install](#install) · [Features](#features) · [Agents](#supported-agents) · [Command line](#command-line) · [Privacy](#privacy) · [Build](#build-from-source)
 
 <picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/dashboard-light.png"><img src="docs/assets/dashboard.png" alt="CamLid Dashboard: an Auto session keeps the Mac awake while Orca works" width="480"></picture>
 
@@ -31,14 +31,34 @@ when they finish.
 
 ## Features
 
-- **Sees your agents.** CamLid watches the agents you pick and knows when they are working. It installs no hooks or
-  plugins and never edits an agent's settings ([how](docs/agent-detection.md)).
-- **Auto** keeps the Mac awake while a picked agent works, then lets it sleep after *Sleep when done*. **Timed** keeps
-  it awake for a set time.
-- **Closed lid** through a small root helper that restores the sleep setting if CamLid quits, crashes or hangs
-  ([how](docs/closed-lid.md)). With the lid open, no helper is needed.
-- **Safety stops** on low battery, heat, unplugged charger and time limits. A missing reading never counts as safe.
+### Keeps the Mac awake
+
+- **Auto** keeps the Mac awake while a picked agent works, then lets it sleep after *Sleep when done* (2 minutes by
+  default). **Timed** keeps it awake for a set time.
+- **Closed lid** through a small root helper that keeps the Mac awake and locks the screen ([how](docs/closed-lid.md)).
+  With the lid open, no helper is needed.
 - **Music and audio** can keep an Auto session awake too (off by default).
+
+### Sees your agents
+
+- 30+ terminal agents, editors and local models, plus Orca panes ([list](#supported-agents)). CamLid only watches: it
+  installs no hooks or plugins and never edits an agent's settings ([how](docs/agent-detection.md)).
+- Only the agents you pick in Settings › Agents can keep the Mac awake.
+
+### Layers of protection
+
+Any of these ends the session, and the menu says which:
+
+- **Heat:** macOS thermal pressure serious for 30 s, or critical at once. A battery at 45 °C with the lid closed; closed
+  lid then stays refused until the battery is below 40 °C.
+- **Battery:** below 20% (adjustable). Sessions run only on the charger by default, so unplugging stops one.
+- **Time:** 2 hours for Auto and timers, 1 hour on battery (adjustable).
+- **Unknown:** a sensor that cannot be read counts as unsafe, never as fine.
+- **Crash:** if CamLid quits, crashes or hangs, the helper restores the sleep setting, and it keeps its own battery heat
+  stop.
+
+### Also
+
 - **Notifications** when work ends or a safety stop is near, also to your phone through ntfy or Telegram (opt-in).
 - **Shortcut ⌃⌥⌘K**, the `camlid` command line, Shortcuts actions and `camlid://` links.
 - English and Tiếng Việt.
