@@ -31,31 +31,44 @@ it sleep when they finish. Heat, low battery or a pulled charger stops it first.
 
 ## Features
 
-### Keeps the Mac awake
+### Keeping awake
 
-- **Auto** keeps the Mac awake while a picked agent works, then lets it sleep after *Sleep when done* (2 minutes by
-  default). **Timed** keeps it awake for a set time.
-- **Closed lid** through a small root helper that keeps the Mac awake and locks the screen ([how](docs/closed-lid.md)).
-  With the lid open, no helper is needed.
-- **Music and audio** can keep an Auto session awake too (off by default).
+- Lid open: a `PreventUserIdleSystemSleep` power assertion, released when the session ends. No root needed.
+- Lid closed: a LaunchDaemon helper sets `SleepDisabled` for the session and restores it after
+  ([how](docs/closed-lid.md)). It acts only for a CamLid binary whose certificate it pinned at install, holds a 30 s
+  lease the app renews every 10 s, and restores the setting when the lease lapses. A separate recovery job (every
+  15 s) and a journal cover a dead helper, a crash or a restart.
+- **Auto** holds while a selected agent works, then ends after *Sleep when done* (2 min default). **Timed** holds for
+  a set duration. `camlid run` and `camlid hold --pid` tie a session to a command or process.
+- Closing the lid during a session locks the screen; if it is not locked within 2 s, the session stops and the Mac
+  sleeps. Optional: Low Power Mode while closed on battery (on by default), speaker mute (off by default).
 
-### Sees your agents
+### Agent detection
 
-- 30+ terminal agents, editors and local models, plus Orca panes ([list](#supported-agents)). CamLid only watches: it
-  installs no hooks or plugins and never edits an agent's settings ([how](docs/agent-detection.md)).
-- Only the agents you pick in Settings › Agents can keep the Mac awake.
+Observer only ([ADR 0002](docs/adr/0002-observer-only-agent-activity.md)): no hooks, plugins, wrappers or config edits.
 
-### Layers of protection
+- Terminal agents: CPU of the agent and its child processes against a threshold measured for Claude Code, Codex and
+  OpenCode; the first 25 s after launch do not count. Claude Code, Codex and Pi also by their session file's mtime
+  (never its contents).
+- Local models: GPU time of the server process tree from the I/O Registry (no permission), plus CPU.
+- Editors: their agent helper processes, or the editor's own CPU with a per-editor threshold; VS Code optionally
+  through Accessibility (the chat's Cancel button).
+- Orca: the read-only `orca` CLI. Details, thresholds and accuracy: [agent detection](docs/agent-detection.md).
 
-Any of these ends the session, and the menu says which:
+### Safety stops
 
-- **Heat:** macOS thermal pressure serious for 30 s, or critical at once. A battery at 45 °C with the lid closed; closed
-  lid then stays refused until the battery is below 40 °C.
-- **Battery:** below 20% (adjustable). Sessions run only on the charger by default, so unplugging stops one.
-- **Time:** 2 hours for Auto and timers, 1 hour on battery (adjustable).
-- **Unknown:** a sensor that cannot be read counts as unsafe, never as fine.
-- **Crash:** if CamLid quits, crashes or hangs, the helper restores the sleep setting, and it keeps its own battery heat
-  stop.
+Evaluated every 5 s (at once for critical thermal state); any one stops the session, with the reason in the menu,
+`camlid status` and History ([SafetyPolicy](Packages/CamLidCore/Sources/CamLidCore/SafetyPolicy.swift)).
+
+| Stop | Rule |
+| --- | --- |
+| Thermal | `ProcessInfo.thermalState` serious for 30 s, or critical / unknown at once |
+| Battery heat | lid closed and battery ≥ 45 °C for 30 s; closed lid refused again until < 40 °C. The helper has its own 45 °C / 60 s backstop |
+| Battery level | below `batteryFloorPercent` (20) |
+| Power | not on AC while `chargingOnly` (default on) |
+| Time | `runCapMinutes` (120) for Auto and timers; `batteryCapMinutes` (60) on battery, even for an infinite timer |
+| Unknown input | unreadable lid, power source or battery level stops, never counts as safe |
+| CPU (opt-in) | sustained CPU load, off by default |
 
 ### Also
 
