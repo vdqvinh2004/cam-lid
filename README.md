@@ -73,7 +73,8 @@ Evaluated every 5 s (at once for critical thermal state); any one stops the sess
 ### Also
 
 - **Notifications** when work ends or a safety stop is near, also to your phone through ntfy or Telegram (opt-in).
-- **Shortcut ⌃⌥⌘K**, the `camlid` command line, Shortcuts actions and `camlid://` links.
+- **Shortcut ⌃⌥⌘K**, the `camlid` command line, Shortcuts actions and `camlid://` links; AI agents can drive the
+  CLI themselves ([for AI agents](#for-ai-agents)).
 - English and Tiếng Việt.
 
 <p align="center">
@@ -154,8 +155,26 @@ camlid stop
 ```
 
 Shortcuts actions and `camlid://start?mode=auto`, `camlid://stop`, `camlid://toggle` links do the same. A link never
-changes a setting or replaces a running session. AI agents can learn the CLI from an opt-in skill file
-(Settings › Agents › CamLid skill).
+changes a setting or replaces a running session.
+
+### For AI agents
+
+An agent can keep the Mac awake for its own long work, through the same CLI
+([spec 022](specs/022-agent-skill/spec.md)).
+
+- **Skill file.** *Settings › Agents › CamLid skill* writes [`~/.agents/skills/camlid/SKILL.md`](.agents/skills/camlid/SKILL.md)
+  for agents that read `~/.agents/skills`. Nothing is written until you click; CamLid asks before replacing a SKILL.md
+  it did not write and removes only its own, unchanged file.
+- **Self-describing.** `camlid commands` prints every command, flag, reply field, refusal reason and exit code as
+  JSON, so an agent needs no other docs.
+- **Scoped holds.** `camlid run -- <cmd>` holds for one command and returns its exit code; `camlid hold --pid` or
+  `--parent` holds for a running process. Both use an Auto session with the normal safety stops and limits.
+- **Machine-readable refusals.** Every reply is JSON with `schemaVersion`. A refusal carries `accepted: false`,
+  `reason`, `retryable` and `hint`. Exit codes: `0` done, `2` bad call, `3` refused now, `4` CamLid not reachable,
+  `5` recovery needed.
+- **Guard rails.** Durations need a unit (`45m`; a bare `60` is refused). `start` never replaces another session
+  without `--replace`, `--closed-lid` is refused unless you enabled closed lid, and `config set` takes
+  `--expectedRevision` to refuse a stale write.
 
 ## Privacy
 
