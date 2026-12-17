@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 import Darwin
 import CamLidCore
@@ -41,21 +42,19 @@ struct SettingsInstallationTests {
 
     @Test @MainActor func lateInstallationIsUnconfirmedSerializedAndReconciledOnce() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
-        let app = AppCoordinator(locations: .test(root: fixture.root),
-            preferences: fixture.preferences, settingsInstaller: { source, destination in
-                Thread.sleep(forTimeInterval: 0.18)
-                guard Darwin.rename(source.path, destination.path) == 0 else { throw POSIXError(.EIO) }
-            })
+        let gate = InstallationGate(); defer { gate.release.signal() }
+        let app = gate.coordinator(fixture) { source, destination in
+            guard Darwin.rename(source.path, destination.path) == 0 else { throw POSIXError(.EIO) }
+        }
         var patch = ConfigPatch(); patch.completionDelayMinutes = 7
-        let started = ContinuousClock.now
-        guard case .unconfirmed = await app.applySettingsPatchAsync(patch, expectedRevision: 1,
-            deadline: ContinuousTime.now + 0.04) else { Issue.record("Expected unconfirmed installation"); return }
-        #expect(started.duration(to: .now) < .milliseconds(130))
+        let outcome = await app.applySettingsPatchAsync(patch, expectedRevision: 1)
+        guard case .unconfirmed = outcome else { Issue.record("Expected unconfirmed installation; got \(outcome)"); return }
         #expect(app.hasPendingSettingsInstallation)
         var other = ConfigPatch(); other.runCapMinutes = 30
         guard case .unconfirmed = await app.applySettingsPatchAsync(other, expectedRevision: 1) else { Issue.record("Expected serialized refusal"); return }
         guard case .failed = app.applySettingsPatch(other, expectedRevision: 1) else { Issue.record("Compatibility writer must refuse too"); return }
         #expect(!(await app.settleSettingsInstallation(timeout: 0.01)))
+        gate.release.signal()
         #expect(await app.settleSettingsInstallation())
         let reply = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.configGet, payload: Data()))
         #expect(reply.json.contains("\"revision\":2") && reply.json.contains("\"completionDelayMinutes\":7"))
@@ -68,16 +67,15 @@ struct SettingsInstallationTests {
 
     @Test @MainActor func controlTimeoutReportsReadBackRequiredAndLateFailureRetainsRevision() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
-        let app = AppCoordinator(locations: .test(root: fixture.root),
-            preferences: fixture.preferences, settingsInstaller: { _, _ in
-                Thread.sleep(forTimeInterval: 0.15); throw POSIXError(.EIO)
-            })
+        let gate = InstallationGate(); defer { gate.release.signal() }
+        let app = gate.coordinator(fixture) { _, _ in throw POSIXError(.EIO) }
         let options = CLIOptions(flags: ["patchJSON": "{\"completionDelayMinutes\":7}"])
         let data = try await app.handleControlAsync(.configSet, payload: JSONEncoder().encode(options),
-            deadline: ContinuousTime.now + 0.04)
+            deadline: ContinuousTime.now + 10)
         let response = try JSONDecoder().decode(CLIResult.self, from: data)
         #expect(response.exitCode == 5 && response.json.contains("commitUnconfirmed"))
         #expect(response.json.contains("\"mayApplyLater\":true") && response.json.contains("\"readBackRequired\":true"))
+        gate.release.signal()
         #expect(await app.settleSettingsInstallation())
         let saved = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.configGet, payload: Data()))
         #expect(saved.json.contains("\"revision\":1") && saved.json.contains("\"completionDelayMinutes\":2"))
@@ -99,5 +97,24 @@ struct SettingsInstallationTests {
         var unrelated = matching; unrelated.runCapMinutes = 30
         editor.receive(configuration: unrelated, revision: 3)
         #expect(editor.isDirty && editor.numbers[.completionDelay] == "10")
+    }
+}
+
+private final class InstallationGate: Sendable {
+    let release = DispatchSemaphore(value: 0)
+    private let expiry = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+
+    @MainActor func coordinator(_ fixture: QARefinementSupport,
+                                install: @escaping @Sendable (URL, URL) throws -> Void) -> AppCoordinator {
+        let app = AppCoordinator(locations: .test(root: fixture.root), preferences: fixture.preferences,
+            settingsInstaller: { [self] source, destination in
+                // Expire only after admission and keep the write pending until the assertions finish.
+                guard let expire = expiry.withLock({ $0 }) else { throw POSIXError(.EINVAL) }
+                expire()
+                guard release.wait(timeout: .now() + 10) == .success else { throw POSIXError(.ETIMEDOUT) }
+                try install(source, destination)
+            }, settingsInstallTimeout: { [self] _, expire in expiry.withLock { $0 = expire } })
+        app.settingsWriteBudget = 10
+        return app
     }
 }

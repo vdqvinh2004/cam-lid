@@ -7,17 +7,25 @@ import Darwin
 /// install preferences. A final syscall already started may finish after its
 /// deadline, so it reports uncertainty and holds serialization until completion.
 final class PreferenceWritePreparer: @unchecked Sendable {
+    typealias TimeoutScheduler = @Sendable (Double, @escaping @Sendable () -> Void) -> Void
+    static let scheduleTimeout: TimeoutScheduler = { delay, expire in
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay, execute: expire)
+    }
+
     private let queue = DispatchQueue(label: "dev.camlid.preference-preparation", qos: .utility)
     private let lock = NSLock()
     private var busy = false
     private let writer: @Sendable (Data, URL) throws -> Void
     private let installer: @Sendable (URL, URL) throws -> Void
+    private let scheduleInstallTimeout: TimeoutScheduler
     init(writer: @escaping @Sendable (Data, URL) throws -> Void,
          installer: @escaping @Sendable (URL, URL) throws -> Void = { source, destination in
              guard Darwin.rename(source.path, destination.path) == 0 else {
                  throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
              }
-         }) { self.writer = writer; self.installer = installer }
+         }, scheduleInstallTimeout: @escaping TimeoutScheduler = scheduleTimeout) {
+        self.writer = writer; self.installer = installer; self.scheduleInstallTimeout = scheduleInstallTimeout
+    }
 
     enum InstallationOutcome: Sendable { case installed, failed, unconfirmed }
 
@@ -29,9 +37,7 @@ final class PreferenceWritePreparer: @unchecked Sendable {
         let cancellation = InstallationCancellationGate()
         return await withTaskCancellationHandler { await withCheckedContinuation { continuation in
             let reply = InstallationReply(continuation)
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + max(0, deadline - ContinuousTime.now)) {
-                reply.expire()
-            }
+            scheduleInstallTimeout(max(0, deadline - ContinuousTime.now)) { reply.expire() }
             queue.async { [self] in
                 guard reply.begin(deadline: deadline, cancellation: cancellation) else {
                     try? FileManager.default.removeItem(at: source)

@@ -124,7 +124,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     private let configURL: URL
     private let settingsWriter: @Sendable (Data, URL) throws -> Void
     private let settingsInstaller: @Sendable (URL, URL) throws -> Void
-    private lazy var settingsPreparer = PreferenceWritePreparer(writer: settingsWriter, installer: settingsInstaller)
+    private let settingsInstallTimeout: PreferenceWritePreparer.TimeoutScheduler
+    private lazy var settingsPreparer = PreferenceWritePreparer(writer: settingsWriter, installer: settingsInstaller,
+        scheduleInstallTimeout: settingsInstallTimeout)
     private var settingsInstallToken: UUID?
     private var settingsPreparationCount = 0
     var hasPendingSettingsInstallation: Bool { settingsInstallToken != nil }
@@ -239,6 +241,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     init(locations: StateLocations, preferences: any PreferenceStore,
          settingsWriter: (@Sendable (Data, URL) throws -> Void)? = nil,
          settingsInstaller: (@Sendable (URL, URL) throws -> Void)? = nil,
+         settingsInstallTimeout: @escaping PreferenceWritePreparer.TimeoutScheduler = PreferenceWritePreparer.scheduleTimeout,
          outcomeNotifications: OutcomeNotifications? = nil, permissions: AppPermissions? = nil,
          phoneAlerts: PhoneAlerts? = nil,
          healthReader: (() -> HealthSnapshot)? = nil,
@@ -272,6 +275,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         self.phoneAlerts = phoneAlerts ?? PhoneAlerts(preferences: preferences, secrets: secrets)
         self.permissions = permissions ?? AppPermissions()
         self.configURL = locations.settingsURL
+        self.settingsInstallTimeout = settingsInstallTimeout
         self.settingsInstaller = settingsInstaller ?? { source, destination in
             guard Darwin.rename(source.path, destination.path) == 0 else {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
