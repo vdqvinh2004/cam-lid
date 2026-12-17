@@ -125,6 +125,27 @@ public struct RuntimeAgentStore: Sendable {
         tasks(now: now).filter { self.provider(for: $0.id) == provider }
     }
 
+    /// One `tasks(now:)` projection grouped by provider; each group keeps that order. Rows without a provider are left out,
+    /// as `tasks(provider:now:)` leaves them out.
+    public func tasksByProvider(now: Double) -> [String: [AgentTask]] {
+        var groups: [String: [AgentTask]] = [:]
+        for task in tasks(now: now) {
+            if let provider = provider(for: task.id) { groups[provider, default: []].append(task) }
+        }
+        return groups
+    }
+
+    /// `lastReceipt(provider:)` for every provider in one pass over the receipts.
+    public func lastReceiptsByProvider() -> [String: Double] {
+        var latest: [String: Double] = [:]
+        for (key, receipt) in receipts {
+            guard let separator = key.firstIndex(of: "\0") else { continue }
+            let provider = String(key[..<separator])
+            latest[provider] = max(latest[provider] ?? receipt, receipt)
+        }
+        return latest
+    }
+
     public func tasks(now: Double) -> [AgentTask] {
         normalizer.allTasks.map { task in
             if task.state == .waiting, let deadline = waitDeadlines[task.id] {

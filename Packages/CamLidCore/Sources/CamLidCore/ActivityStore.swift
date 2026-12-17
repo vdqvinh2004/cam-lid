@@ -378,11 +378,14 @@ public struct ActivityStore: Sendable {
         category: ActivityCategory? = nil
     ) -> [StoredTransition] {
         let cutoff = now().addingTimeInterval(-retentionSeconds)
+        // One pass, one array: the same four checks the reads always applied, cheapest first.
         return storage.load()
-            .filter { record in record.timestamp >= cutoff }
-            .filter { record in sessionID.map { wanted in wanted == record.sessionID } ?? true }
-            .filter { record in reasonCode.map { wanted in record.reasonCodes.contains(wanted) } ?? true }
-            .filter { record in category.map { wanted in wanted == record.category } ?? true }
+            .filter { record in
+                record.timestamp >= cutoff
+                    && (category.map { wanted in wanted == record.category } ?? true)
+                    && (sessionID.map { wanted in wanted == record.sessionID } ?? true)
+                    && (reasonCode.map { wanted in record.reasonCodes.contains(wanted) } ?? true)
+            }
             .sorted {
                 if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
                 return $0.id.uuidString < $1.id.uuidString

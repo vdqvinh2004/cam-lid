@@ -243,30 +243,30 @@ enum AgentProviderCatalog {
         Set(providers.filter { !$0.processNames.isEmpty && !presenceOnly.contains($0.id) }.map(\.id))
     }
 
+    // The projections below are read on every process poll or badge refresh. They depend only on the fixed `providers`
+    // list, so each is built once (lazily, thread-safe) instead of on every read.
+
     /// Local model servers (see `AgentProviderInfo.localModel`).
-    static var localModelProviderIDs: Set<String> { Set(providers.filter(\.localModel).map(\.id)) }
+    static let localModelProviderIDs: Set<String> = Set(providers.filter(\.localModel).map(\.id))
 
     /// Editors whose own agents are counted under the editor's chip, and the helper-process name prefixes that identify them.
-    static var ideHostProviderIDs: Set<String> { Set(providers.filter { !$0.ideHostPrefixes.isEmpty }.map(\.id)) }
+    static let ideHostProviderIDs: Set<String> = Set(providers.filter { !$0.ideHostPrefixes.isEmpty }.map(\.id))
 
-    static var ideHosts: [(prefix: String, provider: String)] {
+    static let ideHosts: [(prefix: String, provider: String)] =
         providers.flatMap { info in info.ideHostPrefixes.map { (prefix: $0, provider: info.id) } }
             .sorted { $0.prefix.count > $1.prefix.count }
-    }
 
     /// Editors whose chat is read through Accessibility (see `AgentProviderInfo.editorCancelLabelPrefixes`).
-    static var stopButtonProviderIDs: Set<String> {
+    static let stopButtonProviderIDs: Set<String> =
         Set(providers.filter { !$0.editorCancelLabelPrefixes.isEmpty }.map(\.id))
-    }
 
     /// Editors whose own CPU is sampled (see `AgentProviderInfo.editorRootNames`).
-    static var editorCPUHosts: [EditorCPUHost] {
+    static let editorCPUHosts: [EditorCPUHost] =
         providers.flatMap { info in
             info.editorRootNames.map {
                 EditorCPUHost(root: $0, helperPrefixes: info.ideHostPrefixes, provider: info.id, threshold: info.editorBusyThreshold)
             }
         }
-    }
 
     /// The editor above a process, from the names of its ancestors (lowercase kernel names, nearest first), if any.
     static func ideProvider(forAncestors names: [String], hosts: [(prefix: String, provider: String)] = ideHosts) -> String? {
@@ -278,12 +278,11 @@ enum AgentProviderCatalog {
 
     /// Longest name first: discovery takes the first pattern a name contains, so `copilot` must come before `pi`
     /// and `cursor-agent` before `cursor`.
-    static var processPatterns: [CandidatePattern] {
+    static let processPatterns: [CandidatePattern] =
         providers.flatMap { info in
             info.processNames.map { CandidatePattern(executableContains: $0, provider: info.id) }
         }
         .sorted { $0.executableContains.count > $1.executableContains.count }
-    }
 
     static func info(for id: String) -> AgentProviderInfo? { byID[id] }
     static func title(for id: String) -> String { byID[id]?.title ?? id.capitalized }

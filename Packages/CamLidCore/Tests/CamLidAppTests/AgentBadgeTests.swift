@@ -164,4 +164,51 @@ struct AgentBadgeTests {
         #expect(AgentBadgeState.workingSummary([mixed]) == "1 selected agent reporting work")
         #expect(AgentBadgeState.waitingSummary([mixed]) == "No selected agents waiting for user")
     }
+
+    /// `badgeStates()` attributes synthetic processes per provider from one snapshot. Only an injected in-memory process
+    /// list is used: no observation, refresh, session or real process scan.
+    @Test @MainActor func badgeStatesAttributeSyntheticProcessesPerProvider() throws {
+        let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let app = fixture.makeCoordinator()
+        try #require(app.config.adapterEnrollment.isEmpty)
+        func snapshot(complete: Bool) throws {
+            let records = try [("codex", 101), ("claude", 102), ("claude", 103), ("bash", 104)].map { name, pid in
+                try ProcessRecord(identity: ProcessIdentity(pid: pid, startTime: 1), executableName: name,
+                    lastSeenMonotonic: ContinuousTime.now)
+            }
+            let candidates = ProcessDiscovery(provider: InMemoryProcessList(records: records),
+                patterns: AgentProviderCatalog.processPatterns, maxFallbackEntries: 20).discover()
+            #expect(candidates.map(\.provider).sorted() == ["claude", "claude", "codex"])
+            app.receiveProcessSnapshot(candidates, complete: complete, observedAt: ContinuousTime.now)
+        }
+        func byProvider() -> [String: AgentBadgeState] {
+            let badges = app.badgeStates()
+            #expect(badges.map(\.provider) == AgentBadgeState.providers)
+            return Dictionary(uniqueKeysWithValues: badges.map { ($0.provider, $0) })
+        }
+
+        // An incomplete scan shows the processes it saw but cannot prove anything else is absent.
+        try snapshot(complete: false)
+        let partial = byProvider()
+        #expect(partial["codex"]?.processCount == 1 && partial["claude"]?.processCount == 2)
+        #expect(partial["cursor"]?.processCount == 0 && partial["cursor"]?.observedState == "Unknown")
+
+        try snapshot(complete: true)
+        let badges = byProvider()
+        for provider in ["codex", "claude"] {
+            let badge = try #require(badges[provider])
+            // A running process alone is presence, never work.
+            #expect(badge.observedState == "Unknown" && badge.readiness == "disconnected" && badge.confidence == "unknown")
+            #expect(badge.workingCount == 0 && badge.waitingCount == 0 && badge.unknownCount == 0)
+            #expect(badge.evidenceAgeSeconds == nil && badge.isDetected && !badge.estimated)
+        }
+        #expect(badges["codex"]?.processCount == 1 && badges["claude"]?.processCount == 2)
+        for badge in badges.values where !["codex", "claude"].contains(badge.provider) {
+            #expect(badge.processCount == 0 && badge.workingCount == 0 && badge.evidenceAgeSeconds == nil, "\(badge.provider)")
+            #expect(badge.observedState == "Not detected" && badge.readiness == "disconnected", "\(badge.provider)")
+        }
+        // Nothing is enrolled, so every row stays disabled while still showing what it saw.
+        #expect(badges.values.allSatisfy { !$0.detectionEnabled })
+        #expect(AgentBadgeState.workingSummary(Array(badges.values)).contains("No selected agents reporting work"))
+    }
 }

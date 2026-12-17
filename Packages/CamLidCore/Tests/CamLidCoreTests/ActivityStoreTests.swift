@@ -202,6 +202,92 @@ struct ActivityStoreTests {
         #expect(exported.first { $0.reasonCodes.contains("thermalSerious") }?.cleanupOutcome == .failed)
     }
 
+    @Test("combined filters match each filter applied in turn, for every combination")
+    func combinedFiltersMatchChainedReference() throws {
+        let storage = InMemoryHistoryStorage()
+        let store = ActivityStore(storage: storage, now: { fixtureNow })
+        let cutoff = fixtureNow.addingTimeInterval(-ActivityStore.defaultRetentionSeconds)
+        let sessions: [String?] = ["s-1", "s-2", nil]
+        let reasonSets = [["armed"], ["armed", "capReached"], [], ["thermalSerious"]]
+        let categories: [ActivityCategory] = [.stateTransition, .safetyStop, .summary]
+        let offsets: [Double] = [-1, 0, 30, 3_600]  // seconds from the cutoff: one hidden, one on it, two inside
+        var all: [StoredTransition] = []
+        var revision = 0
+        for session in sessions {
+            for reasons in reasonSets {
+                for category in categories {
+                    for offset in offsets {
+                        revision += 1
+                        all.append(try makeTransition(
+                            sessionID: session, timestamp: cutoff.addingTimeInterval(offset),
+                            revision: revision, category: category, reasons: reasons
+                        ))
+                    }
+                }
+            }
+        }
+        // Appended straight to storage so no retention pass removes the hidden ones first.
+        for record in all.shuffled() { storage.append(record) }
+
+        for session in sessions + ["missing"] {
+            for reason in [nil, "armed", "capReached", "missing"] as [String?] {
+                for category in [nil, .grace, .stateTransition, .safetyStop, .summary] as [ActivityCategory?] {
+                    let expected = all
+                        .filter { $0.timestamp >= cutoff }
+                        .filter { record in session.map { $0 == record.sessionID } ?? true }
+                        .filter { record in reason.map { record.reasonCodes.contains($0) } ?? true }
+                        .filter { record in category.map { $0 == record.category } ?? true }
+                        .sorted {
+                            if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
+                            return $0.id.uuidString < $1.id.uuidString
+                        }
+                    let actual = store.transitions(sessionID: session, reasonCode: reason, category: category)
+                    #expect(actual == expected, "session \(String(describing: session)) reason \(String(describing: reason)) category \(String(describing: category))")
+                }
+            }
+        }
+        // Spot checks so the reference cannot hide a shared mistake.
+        #expect(store.transitions().count == sessions.count * reasonSets.count * categories.count * 3)
+        #expect(store.transitions(sessionID: "s-2", reasonCode: "capReached", category: .safetyStop).count == 3)
+        #expect(store.transitions(sessionID: "missing").isEmpty)
+    }
+
+    @Test("a record exactly on the cutoff is kept; one a millisecond older is hidden")
+    func cutoffIsInclusive() throws {
+        let storage = InMemoryHistoryStorage()
+        let store = ActivityStore(storage: storage, now: { fixtureNow })
+        let cutoff = fixtureNow.addingTimeInterval(-ActivityStore.defaultRetentionSeconds)
+        storage.append(try makeTransition(sessionID: "on", timestamp: cutoff))
+        storage.append(try makeTransition(sessionID: "before", timestamp: cutoff.addingTimeInterval(-0.001)))
+        #expect(store.transitions().map(\.sessionID) == ["on"])
+        #expect(store.transitions(sessionID: "on", reasonCode: "armed", category: .stateTransition).count == 1)
+        #expect(store.transitions(sessionID: "before").isEmpty)
+    }
+
+    @Test("records with the same timestamp come back in UUID string order, whatever the insertion order")
+    func equalTimestampsSortByUUID() throws {
+        let storage = InMemoryHistoryStorage()
+        let store = ActivityStore(storage: storage, now: { fixtureNow })
+        let ids = [
+            "C0000000-0000-0000-0000-000000000000",
+            "0A000000-0000-0000-0000-000000000000",
+            "F0000000-0000-0000-0000-000000000000",
+            "00000000-0000-0000-0000-00000000000B",
+        ].map { UUID(uuidString: $0)! }
+        for id in ids {
+            storage.append(try StoredTransition(
+                id: id, sessionID: "s-1", timestamp: fixtureNow, stateRevision: 1,
+                category: .stateTransition, newState: .protected, reasonCodes: ["armed"]
+            ))
+        }
+        storage.append(try makeTransition(sessionID: "s-1", timestamp: fixtureNow.addingTimeInterval(-1)))
+        let expectedTies = ids.map(\.uuidString).sorted()
+        let filtered = store.transitions(sessionID: "s-1", reasonCode: "armed", category: .stateTransition)
+        #expect(filtered.first?.timestamp == fixtureNow.addingTimeInterval(-1))
+        #expect(filtered.dropFirst().map(\.id.uuidString) == expectedTies)
+        #expect(store.transitions().dropFirst().map(\.id.uuidString) == expectedTies)
+    }
+
     @Test("delete returns a tombstone receipt and removes only the target")
     func deleteReceipt() throws {
         let store = makeStore()

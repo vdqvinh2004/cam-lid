@@ -11,6 +11,9 @@ struct AgentCatalogCoverageTests {
         for info in AgentProviderCatalog.providers where !info.processNames.isEmpty {
             let observed = AppCoordinator.activityProviders.contains(info.id)
             #expect(observed == !AgentProviderCatalog.presenceOnly.contains(info.id), "\(info.id) observed=\(observed)")
+            for name in info.processNames {
+                #expect(AppCoordinator.activityProviderByName[name] == (observed ? info.id : nil))
+            }
         }
     }
 
@@ -85,6 +88,33 @@ struct AgentCatalogCoverageTests {
             #expect(host.prefix == host.prefix.lowercased() && host.prefix.count <= 16, "\(host.prefix)")
         }
         #expect(AgentProviderCatalog.ideHostProviderIDs.isSuperset(of: ["vscode", "cursor", "windsurf", "kiro", "antigravity"]))
+    }
+
+    /// The per-poll indexes are built once; they must stay exactly what the provider list gives, in the same order, with
+    /// longest names first (ties in catalog order) so a name holding another still resolves to its own provider.
+    @Test func storedIndexesMatchAFreshDerivationFromTheProviders() {
+        let providers = AgentProviderCatalog.providers
+        let patterns = providers.flatMap { info in info.processNames.map { ($0, info.id) } }
+        let expectedPatterns = patterns.enumerated()
+            .sorted { $0.element.0.count != $1.element.0.count ? $0.element.0.count > $1.element.0.count : $0.offset < $1.offset }
+            .map { "\($0.element.0)=\($0.element.1)" }
+        #expect(AgentProviderCatalog.processPatterns.map { "\($0.executableContains)=\($0.provider)" } == expectedPatterns)
+        let hosts = providers.flatMap { info in info.ideHostPrefixes.map { ($0, info.id) } }
+        let expectedHosts = hosts.enumerated()
+            .sorted { $0.element.0.count != $1.element.0.count ? $0.element.0.count > $1.element.0.count : $0.offset < $1.offset }
+            .map { "\($0.element.0)=\($0.element.1)" }
+        #expect(AgentProviderCatalog.ideHosts.map { "\($0.prefix)=\($0.provider)" } == expectedHosts)
+        #expect(AgentProviderCatalog.editorCPUHosts == providers.flatMap { info in
+            info.editorRootNames.map {
+                EditorCPUHost(root: $0, helperPrefixes: info.ideHostPrefixes, provider: info.id, threshold: info.editorBusyThreshold)
+            }
+        })
+        #expect(AgentProviderCatalog.localModelProviderIDs == Set(providers.filter(\.localModel).map(\.id)))
+        #expect(AgentProviderCatalog.ideHostProviderIDs == Set(providers.filter { !$0.ideHostPrefixes.isEmpty }.map(\.id)))
+        #expect(AgentProviderCatalog.stopButtonProviderIDs == Set(providers.filter { !$0.editorCancelLabelPrefixes.isEmpty }.map(\.id)))
+        // The stored list is the default host list: synthetic helper names still resolve to their editor.
+        #expect(AgentProviderCatalog.ideProvider(forAncestors: ["devin helper (re"]) == "windsurf")
+        #expect(AgentProviderCatalog.ideProvider(forAncestors: ["antigravity help"]) == "antigravity")
     }
 
     /// Seen on a real VS Code 1.148 install: the Claude Code extension's `claude` and VS Code's own `copilot-runtime`

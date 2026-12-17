@@ -1169,13 +1169,24 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     }
 
     func badgeStates() -> [AgentBadgeState] {
-        AgentBadgeState.providers.map { provider in
-            AgentBadgeState(provider: provider, enabled: config.adapterEnrollment.contains(provider), tasks: observedTasks(provider: provider, now: uptime()), evidenceAgeSeconds: agents.lastReceipt(provider: provider).map { max(0, uptime() - $0) },
-                processCount: uptime() - lastProcessObservation <= 15 ? AppCoordinator.processCount(for: provider, candidateProviders: processCandidates.map(\.provider), orcaRunAgents: orcaRunAgentCount, ideRunAgents: ideRunAgentCounts.merging(editorProcessCounts, uniquingKeysWith: +)) : 0,
+        // One clock read and one task projection per call, not one per provider.
+        let now = uptime()
+        let tasks = agents.tasksByProvider(now: now)
+        let receipts = agents.lastReceiptsByProvider()
+        let processesFresh = now - lastProcessObservation <= 15
+        let candidateProviders = processCandidates.map(\.provider)
+        let ideRunAgents = ideRunAgentCounts.merging(editorProcessCounts, uniquingKeysWith: +)
+        let processKnown = now - lastProcessSuccess <= 15
+        let orcaMetadataFresh = config.orcaMetadataAllowed && now - lastOrcaMetadataSuccess <= Self.orcaMetadataStaleSeconds
+        return AgentBadgeState.providers.map { provider in
+            AgentBadgeState(provider: provider, enabled: config.adapterEnrollment.contains(provider),
+                tasks: (tasks[provider] ?? []) + (activityTasks[provider] ?? []),
+                evidenceAgeSeconds: receipts[provider].map { max(0, now - $0) },
+                processCount: processesFresh ? AppCoordinator.processCount(for: provider, candidateProviders: candidateProviders,
+                    orcaRunAgents: orcaRunAgentCount, ideRunAgents: ideRunAgents) : 0,
                 cliDetected: installationSnapshot?.cliDetected.contains(provider),
                 appDetected: installationSnapshot?.appDetected.contains(provider) ?? false,
-                observationKnown: uptime() - lastProcessSuccess <= 15
-                    || (provider == "orca" && config.orcaMetadataAllowed && uptime() - lastOrcaMetadataSuccess <= Self.orcaMetadataStaleSeconds))
+                observationKnown: processKnown || (provider == "orca" && orcaMetadataFresh))
         }
     }
 
@@ -1851,13 +1862,16 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// signed-out Codebuff may read as work; Freebuff, the same program, measured 0.004–0.024 signed in).
     nonisolated static let activityProviders: Set<String> = AgentProviderCatalog.activityProviderIDs
 
-    nonisolated static func sampleActivity(_ list: NativeProcessList, reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double) {
-        let observed = activityProviders
+    nonisolated static let activityProviderByName: [String: String] = {
         var byName: [String: String] = [:]
-        for info in AgentProviderCatalog.providers where observed.contains(info.id) {
+        for info in AgentProviderCatalog.providers where activityProviders.contains(info.id) {
             for name in info.processNames { byName[name] = info.id }
         }
-        let sample = (list.activityProcesses(providerByName: byName, ideHosts: AgentProviderCatalog.ideHosts,
+        return byName
+    }()
+
+    nonisolated static func sampleActivity(_ list: NativeProcessList, reportedOrcaProviders: Set<String>?) -> (processes: [AgentActivityProcess], at: Double) {
+        let sample = (list.activityProcesses(providerByName: activityProviderByName, ideHosts: AgentProviderCatalog.ideHosts,
                                              editors: AgentProviderCatalog.editorCPUHosts,
                                              localModels: AgentProviderCatalog.localModelProviderIDs,
                                              gpu: GPUUsageReader.secondsByProcess)
@@ -1927,10 +1941,6 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
 
     private func activityProvider(for id: String) -> String? {
         activityTasks.first { $0.value.contains { $0.id == id } }?.key
-    }
-
-    private func observedTasks(provider: String, now: Double) -> [AgentTask] {
-        agents.tasks(provider: provider, now: now) + (activityTasks[provider] ?? [])
     }
 
     private func allObservedTasks(now: Double) -> [AgentTask] {
