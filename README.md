@@ -180,7 +180,7 @@ An agent can keep the Mac awake for its own long work, through the same CLI
 
 - History stays on the Mac (14 days or 20 MiB): mode changes, safety stops and agent states. Never prompts, code or
   transcripts.
-- The only network use is the update check to GitHub (when you click, or daily if you turn it on), and phone alerts if
+- The only network use is the update check to GitHub (daily, can be turned off in Settings › Updates, or when you click), and phone alerts if
   you turn them on ([ADR 0007](docs/adr/0007-opt-in-phone-alerts.md)).
 - Accessibility is asked for only if you pick VS Code, to read its chat's Cancel button label.
 

@@ -49,7 +49,7 @@ app's signature.
 ## Amendment (2026-11-09): opt-in daily check
 
 Decision 4 is amended for the release after 0.1.0 ([spec 021](../../specs/021-automatic-updates/spec.md)). *Check for
-Updates…* stays the manual check. A new setting, Check, is off by default. When the owner turns it on, CamLid asks
+Updates…* stays the manual check. A new setting, Check, is off by default (on by default from 1.1.2, CamKit 0.8.0: Cam Group rule of 2026-12-17). When the owner turns it on, CamLid asks
 GitHub's public releases API at most once a day while it runs, and shows "Update available" with a link to the Releases
 page. The request is the same as the manual one: no account, no cookies, and no system profile.
 

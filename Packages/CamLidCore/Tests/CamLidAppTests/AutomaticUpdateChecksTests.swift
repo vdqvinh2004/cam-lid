@@ -21,14 +21,17 @@ struct AutomaticUpdateChecksTests {
         UpdateController(safety: { world.context }, makeDriver: { driver }, defaults: defaults, now: { world.now })
     }
 
-    @Test func offByDefaultAndNeverRequestsOnItsOwn() {
+    /// Amended 2026-12-17 (CamKit 0.8.0): on by default; turned off, it never requests on its own and stays off.
+    @Test func onByDefaultAndOffOnlyByTheUser() {
         withDefaults { defaults in
             let world = World(), driver = ProbeStub()
             let updates = controller(world, driver, defaults)
-            #expect(!updates.automaticChecks && !updates.isScheduled)
+            #expect(updates.automaticChecks && updates.isScheduled)
+            updates.setAutomaticChecks(false)
             world.advance(hours: 7 * 24)
             updates.runScheduledCheckIfDue()
             #expect(driver.checks == 0)
+            #expect(!controller(world, ProbeStub(), defaults).automaticChecks)
         }
     }
 

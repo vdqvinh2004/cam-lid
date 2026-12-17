@@ -30,7 +30,7 @@ within about a week.
   window to find the chat's Cancel button. It must read no text, title or value, take no screenshot and act on nothing.
   To read Chromium's tree it sets `AXManualAccessibility` on VS Code, a change to that app's state that lasts until VS Code
   restarts. Without the permission nothing of this runs.
-- Anything that makes the app send data off the Mac (it should not; the requests are the update check, which you click or, if you turn it on, once a day, from 0.3 on the release download that you start with *Update to <version>*, and phone alerts if you turn on ntfy or Telegram).
+- Anything that makes the app send data off the Mac (it should not; the requests are the update check, once a day unless you turn it off in Settings › Updates, or when you click, from 0.3 on the release download that you start with *Update to <version>*, and phone alerts if you turn on ntfy or Telegram).
 - Phone alerts ([ADR 0007](docs/adr/0007-opt-in-phone-alerts.md)), off by default: anything sent besides the
   notification text and the battery percent, to anywhere but the service you set up, or over anything but HTTPS; the
   ntfy topic or token or the Telegram token or chat ID appearing outside the Keychain (in preferences, Activity, logs,

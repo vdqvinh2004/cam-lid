@@ -1,7 +1,8 @@
 # Feature Specification: Automatic update setting
 
-**Status:** Decided 2026-11-09; released in v0.2.0 (GitHub pre-release) on 2026-11-18. Off by default. When on,
-one check per day. Install mode is deferred. Plan: [plan.md](plan.md). Tasks: [tasks.md](tasks.md). [ADR 0004](../../docs/adr/0004-distribution-through-github-releases.md) is amended for
+**Status:** Decided 2026-11-09; released in v0.2.0 (GitHub pre-release) on 2026-11-18. Off by default until 1.1.2;
+**amended 2026-12-17: on by default** (Cam Group rule, CamKit 0.8.0), and only the user's own choice turns it off. When
+on, one check per day. Install mode is deferred. Plan: [plan.md](plan.md). Tasks: [tasks.md](tasks.md). [ADR 0004](../../docs/adr/0004-distribution-through-github-releases.md) is amended for
 the daily check (see its Amendment).
 
 ## Context (0.1.0)
