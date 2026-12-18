@@ -81,15 +81,30 @@ struct OrcaUIObservationTests {
         let duplicate = OrcaUISnapshot(statuses: [OrcaUIStatus(id: "a", state: .idle), OrcaUIStatus(id: "a", state: .idle)], complete: true, observedAt: 2)
         #expect(throws: OrcaUIReadError.incomplete) { try tracker.consume(duplicate, now: 2) }
         #expect(try tracker.consume(OrcaUISnapshot(statuses: [OrcaUIStatus(id: "a", state: .idle)], complete: true, observedAt: 2), now: 2).first?.sequence == 1)
-        for batch in 0..<4 {
-            let count = batch == 3 ? 15 : 16
-            let rows = (0..<count).map { OrcaUIStatus(id: "b-\(batch)-\($0)", state: .idle) }
-            _ = try tracker.consume(OrcaUISnapshot(statuses: rows, complete: true, observedAt: 3), now: 3)
-        }
+        // A failed read keeps every known pane, so a full report plus the panes an incomplete one named fill the capacity.
+        let known = [OrcaUIStatus(id: "a", state: .idle)] + (1..<64).map { OrcaUIStatus(id: "b-\($0)", state: .idle) }
+        _ = try tracker.consume(OrcaUISnapshot(statuses: known, complete: true, observedAt: 3), now: 3)
+        let partial = (0..<64).map { OrcaUIStatus(id: "c-\($0)", state: .idle) }
+        _ = try tracker.consume(OrcaUISnapshot(statuses: partial, complete: false, observedAt: 3), now: 3)
         #expect(throws: OrcaUIReadError.capacity) {
             try tracker.consume(OrcaUISnapshot(statuses: [OrcaUIStatus(id: "overflow", state: .working)], complete: true, observedAt: 4), now: 4)
         }
         #expect(try tracker.consume(OrcaUISnapshot(statuses: [OrcaUIStatus(id: "a", state: .working)], complete: true, observedAt: 4), now: 4).first { $0.runID == "a" }?.state == .working)
+    }
+
+    /// Every Orca session opens a new pane. Closed panes are forgotten, so a day of agents never fills the capacity.
+    @Test func closedPanesAreForgottenSoNewOnesKeepComing() throws {
+        var tracker = OrcaUITracker()
+        for batch in 0..<20 {
+            let rows = (0..<20).map { OrcaUIStatus(id: "pane-\(batch)-\($0)", state: .working) }
+            let events = try tracker.consume(OrcaUISnapshot(statuses: rows, complete: true, observedAt: Double(batch)), now: Double(batch))
+            #expect(events.filter { $0.state == .working }.count == 20)
+        }
+        // An incomplete read forgets nothing: the panes come back on the next full report with their numbering.
+        _ = try tracker.consume(OrcaUISnapshot(statuses: [], complete: false, observedAt: 20), now: 20)
+        let back = (0..<20).map { OrcaUIStatus(id: "pane-19-\($0)", state: .working) }
+        let events = try tracker.consume(OrcaUISnapshot(statuses: back, complete: true, observedAt: 21), now: 21)
+        #expect(events.count == 20 && events.allSatisfy { $0.sequence == 2 })
     }
 
     @Test func parallelWorkAndFreshWorkCancelGraceWithoutResettingCap() throws {

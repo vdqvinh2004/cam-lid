@@ -38,6 +38,11 @@ public struct OrcaPoller: Sendable {
     public static let bundledExecutable = URL(fileURLWithPath: "/Applications/Orca.app/Contents/Resources/bin/orca")
     public let executable: URL
     public init(executable: URL = Self.bundledExecutable) { self.executable = executable }
+    /// `worktree ps` lists whole workspaces (about 4 KB each with Orca 1.4.312), so a busy Orca passes the old 64 KB and
+    /// 20-row caps. A truncated page is still refused: a pane past it would read as gone.
+    static let worktreeArguments = ["worktree", "ps", "--limit", "100", "--json"]
+    static let maximumWorktreeBytes = 1_048_576
+    static let maximumAgents = 64
     public func poll(consent: Bool = false) throws -> [OrcaWorktreeRow] {
         let bytes = try readBytes(consent: consent)
         return try Self.decode(status: bytes.status, worktrees: bytes.worktrees)
@@ -46,7 +51,7 @@ public struct OrcaPoller: Sendable {
         guard consent else { throw IPCError.policyDenied("orcaMetadataConsentRequired") }
         // A recent `status` reply already proved a reachable local runtime; its id is checked against this reply's below.
         if let cached {
-            return (cached, try Self.run(executable: executable, arguments: ["worktree", "ps", "--limit", "20", "--json"]))
+            return (cached, try Self.run(executable: executable, arguments: Self.worktreeArguments, maximumBytes: Self.maximumWorktreeBytes))
         }
         // No version pin: a missing or reshaped CLI fails below as unavailable/invalid.
         let status = try Self.run(executable: executable, arguments: ["status", "--json"])
@@ -55,7 +60,7 @@ public struct OrcaPoller: Sendable {
            state.result.target.kind == "local", !state.result.runtime.reachable {
             throw OrcaPollError.unavailable
         }
-        let worktrees = try Self.run(executable: executable, arguments: ["worktree", "ps", "--limit", "20", "--json"])
+        let worktrees = try Self.run(executable: executable, arguments: Self.worktreeArguments, maximumBytes: Self.maximumWorktreeBytes)
         return (status, worktrees)
     }
     /// `reusingStatus`: a `status` reply from an earlier poll (the coordinator keeps one for a minute). Each `status` call
@@ -104,7 +109,7 @@ public struct OrcaPoller: Sendable {
     static let providerIDs = ["gemini": "gemini-cli"]
     /// The rows plus the CamLid provider ids of the agents they name.
     static func decodeReporting(status: Data, worktrees: Data) throws -> (rows: [OrcaWorktreeRow], providers: Set<String>) {
-        guard status.count <= 65_536, worktrees.count <= 65_536 else { throw OrcaPollError.tooLarge }
+        guard status.count <= 65_536, worktrees.count <= maximumWorktreeBytes else { throw OrcaPollError.tooLarge }
         let state = try JSONDecoder().decode(StatusEnvelope.self, from: status)
         guard state.ok, state.result.target.kind == "local" else { throw OrcaPollError.remote }
         // Version-agnostic: the reply shape is the contract. Any version whose
@@ -121,7 +126,7 @@ public struct OrcaPoller: Sendable {
         var panes: Set<String> = []
         for workspace in response.result.worktrees where workspace.hostId == "local" {
             for row in workspace.agents {
-                guard output.count < 20 else { throw OrcaPollError.tooLarge }
+                guard output.count < maximumAgents else { throw OrcaPollError.tooLarge }
                 guard !row.paneKey.isEmpty, row.paneKey.utf8.count <= 256, panes.insert(row.paneKey).inserted else {
                     throw OrcaPollError.invalid
                 }
@@ -140,7 +145,7 @@ public struct OrcaPoller: Sendable {
         guard FileManager.default.isExecutableFile(atPath: executable.path) else { throw OrcaPollError.unavailable }
         let process = Process()
         let pipe = Pipe()
-        let output = BoundedProcessOutput(maximum: max(0, min(maximumBytes, 65_536)))
+        let output = BoundedProcessOutput(maximum: max(0, min(maximumBytes, maximumWorktreeBytes)))
         let ended = DispatchSemaphore(value: 0)
         let eof = DispatchSemaphore(value: 0)
         process.executableURL = executable

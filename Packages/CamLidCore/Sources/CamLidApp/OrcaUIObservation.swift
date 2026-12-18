@@ -91,14 +91,14 @@ struct OrcaUITracker {
     mutating func consume(_ snapshot: OrcaUISnapshot, now: Double) throws -> [NormalizedEvent] {
         let age = now - snapshot.observedAt
         guard now.isFinite, age.isFinite, age >= 0, age <= 1,
-              snapshot.statuses.count <= 20 else { throw OrcaUIReadError.incomplete }
+              snapshot.statuses.count <= OrcaPoller.maximumAgents else { throw OrcaUIReadError.incomplete }
         var current: [String: OrcaUIState] = [:]
         for row in snapshot.statuses {
             try validateID(row.id)
             guard current.updateValue(row.state, forKey: row.id) == nil else { throw OrcaUIReadError.incomplete }
         }
         let ids = Set(sequences.keys).union(lastStates.keys).union(current.keys)
-        guard ids.count <= 64 else { throw OrcaUIReadError.capacity }
+        guard ids.count <= 2 * OrcaPoller.maximumAgents else { throw OrcaUIReadError.capacity }
         var next = sequences
         var states = lastStates
         var events: [NormalizedEvent] = []
@@ -113,6 +113,13 @@ struct OrcaUITracker {
                 sequence: sequence, epoch: epoch, receivedMonotonic: now))
             next[id] = sequence + 1
             states[id] = state
+        }
+        if snapshot.complete {
+            // A pane a full report no longer lists has closed: forget it once its unknown is out, or every pane ever
+            // opened would count against the capacity and Orca would stop being read after a day of agents.
+            // shortcut: a forgotten pane listed again restarts at sequence 0, which the store refuses once and the app
+            // answers with a new epoch; remember retired ids if Orca starts reusing pane keys.
+            for id in ids where current[id] == nil && states[id] == .unknown { next[id] = nil; states[id] = nil }
         }
         sequences = next
         lastStates = states

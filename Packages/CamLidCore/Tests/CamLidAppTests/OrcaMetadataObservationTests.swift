@@ -39,7 +39,7 @@ import CamLidCLI
         if [ "$1" = status ]; then
           printf '%s' '{"ok":true,"result":{"target":{"kind":"local"},"runtime":{"appVersion":"\(version)","reachable":true,"runtimeId":"fixture-runtime"}}}'
         else
-          test "$1 $2 $3 $4 $5" = 'worktree ps --limit 20 --json' || exit 9
+          test "$1 $2 $3 $4 $5" = 'worktree ps --limit 100 --json' || exit 9
           printf '%s' '{"ok":true,"_meta":{"runtimeId":"fixture-runtime"},"result":{"truncated":false,"worktrees":[{"hostId":"local","agents":[{"paneKey":"raw-pane-private","state":"working","prompt":"FIXTURE_PRIVATE","lastAssistantMessage":"FIXTURE_PRIVATE","toolInput":"FIXTURE_PRIVATE"}]}]}}'
         fi
         """

@@ -66,10 +66,22 @@ struct OrcaPollerTests {
         #expect(runtime.tasks(now: 2).filter { $0.state == .working }.count == 1)
         #expect(runtime.tasks(now: 2).filter { $0.state == .idle }.count == 1)
     }
+    /// A busy Orca (23 workspaces, 24 agents, about 76 KB with Orca 1.4.312) passed the old 64 KB and 20-row caps.
+    @Test func aBusyOrcaIsStillRead() throws {
+        let padding = String(repeating: "x", count: 3_200)   // the per-workspace fields CamLid ignores
+        let workspaces = (0..<23).map { index -> String in
+            let agents = (index == 0 ? [0, 23] : [index]).map { #"{"paneKey":"pane-\#($0)","state":"working","agentType":"pi"}"# }
+            return #"{"hostId":"local","address":"\#(padding)","agents":[\#(agents.joined(separator: ","))]}"#
+        }
+        let worktrees = Data(#"{"ok":true,"_meta":{"runtimeId":"test"},"result":{"truncated":false,"worktrees":[\#(workspaces.joined(separator: ","))]}}"#.utf8)
+        #expect(worktrees.count > 65_536)
+        let decoded = try OrcaPoller.decodeReporting(status: status, worktrees: worktrees)
+        #expect(decoded.rows.count == 24 && decoded.providers == ["pi"])
+    }
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CAMLID_LIVE_ORCA_PROBE"] == "1"))
     func liveReadOnlyProbe() throws {
         let rows = try OrcaPoller().poll(consent: true)
-        #expect(rows.count <= 20)
+        #expect(rows.count <= OrcaPoller.maximumAgents)
         #expect(rows.allSatisfy { $0.host == "local" })
     }
     @Test func subprocessTimeoutAndOutputBound() throws {
