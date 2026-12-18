@@ -99,10 +99,11 @@ Only the agents you select in Settings › Agents can keep the Mac awake. Thresh
 Requires **macOS 14 or later on Apple silicon**. CamLid has no Apple Developer ID, so macOS blocks the first launch.
 You do these steps once.
 
-1. Download `CamLid-<version>-macos-arm64.zip` from the
+1. Download `CamLid-<version>-macos-arm64.dmg` from the
    [latest release](https://github.com/vdqvinh2004/cam-lid/releases/latest).
-2. Unzip it and drag **CamLid.app** to **Applications**.
-3. Open CamLid. macOS says it cannot verify the app: click **Done**, not *Move to Trash*.
+2. Open it. In the window that appears, drag **CamLid** onto **Applications**.
+3. Open CamLid **from Applications**, not from the disk image or Downloads: a copy opened elsewhere
+   cannot update itself. macOS says it cannot verify the app: click **Done**, not *Move to Trash*.
 4. Open **System Settings › Privacy & Security**, scroll down, click **Open Anyway** next to CamLid and confirm with
    your password. CamLid opens.
 
@@ -118,10 +119,10 @@ xattr -dr com.apple.quarantine /Applications/CamLid.app
 <details>
 <summary>Check the download first (recommended: CamLid installs a root helper)</summary>
 
-Each release's notes list the zip's SHA-256 and the code hashes of the app, helper and CLI.
+Each release's notes list the disk image's SHA-256 and the code hashes of the app, helper and CLI.
 
 ```sh
-shasum -a 256 ~/Downloads/CamLid-*-macos-arm64.zip                 # must match the release notes
+shasum -a 256 ~/Downloads/CamLid-*-macos-arm64.dmg                 # must match the release notes
 codesign -dv --verbose=2 /Applications/CamLid.app 2>&1 | grep Authority   # Authority=CamLid Release Signing
 ```
 

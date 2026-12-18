@@ -14,7 +14,7 @@ let package = Package(
         .package(path: "../CamLidPowerWire"),
         .package(path: "../CamLidSensors"),
         // The Cam Group package shared with CamFace: design components, language switch, About, GitHub updates.
-        .package(url: "https://github.com/vdqvinh2004/cam-kit", exact: "0.9.0"),
+        .package(url: "https://github.com/vdqvinh2004/cam-kit", exact: "0.10.0"),
     ],
     targets: [
         .target(

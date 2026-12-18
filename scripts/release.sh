@@ -3,7 +3,8 @@
 # certificate; there is no Apple Developer ID), verified, zipped, with the SHA-256 of the zip and the code hashes
 # (CDHash) of the app, its helper and its command-line tool.
 # Usage: scripts/release.sh [--adhoc] [version]     version defaults to MARKETING_VERSION in project.yml
-# Output: dist/CamLid-<version>-macos-arm64.zip, its .sha256, and dist/RELEASE_NOTES-<version>.md
+# Output: dist/CamLid-<version>-macos-arm64.zip and .dmg, each with its .sha256, and dist/RELEASE_NOTES-<version>.md
+# The zip is what installed copies update from; the disk image (CamKit's make-dmg.sh, needs uv) is the first download.
 # Without CAMLID_SIGN_IDENTITY the build is refused. --adhoc makes a local test build instead: it is named -ADHOC
 # and its notes say not to publish it.
 # Uploading is a separate, deliberate step (the GitHub Releases page, or `gh release create`).
@@ -109,6 +110,12 @@ verify "$BUILD/unzipped/CamLid.app"   # the signature must survive the archive
 [ "$(codesign -dvvv "$BUILD/unzipped/CamLid.app" 2>&1 | sed -n 's/^CDHash=//p')" = "$APP_CDHASH" ] || fail "app changed in the archive"
 SHA="$(cut -d' ' -f1 "dist/$NAME.zip.sha256")"
 
+echo "== Disk image"
+rm -f "dist/$NAME.dmg" "dist/$NAME.dmg.sha256"
+sh "$BUILD/SourcePackages/checkouts/cam-kit/scripts/make-dmg.sh" "$APP" "dist/$NAME.dmg" >/dev/null || fail "disk image"
+( cd dist && shasum -a 256 "$NAME.dmg" > "$NAME.dmg.sha256" )
+DMG_SHA="$(cut -d' ' -f1 "dist/$NAME.dmg.sha256")"
+
 if [ -n "${CAMLID_SIGN_IDENTITY:-}" ]; then
   LEAF="$(leaf "$APP")"
   CERT="$LEAF"
@@ -176,18 +183,21 @@ ${BANNER}Keeps a Mac awake with the lid closed while AI coding agents work, and 
 | Helper version | $HELPER_VERSION |
 | App CDHash | \`$APP_CDHASH\` |
 | Helper CDHash | \`$HELPER_CDHASH\` |
-| Zip SHA-256 | \`$SHA\` |
+| Disk image SHA-256 | \`$DMG_SHA\` |
+| Zip SHA-256 (in-app updates) | \`$SHA\` |
 
 ### Install
-1. Download \`$NAME.zip\`, unzip it and move **CamLid.app** to \`/Applications\`.
-2. **macOS will refuse the first launch** because the app is not notarized by Apple (this project has no Apple
+1. Download \`$NAME.dmg\` and open it. In the window that appears, drag **CamLid** onto **Applications**.
+2. Open CamLid **from Applications**, not from the disk image or Downloads: a copy opened elsewhere runs from a
+   read-only place and cannot update itself.
+3. **macOS will refuse the first launch** because the app is not notarized by Apple (this project has no Apple
    Developer account). Open it once, then go to *System Settings › Privacy & Security*, scroll down and choose
    **Open Anyway** for CamLid. Or, in Terminal: \`xattr -dr com.apple.quarantine /Applications/CamLid.app\`
-3. Open CamLid, then *Settings › Closed Lid › Install helper…* (asks for your administrator password once).
+4. Open CamLid, then *Settings › Closed Lid › Install helper…* (asks for your administrator password once).
 
 ### Verify before you run it (it installs a root helper)
 \`\`\`sh
-shasum -a 256 $NAME.zip      # must print: $SHA
+shasum -a 256 $NAME.dmg      # must print: $DMG_SHA
 codesign -dvvv /Applications/CamLid.app 2>&1 | grep CDHash    # app:    $APP_CDHASH
 codesign -dvvv /Applications/CamLid.app/Contents/Library/LaunchServices/camlid-power-helper 2>&1 | grep CDHash   # helper: $HELPER_CDHASH
 \`\`\`
@@ -209,6 +219,8 @@ NOTES
 echo
 echo "Built dist/$NAME.zip"
 echo "SHA-256   $SHA"
+echo "Built dist/$NAME.dmg"
+echo "SHA-256   $DMG_SHA"
 echo "App CDHash    $APP_CDHASH"
 echo "Helper CDHash $HELPER_CDHASH"
 echo "Notes     dist/RELEASE_NOTES-$VERSION$SUFFIX.md"
