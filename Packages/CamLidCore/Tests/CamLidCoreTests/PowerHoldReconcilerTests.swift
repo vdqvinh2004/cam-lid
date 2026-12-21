@@ -52,6 +52,32 @@ import Testing
         #expect(r.next(desired: true, remainingSessionSeconds: longer, now: 116) == .acquire(sessionSeconds: 4 * 3600))
     }
 
+    /// 2026-12-21: a busy Mac read the helper's safety inputs late once and the whole night's hold ended. A verified
+    /// `safetyReadSlow` stop gets one fresh acquire; a second inside a minute stands.
+    @Test func aSlowSafetyReadIsRetriedOnceAMinute() {
+        var r = held(at: 100)
+        _ = r.next(desired: true, remainingSessionSeconds: 590, now: 110)
+        r.received(HoldReply(accepted: false, state: "restored", reason: "safetyReadSlow"), now: 110)
+        #expect(r.status == .inactive && r.stopReasons.isEmpty)
+        #expect(r.next(desired: true, remainingSessionSeconds: 589, now: 111) == .acquire(sessionSeconds: 589))
+        r.received(HoldReply(accepted: false, state: "restored", reason: "safetyReadSlow"), now: 111)
+        #expect(r.status == .refused("safetyReadSlow") && r.stopReasons == ["helper:safetyReadSlow"])
+
+        var later = held(at: 100)
+        _ = later.next(desired: true, remainingSessionSeconds: 590, now: 110)
+        later.received(HoldReply(accepted: false, state: "restored", reason: "safetyReadSlow"), now: 110)
+        _ = later.next(desired: true, remainingSessionSeconds: 589, now: 111)
+        later.received(HoldReply(accepted: true, state: "active", reason: "leaseAcquired", token: token), now: 111)
+        #expect(later.next(desired: true, remainingSessionSeconds: 578, now: 121) == .renew(token: token, sequence: 2))
+        later.received(HoldReply(accepted: false, state: "restored", reason: "safetyReadSlow"), now: 172)
+        #expect(later.status == .inactive)   // more than a minute after the last retry
+
+        var unverified = held(at: 100)
+        _ = unverified.next(desired: true, remainingSessionSeconds: 590, now: 110)
+        unverified.received(HoldReply(accepted: false, state: "recoveryRequired", reason: "safetyReadSlow"), now: 110)
+        #expect(unverified.status == .refused("safetyReadSlow"))
+    }
+
     @Test func aSmallDifferenceOrAClosedLidDoesNotReleaseTheLease() {
         var r = held(at: 100)
         #expect(r.next(desired: true, remainingSessionSeconds: 640, now: 105) == nil)   // within the 60 s slack

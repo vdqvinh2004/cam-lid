@@ -25,7 +25,7 @@ public enum HoldAction: Equatable, Sendable {
 
 public enum HoldStatus: Equatable, Sendable {
     case inactive, acquiring, held, releasing
-    /// The helper declined or ended the lease. Not retried within the same desired episode.
+    /// The helper declined or ended the lease. Not retried within the same desired episode, except one `safetyReadSlow`.
     case refused(String)
     /// Renewals stopped being acknowledged; the helper restores on its own after its lease window.
     case lost
@@ -34,7 +34,9 @@ public enum HoldStatus: Equatable, Sendable {
 
 /// Turns "should the Mac be held awake" into helper calls. Pure: the caller performs each returned action
 /// and reports the outcome with `received` or `failed`. The helper's reply is the only source of truth, and a
-/// refusal or stop is never retried around until the desire ends and returns.
+/// refusal or stop is never retried around until the desire ends and returns. One exception: a `safetyReadSlow` stop
+/// whose restore is verified is a reading that came late, not an unsafe one, so it gets one fresh acquire (the helper
+/// checks safety again before it holds); a second within `slowReadRetrySeconds` stands.
 public struct PowerHoldReconciler: Sendable {
     public static let heartbeatSeconds = 10.0
     public static let leaseSeconds = 30.0
@@ -45,6 +47,8 @@ public struct PowerHoldReconciler: Sendable {
     public static let resizeSlackSeconds = 60.0
     public static let unavailableRetrySeconds = 10.0
     public static let releaseRetrySeconds = 5.0
+    /// At most one `safetyReadSlow` retry in this window, so a Mac too busy to read in time does not toggle the setting.
+    public static let slowReadRetrySeconds = 60.0
 
     public private(set) var status: HoldStatus = .inactive
     /// What the shared sleep gate may rely on. Nothing held and nothing uncertain counts as verified.
@@ -59,6 +63,7 @@ public struct PowerHoldReconciler: Sendable {
     private var sessionEndsAt: Double?
     private var inFlight: HoldAction?
     private var retryAt: Double?
+    private var slowReadRetriedAt: Double?
 
     public init() {}
 
@@ -162,15 +167,13 @@ public struct PowerHoldReconciler: Sendable {
                 sessionEndsAt = now + Double(seconds)
                 status = .held; unavailableReason = nil
             } else {
-                status = .refused(reply.reason)
-                restoration = Self.restoration(afterStop: reply)
+                stop(reply, now: now)
             }
         case .renew(_, let sent):
             if reply.accepted {
                 sequence = sent; lastAccepted = now
             } else {
-                status = .refused(reply.reason)
-                restoration = Self.restoration(afterStop: reply)
+                stop(reply, now: now)
             }
         case .release:
             // The helper ends a lease itself on a safety stop and then refuses our release as an invalid lease. Its
@@ -183,6 +186,18 @@ public struct PowerHoldReconciler: Sendable {
                 retryAt = now + Self.releaseRetrySeconds
             }
         }
+    }
+
+    private mutating func stop(_ reply: HoldReply, now: Double) {
+        restoration = Self.restoration(afterStop: reply)
+        if reply.reason == "safetyReadSlow", restoration == .verified,
+           slowReadRetriedAt.map({ now - $0 >= Self.slowReadRetrySeconds }) ?? true {
+            slowReadRetriedAt = now
+            status = .inactive   // the next call acquires again
+            token = nil; lastAccepted = nil; lastRenewSent = nil; sessionEndsAt = nil
+            return
+        }
+        status = .refused(reply.reason)
     }
 
     /// The call did not reach the helper or the connection dropped before a reply.

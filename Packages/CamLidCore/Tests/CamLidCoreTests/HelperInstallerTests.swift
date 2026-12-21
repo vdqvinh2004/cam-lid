@@ -134,6 +134,8 @@ private struct Rig {
         let recovery = try PropertyListSerialization.propertyList(from: Data(contentsOf: rig.paths.recoveryPlist), format: nil) as? [String: Any]
         #expect(recovery?["ProgramArguments"] as? [String] == [rig.paths.helperBinary.path, "--recover-v1"])
         #expect(plist?["StandardOutPath"] as? String == "/var/log/com.camlid.power-helper.log")
+        // Adaptive ran the safety poll at background priority between messages, and a busy Mac stopped holds.
+        #expect(plist?["ProcessType"] as? String == "Interactive")
         #expect(recovery?["StandardErrorPath"] as? String == "/var/log/com.camlid.power-recovery.log")
         #expect(rig.runner.calls.filter { $0.hasPrefix("/bin/launchctl bootstrap system") }.count == 2)
     }

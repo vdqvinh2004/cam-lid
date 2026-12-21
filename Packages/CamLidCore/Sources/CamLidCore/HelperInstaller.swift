@@ -294,7 +294,10 @@ public struct HelperInstaller: Sendable {
             dict["MachServices"] = [label: true]
             dict["KeepAlive"] = true
             dict["ThrottleInterval"] = 10
-            dict["ProcessType"] = "Adaptive"
+            // Not Adaptive: between XPC messages that runs the 1 s safety poll at background priority, and a busy Mac then
+            // stretched one reading past the 1 s budget (`safetyReadSlow`, 11 stops on 2026-12-17...21; 0.86 s per read
+            // measured at background priority under full load against 31 ms at normal).
+            dict["ProcessType"] = "Interactive"
         } else {
             dict["StartInterval"] = 15
             dict["ProcessType"] = "Background"
