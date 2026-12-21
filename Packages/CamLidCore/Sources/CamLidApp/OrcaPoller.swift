@@ -39,10 +39,11 @@ public struct OrcaPoller: Sendable {
     public let executable: URL
     public init(executable: URL = Self.bundledExecutable) { self.executable = executable }
     /// `worktree ps` lists whole workspaces (about 4 KB each with Orca 1.4.312), so a busy Orca passes the old 64 KB and
-    /// 20-row caps. A truncated page is still refused: a pane past it would read as gone.
-    static let worktreeArguments = ["worktree", "ps", "--limit", "100", "--json"]
-    static let maximumWorktreeBytes = 1_048_576
-    static let maximumAgents = 64
+    /// 20-row caps. A truncated page is still refused: a pane past it would read as gone. Orca keeps settled (`done`)
+    /// panes listed, so they pile up: 2026-12-22 one Mac had 63 workspaces and 65 panes (58 done), past the old 64.
+    static let worktreeArguments = ["worktree", "ps", "--limit", "200", "--json"]
+    static let maximumWorktreeBytes = 2_097_152
+    static let maximumAgents = 256
     public func poll(consent: Bool = false) throws -> [OrcaWorktreeRow] {
         let bytes = try readBytes(consent: consent)
         return try Self.decode(status: bytes.status, worktrees: bytes.worktrees)

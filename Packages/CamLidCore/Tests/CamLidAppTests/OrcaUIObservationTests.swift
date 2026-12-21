@@ -82,9 +82,9 @@ struct OrcaUIObservationTests {
         #expect(throws: OrcaUIReadError.incomplete) { try tracker.consume(duplicate, now: 2) }
         #expect(try tracker.consume(OrcaUISnapshot(statuses: [OrcaUIStatus(id: "a", state: .idle)], complete: true, observedAt: 2), now: 2).first?.sequence == 1)
         // A failed read keeps every known pane, so a full report plus the panes an incomplete one named fill the capacity.
-        let known = [OrcaUIStatus(id: "a", state: .idle)] + (1..<64).map { OrcaUIStatus(id: "b-\($0)", state: .idle) }
+        let known = [OrcaUIStatus(id: "a", state: .idle)] + (1..<OrcaPoller.maximumAgents).map { OrcaUIStatus(id: "b-\($0)", state: .idle) }
         _ = try tracker.consume(OrcaUISnapshot(statuses: known, complete: true, observedAt: 3), now: 3)
-        let partial = (0..<64).map { OrcaUIStatus(id: "c-\($0)", state: .idle) }
+        let partial = (0..<OrcaPoller.maximumAgents).map { OrcaUIStatus(id: "c-\($0)", state: .idle) }
         _ = try tracker.consume(OrcaUISnapshot(statuses: partial, complete: false, observedAt: 3), now: 3)
         #expect(throws: OrcaUIReadError.capacity) {
             try tracker.consume(OrcaUISnapshot(statuses: [OrcaUIStatus(id: "overflow", state: .working)], complete: true, observedAt: 4), now: 4)

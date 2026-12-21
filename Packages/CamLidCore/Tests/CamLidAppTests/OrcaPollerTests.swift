@@ -78,6 +78,15 @@ struct OrcaPollerTests {
         let decoded = try OrcaPoller.decodeReporting(status: status, worktrees: worktrees)
         #expect(decoded.rows.count == 24 && decoded.providers == ["pi"])
     }
+    /// 2026-12-22: 63 workspaces held 65 panes, most of them settled; the whole read failed as too large.
+    @Test func manySettledPanesAreStillRead() throws {
+        let workspaces = (0..<120).map { index in
+            #"{"hostId":"local","agents":[{"paneKey":"a-\#(index)","state":"done"},{"paneKey":"b-\#(index)","state":"working"}]}"#
+        }
+        let worktrees = Data(#"{"ok":true,"_meta":{"runtimeId":"test"},"result":{"truncated":false,"worktrees":[\#(workspaces.joined(separator: ","))]}}"#.utf8)
+        let decoded = try OrcaPoller.decodeReporting(status: status, worktrees: worktrees)
+        #expect(decoded.rows.count == 240 && decoded.rows.filter { $0.agentState == "idle" }.count == 120)
+    }
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CAMLID_LIVE_ORCA_PROBE"] == "1"))
     func liveReadOnlyProbe() throws {
         let rows = try OrcaPoller().poll(consent: true)
