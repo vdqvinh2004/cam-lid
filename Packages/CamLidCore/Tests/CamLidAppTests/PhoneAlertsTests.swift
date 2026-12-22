@@ -218,6 +218,7 @@ struct PhoneAlertsTests {
         let app = AppCoordinator(locations: .test(root: fixture.root, history: fixture.root), preferences: preferences,
             phoneAlerts: alerts,
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) })
+        app.useTestBudgets()
         app.wirePhoneAlerts()
         func operate(_ name: String, _ positionals: [String], _ flags: [String: String] = [:]) async throws -> String {
             await app.operate(try JSONEncoder().encode(OperateRequest(name: name, options: CLIOptions(flags: flags, positionals: positionals)))).json
@@ -237,7 +238,7 @@ struct PhoneAlertsTests {
         await alerts.settle()
         let status = try await operate("alerts status", [])
         _ = await app.flushHistory()
-        let reasons = (await app.history.transitions() ?? []).flatMap(\.reasonCodes)
+        let reasons = (await app.history.transitions(timeout: 10) ?? []).flatMap(\.reasonCodes)
         #expect(reasons.contains("phoneAlertDropped"))
         let everything = status + reasons.joined(separator: " ") + preferences.dump
         for secret in [Self.botToken, topic, "12345"] { #expect(!everything.contains(secret), "\(secret) leaked") }

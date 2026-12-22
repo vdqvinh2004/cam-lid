@@ -190,7 +190,7 @@ struct AgentActivityIntegrationTests {
         let t = ContinuousTime.now
         for (i, cpu) in [1.0, 1.5, 2.0, 2.0].enumerated() { app.receiveActivity([codex(cpu: cpu)], at: t + Double(i) * 5) }
         app.receiveActivity([codex(cpu: 2.0)], at: t + 15 + AgentActivityClassifier.quietSeconds)
-        #expect(await app.flushHistory(timeout: 2))
+        #expect(await app.flushHistory())
         let text = try FileManager.default.contentsOfDirectory(at: fixture.root.appendingPathComponent("history"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "jsonl" }.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
         #expect(text.components(separatedBy: "codex:working").count - 1 == 1)

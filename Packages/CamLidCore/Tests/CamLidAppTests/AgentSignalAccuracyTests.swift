@@ -77,7 +77,7 @@ struct AgentSignalAccuracyTests {
         #expect(app.sleepRelevantTasksForTesting(provider: "pi").first?.state == .idle)
         #expect(app.activitySignals["pi"] == nil)
 
-        #expect(await app.flushHistory(timeout: 2))
+        #expect(await app.flushHistory())
         let lines = try FileManager.default.contentsOfDirectory(at: fixture.root.appendingPathComponent("history"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "jsonl" }
             .flatMap { try String(contentsOf: $0, encoding: .utf8).split(separator: "\n") }

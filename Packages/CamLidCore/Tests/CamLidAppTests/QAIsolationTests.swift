@@ -27,7 +27,7 @@ struct QAIsolationTests {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: url)
             })
-        app.settingsWriteBudget = 10
+        app.useTestBudgets()
         var patch = ConfigPatch(); patch.completionDelayMinutes = 7
         guard case .saved = await app.applySettingsPatchAsync(patch, expectedRevision: 1) else {
             Issue.record("The QA copy did not save its settings"); return

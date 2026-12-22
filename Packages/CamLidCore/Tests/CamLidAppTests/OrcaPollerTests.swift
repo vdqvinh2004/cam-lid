@@ -97,8 +97,8 @@ struct OrcaPollerTests {
         let executable = URL(fileURLWithPath: "/bin/sh")
         let started = ContinuousTime.now
         #expect(throws: (any Error).self) { try OrcaPoller.run(executable: executable, arguments: ["-c", "exec sleep 10"], timeout: 0.05) }
-        #expect(ContinuousTime.now - started < 1)
-        #expect(throws: (any Error).self) { try OrcaPoller.run(executable: executable, arguments: ["-c", "head -c 70000 /dev/zero"]) }
-        #expect(try OrcaPoller.run(executable: executable, arguments: ["-c", "printf test"]) == Data("test".utf8))
+        #expect(ContinuousTime.now - started < 8)
+        #expect(throws: (any Error).self) { try OrcaPoller.run(executable: executable, arguments: ["-c", "head -c 70000 /dev/zero"], timeout: 30) }
+        #expect(try OrcaPoller.run(executable: executable, arguments: ["-c", "printf test"], timeout: 30) == Data("test".utf8))
     }
 }

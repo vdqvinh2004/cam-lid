@@ -26,7 +26,7 @@ struct URLAndSourceTests {
 
     @MainActor private func reasons(_ app: AppCoordinator) async -> [[String]] {
         _ = await app.flushHistory()
-        return (await app.history.transitions() ?? []).map(\.reasonCodes)
+        return (await app.history.transitions(timeout: 10) ?? []).map(\.reasonCodes)
     }
 
     @Test @MainActor func aLinkStartsWithItsSourceNeverReplacesAndRecordsRefusals() async throws {

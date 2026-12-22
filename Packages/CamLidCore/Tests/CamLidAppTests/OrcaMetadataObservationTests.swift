@@ -45,7 +45,7 @@ import CamLidCLI
         """
         try Data(script.utf8).write(to: exe, options: .withoutOverwriting)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: exe.path)
-        let poller = OrcaPoller(executable: exe)
+        let poller = OrcaPoller(executable: exe, processTimeout: 30)
         #expect(throws: IPCError.policyDenied("orcaMetadataConsentRequired")) { try poller.poll() }
         #expect(!FileManager.default.fileExists(atPath: marker.path))
         // Version-agnostic: every version above decodes once the schema holds.
@@ -200,7 +200,7 @@ import CamLidCLI
         """
         try Data(script.utf8).write(to: exe)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: exe.path)
-        let poller = OrcaPoller(executable: exe)
+        let poller = OrcaPoller(executable: exe, processTimeout: 30)
         func callLog() throws -> [String] { try String(contentsOf: calls, encoding: .utf8).split(separator: "\n").map(String.init) }
         let first = try poller.snapshot(consent: true, clock: { 1 })
         let afterFirst = try callLog()

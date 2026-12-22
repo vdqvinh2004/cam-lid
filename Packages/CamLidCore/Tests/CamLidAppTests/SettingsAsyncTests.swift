@@ -5,7 +5,7 @@ import CamLidCore
 import CamLidCLI
 @testable import CamLidApp
 
-private final class PreferenceWriterSignal: @unchecked Sendable {
+final class PreferenceWriterSignal: @unchecked Sendable {
     private let lock = NSLock()
     private var value = false
     var written: Bool { lock.withLock { value } }
@@ -14,23 +14,33 @@ private final class PreferenceWriterSignal: @unchecked Sendable {
 
 @Suite("Pending preference settlement", .serialized)
 struct SettingsAsyncTests {
+    /// Waits for a state instead of a fixed time, which a loaded Mac misses.
+    @MainActor private func wait(until condition: () -> Bool) async {
+        let end = ContinuousTime.now + 10
+        while !condition(), ContinuousTime.now < end { try? await Task.sleep(for: .milliseconds(1)) }
+    }
     @Test @MainActor func slowResponseCannotEraseNewerCustomInput() async throws {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
         var values: [Int] = []
         var current = try Configuration(); var revision = 1
+        var started = 0, released = 0
         editor.configureAsyncAutosave { patch, _ in
-            try? await Task.sleep(for: .milliseconds(180))
+            started += 1
+            let turn = started
+            await wait { released >= turn }
             values.append(patch.completionDelayMinutes!)
             current = try! current.applying(patch); revision += 1
             editor.receive(configuration: current, revision: revision)
             return .saved(revision: revision)
         }
         editor.selectPreset(5, field: .completionDelay)
-        try await Task.sleep(for: .milliseconds(30))
+        await wait { started == 1 }
         editor.editNumber("7", field: .completionDelay)
-        try await Task.sleep(for: .milliseconds(190))
+        released = 1
+        await wait { values == [5] }
         #expect(editor.numbers[.completionDelay] == "7" && editor.isDirty)
-        #expect(await editor.settle())
+        released = 2
+        #expect(await editor.settle(timeout: .seconds(10)))
         #expect(values == [5, 7] && current.completionDelayMinutes == 7)
     }
     @Test @MainActor func rapidPresetsSerializeAndCoalesce() async throws {
@@ -45,30 +55,36 @@ struct SettingsAsyncTests {
         editor.selectPreset(1, field: .completionDelay)
         editor.selectPreset(5, field: .completionDelay)
         editor.selectPreset(10, field: .completionDelay)
-        #expect(await editor.settle())
+        #expect(await editor.settle(timeout: .seconds(10)))
         #expect(values == [10] && editor.numbers[.completionDelay] == "10")
     }
     @Test @MainActor func failedWriteRemainsUnappliedAndPendingShows() async throws {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
+        var released = false
         editor.configureAsyncAutosave { _, _ in
-            try? await Task.sleep(for: .milliseconds(220)); return .failed("Storage unavailable")
+            await wait { released }
+            return .failed("Storage unavailable")
         }
         editor.selectPreset(5, field: .completionDelay)
-        try await Task.sleep(for: .milliseconds(180))
+        await wait { editor.fieldMessages["completionDelayMinutes"] == "Applying…" }
         #expect(editor.hasPendingWrites && editor.fieldMessages["completionDelayMinutes"] == "Applying…")
-        #expect(!(await editor.settle()))
+        released = true
+        #expect(!(await editor.settle(timeout: .seconds(10))))
         #expect(editor.isDirty && editor.message == "Storage unavailable" && editor.revision == 1)
     }
     @Test @MainActor func settlementBoundDoesNotBlockMainActor() async throws {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
+        var released = false, finished = false
         editor.configureAsyncAutosave { _, _ in
-            try? await Task.sleep(for: .milliseconds(150)); return .failed("Storage unavailable")
+            await wait { released }
+            finished = true
+            return .failed("Storage unavailable")
         }
         editor.selectPreset(5, field: .completionDelay)
-        let start = ContinuousClock.now
         #expect(!(await editor.settle(timeout: .milliseconds(20))))
-        #expect(start.duration(to: .now) < .milliseconds(100))
-        editor.discard(); _ = await editor.settle()
+        #expect(!finished)   // it returned at its bound, before the write ended
+        released = true
+        editor.discard(); _ = await editor.settle(timeout: .seconds(10))
         #expect(!editor.isDirty && editor.numbers[.completionDelay] == "2")
     }
     @Test @MainActor func timedOutWorkerCannotInstallLateFileOrQueueMoreWorkers() async throws {
@@ -87,7 +103,7 @@ struct SettingsAsyncTests {
         if case .failed = await app.applySettingsPatchAsync(patch, expectedRevision: 1, deadline: ContinuousTime.now + 0.03) {} else { Issue.record("Expected timeout") }
         if case .failed = await app.applySettingsPatchAsync(patch, expectedRevision: 1) {} else { Issue.record("Expected busy worker refusal") }
         releaseWriter.signal()
-        let end = ContinuousClock.now + .milliseconds(250)
+        let end = ContinuousClock.now + .seconds(10)
         var written = false, cleaned = false
         repeat {
             if !written { written = fileWritten.written }
@@ -105,18 +121,24 @@ struct SettingsAsyncTests {
     }
     @Test @MainActor func concurrentAuthorityEditRejectsPreparedStaleRevision() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let releaseWriter = DispatchSemaphore(value: 0), writing = PreferenceWriterSignal()
+        defer { releaseWriter.signal() }
         let writer: @Sendable (Data, URL) throws -> Void = { data, url in
-            Thread.sleep(forTimeInterval: 0.04)
+            // Only the first write, the pending one, waits; the concurrent save goes through.
+            if !writing.written { writing.markWritten(); releaseWriter.wait() }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
         let app = AppCoordinator(locations: .test(root: fixture.root), preferences: fixture.preferences, settingsWriter: writer)
+        app.useTestBudgets()
         var first = ConfigPatch(); first.completionDelayMinutes = 7
         let pending = Task { await app.applySettingsPatchAsync(first, expectedRevision: 1) }
-        try await Task.sleep(for: .milliseconds(5))
+        await wait { writing.written }
+        try #require(writing.written)
         var external = ConfigPatch(); external.runCapMinutes = 30
         guard case .saved = app.applySettingsPatch(external, expectedRevision: 1) else { Issue.record("Expected concurrent save"); return }
+        releaseWriter.signal()
         guard case .conflict(let config, let revision) = await pending.value else { Issue.record("Expected stale revision refusal"); return }
         #expect(config.completionDelayMinutes == 2 && config.runCapMinutes == 30 && revision == 2)
         let restored = fixture.makeCoordinator()

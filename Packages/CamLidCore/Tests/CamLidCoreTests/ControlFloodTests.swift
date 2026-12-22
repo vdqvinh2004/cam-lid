@@ -318,22 +318,25 @@ struct ControlFloodTests {
         )
         defer { Darwin.close(client) }
 
-        let startedAt = ContinuousTime.now
         let header: [UInt8] = [0, 0, 0, 8]
         for (index, byte) in header.enumerated() {
             try sendBytes([byte], to: client)
             if index < header.count - 1 { Thread.sleep(forTimeInterval: 0.55) }
         }
         try sendBytes([0x41], to: client)
+        var lastSent = ContinuousTime.now
         for _ in 0..<2 {
             Thread.sleep(forTimeInterval: 0.55)
-            try sendBytes([0x41], to: client)
+            // On a loaded Mac the sleeps run long and the server has already answered and closed.
+            guard (try? sendBytes([0x41], to: client)) != nil else { break }
+            lastSent = ContinuousTime.now
         }
 
         let response = try readToEOF(client)
         #expect(!response.isEmpty)
         #expect(response.contains(0x75)) // JSON error response: `u` in unavailable.
-        #expect(ContinuousTime.now - startedAt < 4)
+        // A deadline that each byte extended would end three seconds after the last one.
+        #expect(ContinuousTime.now - lastSent < 2.5)
         #expect(try LocalControlChannel(directory: directory)
             .send(command: .status, payload: Data()) == Data("still-alive".utf8))
     }

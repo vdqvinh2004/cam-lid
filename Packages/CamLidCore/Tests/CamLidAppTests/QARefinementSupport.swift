@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import CamLidCore
 @testable import CamLidApp
 
@@ -20,13 +20,20 @@ struct QARefinementSupport {
             holdTransportFactory: { NeverTransport() }, closedLidSupportRow: { nil }, systemIdentity: systemIdentity ?? { (nil, nil) },
             // Never the agents actually running on this Mac (this suite itself runs under one).
             activitySampler: { _ in ([], ContinuousTime.now) })
-        // Settings writes get a wide budget: the app's 0.7 s fails under CPU load (see `settingsWriteBudget`).
-        app.settingsWriteBudget = 10
+        app.useTestBudgets()
         return app
     }
     func cleanup() { try? FileManager.default.removeItem(at: root) }
 }
 
+
+extension AppCoordinator {
+    /// The app's short budgets (0.7 and 0.8 s) fail under CPU load, and a test then reports work that did not happen.
+    func useTestBudgets() {
+        _ = NSApplication.shared   // starting the coordinator installs the main menu, which crashes while NSApp is nil
+        settingsWriteBudget = 30; historyBudget = 30; controlAllowance = 30
+    }
+}
 
 /// All five M4b stories have isolated render/state fixtures. These never enter
 /// AppCoordinator sensor/power inputs or a production preferences domain.

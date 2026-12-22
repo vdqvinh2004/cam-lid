@@ -30,7 +30,7 @@ struct SleepHistoryTests {
     }
 
     @MainActor private func exportedRecords(_ app: AppCoordinator) async throws -> [[String: Any]] {
-        let data = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 2)
+        let data = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 30)
         return try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
     }
 }

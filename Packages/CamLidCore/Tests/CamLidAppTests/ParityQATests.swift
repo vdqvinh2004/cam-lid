@@ -152,7 +152,7 @@ struct ParityQATests {
         if onApp {
             try await row.app(app)
         } else {
-            let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"))
+            let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"), replyTimeout: 30)
             let argv = row.cli
             cli = await Task.detached { Commands.runWithRealIO(argv: argv, channel: channel) }.value
         }

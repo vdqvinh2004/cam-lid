@@ -191,7 +191,9 @@ private final class Flag: @unchecked Sendable {
         let plain = Process()
         plain.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate"); plain.arguments = ["-t", "20"]
         try plain.run(); defer { plain.terminate() }
-        Thread.sleep(forTimeInterval: 0.3)
-        #expect(HelperController.pids(named: "caffeinate").contains(plain.processIdentifier))
+        let end = ContinuousTime.now + 10
+        var found = false
+        while !found, ContinuousTime.now < end { found = HelperController.pids(named: "caffeinate").contains(plain.processIdentifier) }
+        #expect(found)
     }
 }

@@ -13,6 +13,7 @@ struct StartDurationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let coordinator = AppCoordinator(locations: .test(root: root, history: root), preferences: defaults,
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) })
+        coordinator.useTestBudgets()
         coordinator.changeMode(.timed)
         func start(_ duration: String) async throws -> CLIResult {
             await coordinator.startFromControl(try JSONEncoder().encode(CLIOptions(flags: ["mode": "timed", "duration": duration])))
@@ -48,6 +49,7 @@ struct StartDurationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let coordinator = AppCoordinator(locations: .test(root: root, history: root), preferences: defaults,
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) })
+        coordinator.useTestBudgets()
         coordinator.changeMode(.auto)
         #expect(coordinator.dashboardData().statusTitle == "Ready")
         await coordinator.startPreviewSession()
@@ -65,6 +67,7 @@ struct StartDurationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let coordinator = AppCoordinator(locations: .test(root: root, history: root), preferences: defaults,
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) })
+        coordinator.useTestBudgets()
         coordinator.changeMode(.timed)
         func status() throws -> [String: Any] {
             let reply = try JSONDecoder().decode(CLIResult.self, from: coordinator.handleControl(.status, payload: Data()))

@@ -16,7 +16,7 @@ struct CommandRunAdmissionTests {
 
         let admitPayload = try JSONEncoder().encode(AdmitCommandRequest(label: "test command"))
         let admitReply = try await app.handleControlAsync(
-            .admitCommand, payload: admitPayload, deadline: ContinuousTime.now + 2)
+            .admitCommand, payload: admitPayload, deadline: ContinuousTime.now + 30)
         let admitted = try JSONDecoder().decode(CLIResult.self, from: admitReply)
         #expect(admitted.exitCode == 0)
         let receipt = try JSONDecoder().decode(CommandReceipt.self, from: Data(admitted.json.utf8))

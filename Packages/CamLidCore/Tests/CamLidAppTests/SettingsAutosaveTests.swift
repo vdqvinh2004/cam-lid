@@ -93,7 +93,7 @@ struct SettingsAutosaveTests {
             AgentBadgeState(provider: $0.id, enabled: false, tasks: [], cliDetected: true)
         }
         editor.enableAllProviders()
-        #expect(await editor.settle())
+        #expect(await editor.settle(timeout: .seconds(10)))
         #expect(Set(current.adapterEnrollment) == AgentProviderCatalog.supportedIDs,
             "enrolled: \(current.adapterEnrollment.sorted())")
         #expect(current.mode == .auto && current.completionDelayMinutes == 2)

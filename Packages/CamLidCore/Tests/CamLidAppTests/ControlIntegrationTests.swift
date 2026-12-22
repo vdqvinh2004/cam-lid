@@ -14,10 +14,10 @@ struct ControlIntegrationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let control = root.appendingPathComponent("control")
         let coordinator = AppCoordinator(locations: .test(root: root, control: control), preferences: defaults)
-        coordinator.controlAllowance = 10
+        coordinator.useTestBudgets()
         coordinator.startControlService()
         defer { coordinator.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-        let channel = LocalControlChannel(directory: control)
+        let channel = LocalControlChannel(directory: control, replyTimeout: 30)
         for command in [AllowlistedCommand.event, .agentDiagnostic, .run] {
             // The wire preserves the denial class, deliberately not its internal detail.
             await #expect(throws: IPCError.policyDenied("controlDenied")) {
@@ -60,6 +60,7 @@ struct ControlIntegrationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let coordinator = AppCoordinator(locations: .test(root: root, history: root), preferences: defaults,
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) })
+        coordinator.useTestBudgets()
         coordinator.changeMode(.timed)
         await coordinator.startPreviewSession()
         func status() throws -> [String: Any] {
@@ -84,10 +85,10 @@ struct ControlIntegrationTests {
         let defaults = MemoryPreferences()
         let control = root.appendingPathComponent("control")
         let coordinator = AppCoordinator(locations: .test(root: root, control: control), preferences: defaults)
-        coordinator.controlAllowance = 10
+        coordinator.useTestBudgets()
         coordinator.startControlService()
         defer { coordinator.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-        let channel = LocalControlChannel(directory: control)
+        let channel = LocalControlChannel(directory: control, replyTimeout: 30)
         let patch = root.appendingPathComponent("patch.json")
         try Data("{\"runCapMinutes\":30}".utf8).write(to: patch)
         let dry = await Task.detached { Commands.runWithRealIO(argv: ["config", "set", "--file", patch.path, "--dry-run"], channel: channel) }.value
@@ -95,6 +96,7 @@ struct ControlIntegrationTests {
         let apply = await Task.detached { Commands.runWithRealIO(argv: ["config", "set", "--file", patch.path], channel: channel) }.value
         #expect(apply.exitCode == 0)
         let restored = AppCoordinator(locations: .test(root: root, control: root.appendingPathComponent("unused")), preferences: defaults)
+        restored.useTestBudgets()
         let restoredResult = try JSONDecoder().decode(CLIResult.self, from: restored.handleControl(.configGet, payload: Data()))
         #expect(restoredResult.json.contains("\"runCapMinutes\":30"))
         let get = await Task.detached { Commands.runWithRealIO(argv: ["config", "get"], channel: channel) }.value

@@ -24,17 +24,26 @@ struct TerminationAdmissionTests {
 
     @Test @MainActor func stagingAdmittedBeforeQuitCannotInstallAfterQuitStarts() async throws {
         let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let writing = PreferenceWriterSignal(), releaseWriter = DispatchSemaphore(value: 0)
+        defer { releaseWriter.signal() }
         let app = AppCoordinator(locations: .test(root: fixture.root),
             preferences: fixture.preferences, settingsWriter: { data, url in
-                Thread.sleep(forTimeInterval: 0.1)
+                writing.markWritten(); releaseWriter.wait()
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: url)
             })
+        app.useTestBudgets()
         var patch = ConfigPatch(); patch.completionDelayMinutes = 7
         let pending = Task { await app.applySettingsPatchAsync(patch, expectedRevision: 1) }
-        try await Task.sleep(for: .milliseconds(20))
+        let end = ContinuousTime.now + 10
+        while !writing.written, ContinuousTime.now < end { try await Task.sleep(for: .milliseconds(1)) }
+        try #require(writing.written)
         #expect(app.beginTerminationFlow())
-        #expect(await app.settleSettingsInstallation())
+        releaseWriter.signal()
+        // One call waits 2 s at most, which a loaded Mac can exceed.
+        var settled = false
+        while !settled, ContinuousTime.now < end { settled = await app.settleSettingsInstallation() }
+        #expect(settled)
         app.sealTerminationHistory()
         guard case .failed = await pending.value else { Issue.record("Staging passed quit admission"); return }
         #expect(!FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("history/preferences.json").path))

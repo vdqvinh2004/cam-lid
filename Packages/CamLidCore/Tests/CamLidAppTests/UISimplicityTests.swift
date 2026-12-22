@@ -92,7 +92,7 @@ struct UISimplicityTests {
             Issue.record("Could not save the Timed duration"); return
         }
         app.menuBarStartTimedProtection()
-        for _ in 0..<100 where app.session == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        for _ in 0..<1_000 where app.session == nil { try await Task.sleep(nanoseconds: 10_000_000) }
         let reply = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.status, payload: Data()))
         let status = try #require(JSONSerialization.jsonObject(with: Data(reply.json.utf8)) as? [String: Any])
         let session = try #require(status["session"] as? [String: Any])
@@ -225,13 +225,14 @@ struct UISimplicityTests {
         let prefs = MemoryPreferences()
         defer { try? FileManager.default.removeItem(at: root) }
         let app = AppCoordinator(locations: .test(root: root, history: root), preferences: prefs)
+        app.useTestBudgets()
         var off = ConfigPatch(); off.mode = .off
         guard case .saved = await app.applySettingsPatchAsync(off, expectedRevision: 1) else {
             Issue.record("Off preference did not persist"); return
         }
         let storage = FileHistoryStorage(directory: root)
         var records: [StoredTransition] = []
-        for _ in 0..<100 {
+        for _ in 0..<500 {
             records = storage.load()
             if records.contains(where: { $0.reasonCodes.contains("configApplied") }) { break }
             try await Task.sleep(for: .milliseconds(20))

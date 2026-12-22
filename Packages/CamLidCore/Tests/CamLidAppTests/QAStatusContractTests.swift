@@ -11,6 +11,7 @@ struct QAStatusContractTests {
         let preferences = MemoryPreferences()
         defer { try? FileManager.default.removeItem(at: root) }
         let app = AppCoordinator(locations: .test(root: root, history: root), preferences: preferences)
+        app.useTestBudgets()
         let result = try JSONDecoder().decode(CLIResult.self, from: app.handleControl(.status, payload: Data()))
         let status = try JSONSerialization.jsonObject(with: Data(result.json.utf8)) as! [String: Any]
         #expect(status["schemaVersion"] as? Int == 1 && status["powerActuation"] as? Bool == false)

@@ -54,6 +54,7 @@ struct PowerHoldIntegrationTests {
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) },
             helperController: helper, holdTransportFactory: { transport }, closedLidSupportRow: { row },
             systemIdentity: system)
+        app.useTestBudgets()
         var patch = ConfigPatch(); patch.closedLidOptIn = true
         _ = app.applySettingsPatch(patch, expectedRevision: 1)
         app.changeMode(.timed)
@@ -154,7 +155,7 @@ struct PowerHoldIntegrationTests {
         }
         // The fake's acquire reply has no `lowPower`, like an older helper: named once per session, not on every reply.
         app.observeLowPower(HoldReply(accepted: true, state: "active", reason: "leaseRenewed"))
-        let reasons = (await app.history.transitions() ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lowPower") }
+        let reasons = (await app.history.transitions(timeout: 10) ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lowPower") }
         #expect(reasons == ["lowPowerNeedsHelperUpdate", "lowPowerOn", "lowPowerOff", "lowPowerOn", "lowPowerChangedElsewhere"])
         #expect(app.session?.effectiveState == .protected)   // never a stop reason
 

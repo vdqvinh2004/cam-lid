@@ -48,7 +48,7 @@ import CamLidCore
         #expect(throws: IPCError.self) { try app.receiveObservation(event(state: .failed, sequence: 1)) }
         for _ in 0..<20 { await Task.yield() }
         #expect(titles.count == 1)
-        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 2)
+        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 30)
     }
 
     @Test @MainActor func distinctEpochsAndRunTuplesCanAlertWithoutReplayingOldHistory() async throws {
@@ -70,7 +70,7 @@ import CamLidCore
             for _ in 0..<20 { await Task.yield() }
             #expect(deliveries == index + 1)
         }
-        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 2)
+        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 30)
     }
 
     @Test @MainActor func processEvidenceCannotClaimTerminalWorkAlerts() async throws {
@@ -89,7 +89,7 @@ import CamLidCore
         }
         for _ in 0..<20 { await Task.yield() }
         #expect(deliveries == 0)
-        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 2)
+        _ = try await app.handleControlAsync(.logsExport, payload: Data(), deadline: ContinuousTime.now + 30)
     }
 
     /// Activity keeps agent changes only: the same state reported again (every Orca poll) is not history.
@@ -99,7 +99,7 @@ import CamLidCore
         _ = try app.receiveObservation(event(state: .working, sequence: 0))
         _ = try app.receiveObservation(event(state: .working, sequence: 1))
         _ = try app.receiveObservation(event(state: .idle, sequence: 2))
-        #expect(await app.flushHistory(timeout: 2))
+        #expect(await app.flushHistory())
         let lines = try FileManager.default.contentsOfDirectory(at: fixture.root.appendingPathComponent("history"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "jsonl" }
             .flatMap { try String(contentsOf: $0, encoding: .utf8).split(separator: "\n") }

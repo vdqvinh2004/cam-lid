@@ -27,7 +27,7 @@ struct SessionSummaryTests {
         #expect(app.session?.effectiveState == .protected)
         app.menuBarStopProtection()
         #expect(await app.flushHistory())
-        let summaries = (await app.history.transitions() ?? []).compactMap(\.summary)
+        let summaries = (await app.history.transitions(timeout: 10) ?? []).compactMap(\.summary)
         #expect(summaries.count == 1)
         #expect(summaries.first?.endReason == "sessionStopped" && summaries.first?.mode == .timed)
         #expect(defaults.data(forKey: AppCoordinator.openTallyKey) == nil)
@@ -42,7 +42,7 @@ struct SessionSummaryTests {
         app.recoverSessionSummary()
         app.recoverSessionSummary()   // the key is gone: nothing more
         #expect(await app.flushHistory())
-        let summaries = (await app.history.transitions() ?? []).compactMap(\.summary)
+        let summaries = (await app.history.transitions(timeout: 10) ?? []).compactMap(\.summary)
         #expect(summaries.count == 1 && summaries.first?.endReason == "endedByRecovery")
         #expect(defaults.data(forKey: AppCoordinator.openTallyKey) == nil)
     }

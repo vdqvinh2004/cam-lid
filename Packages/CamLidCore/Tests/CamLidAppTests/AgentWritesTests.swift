@@ -85,7 +85,7 @@ struct AgentWritesTests {
         let app = fixture.makeCoordinator(outcomeNotifications: notifications)
         await notifications.refresh()
         #expect(try object(try await operate(app, "notifications request"))["changed"] as? Bool == true)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        for _ in 0..<1_000 where answer.value != "authorized" { try await Task.sleep(nanoseconds: 10_000_000) }
         await notifications.refresh()
         let again = try object(try await operate(app, "notifications request"))
         #expect(again["changed"] as? Bool == false)
@@ -251,7 +251,7 @@ struct AgentWritesTests {
         try makeRoot(fixture)
         app.startControlService()
         defer { app.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-        let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"))
+        let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"), replyTimeout: 30)
         let first = await camlid(["config", "set", "runCapMinutes", "75"], channel)
         #expect(first.exitCode == 0)
         let revision = app.revision
@@ -273,7 +273,7 @@ struct AgentWritesTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
         app.startControlService()
         defer { app.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-        let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"))
+        let channel = LocalControlChannel(directory: fixture.root.appendingPathComponent("control"), replyTimeout: 30)
         let added = await camlid(["watch", "add", "--executable", tool.path, "--label", "QA"], channel)
         #expect(added.exitCode == 0)
         let id = try #require(try object(added)["ruleID"] as? String)

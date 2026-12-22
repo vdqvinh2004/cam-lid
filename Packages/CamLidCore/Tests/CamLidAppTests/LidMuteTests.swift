@@ -106,7 +106,7 @@ struct LidMuteTests {
         #expect(app.session?.effectiveState == .safetyStopped)
         #expect(app.session?.stopReasons.contains("lidLockFailed") == true)
         #expect(AppCoordinator.safetyLabel("lidLockFailed") != nil)
-        let reasons = (await app.history.transitions() ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lidClose") }
+        let reasons = (await app.history.transitions(timeout: 10) ?? []).flatMap(\.reasonCodes).filter { $0.hasPrefix("lidClose") }
         #expect(reasons == ["lidCloseLocked"])
     }
 

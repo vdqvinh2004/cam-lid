@@ -14,10 +14,10 @@ struct SettingsInstallationTests {
         let destination = fixture.root.appendingPathComponent("preferences.json")
         let preparer = PreferenceWritePreparer(writer: { data, url in try data.write(to: url) },
             installer: { _, _ in Issue.record("Cancelled installation invoked installer") })
-        let source = try #require(await preparer.prepare(Data("{}".utf8), beside: destination, deadline: ContinuousTime.now + 1))
+        let source = try #require(await preparer.prepare(Data("{}".utf8), beside: destination, deadline: ContinuousTime.now + 30))
         let cancelled = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return await preparer.install(source, at: destination, deadline: ContinuousTime.now + 1) { _ in }
+            return await preparer.install(source, at: destination, deadline: ContinuousTime.now + 30) { _ in }
         }
         if case .failed = await cancelled.value {} else { Issue.record("Cancelled admission must fail") }
         #expect(!FileManager.default.fileExists(atPath: destination.path))
@@ -27,7 +27,7 @@ struct SettingsInstallationTests {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
         editor.configureAsyncAutosave { _, _ in .unconfirmed("Outcome unconfirmed — still finishing") }
         editor.selectPreset(5, field: .completionDelay)
-        #expect(!(await editor.settle()))
+        #expect(!(await editor.settle(timeout: .seconds(10))))
         editor.installationPending = true
         editor.discard()
         #expect(editor.isDirty && editor.hasPendingWrites)
@@ -35,7 +35,7 @@ struct SettingsInstallationTests {
         editor.installationFinished(success: false)
         #expect(!editor.isDirty && editor.message?.hasPrefix("Not applied") == true)
         editor.selectPreset(10, field: .completionDelay)
-        #expect(!(await editor.settle()))
+        #expect(!(await editor.settle(timeout: .seconds(10))))
         editor.installationFinished(success: false)
         #expect(editor.fieldMessages["completionDelayMinutes"]?.hasPrefix("Not applied") == true)
     }
@@ -87,13 +87,13 @@ struct SettingsInstallationTests {
         let editor = SettingsEditor(configuration: try Configuration(), revision: 1)
         editor.configureAsyncAutosave { _, _ in .unconfirmed("Outcome unconfirmed — storage is still finishing") }
         editor.selectPreset(5, field: .completionDelay)
-        #expect(!(await editor.settle()))
+        #expect(!(await editor.settle(timeout: .seconds(10))))
         #expect(editor.isDirty)
         var matching = try Configuration(); matching.completionDelayMinutes = 5
         editor.receive(configuration: matching, revision: 2)
         #expect(!editor.isDirty && editor.message == "Applied")
         editor.selectPreset(10, field: .completionDelay)
-        #expect(!(await editor.settle()))
+        #expect(!(await editor.settle(timeout: .seconds(10))))
         var unrelated = matching; unrelated.runCapMinutes = 30
         editor.receive(configuration: unrelated, revision: 3)
         #expect(editor.isDirty && editor.numbers[.completionDelay] == "10")
@@ -114,7 +114,7 @@ private final class InstallationGate: Sendable {
                 guard release.wait(timeout: .now() + 10) == .success else { throw POSIXError(.ETIMEDOUT) }
                 try install(source, destination)
             }, settingsInstallTimeout: { [self] _, expire in expiry.withLock { $0 = expire } })
-        app.settingsWriteBudget = 10
+        app.useTestBudgets()
         return app
     }
 }

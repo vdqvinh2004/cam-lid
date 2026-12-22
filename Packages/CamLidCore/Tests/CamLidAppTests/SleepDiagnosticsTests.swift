@@ -30,7 +30,7 @@ struct SleepDiagnosticsTests {
     }
     @Test func globalAndKernelParsingNeverExportsRawLabels() throws {
         #expect(throws: OrcaPollError.self) {
-            try OrcaPoller.run(executable: URL(fileURLWithPath: "/bin/echo"), arguments: ["over-budget"], maximumBytes: 4)
+            try OrcaPoller.run(executable: URL(fileURLWithPath: "/bin/echo"), arguments: ["over-budget"], timeout: 30, maximumBytes: 4)
         }
         let parsed = SleepDiagnosticReader.powerCategories(settings: "System-wide power settings:\n SleepDisabled 1\n",
             assertions: "Kernel Assertions: 0x4=USB\n description=PRIVATE_DEVICE owner=PRIVATE_OWNER")

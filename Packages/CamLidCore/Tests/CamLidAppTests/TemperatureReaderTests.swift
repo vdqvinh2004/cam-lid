@@ -59,7 +59,7 @@ struct TemperatureReaderTests {
             }
         )
         _ = provider.read()
-        tempWaitUntil(timeout: 2) { provider.read().temperature.availability == "available" }
+        tempWaitUntil { provider.read().temperature.availability == "available" }
         let result = provider.read()
         #expect(result.temperature.valueCelsius == 41.5)
         #expect(result.temperature.sensorID == "PMU tdie6")
@@ -83,7 +83,7 @@ struct TemperatureReaderTests {
             }
         )
         _ = provider.read()
-        tempWaitUntil(timeout: 2) { provider.read().temperature.availability == "error" }
+        tempWaitUntil { provider.read().temperature.availability == "error" }
         #expect(provider.read().temperature.availability == "error")
         #expect(provider.read().temperature.valueCelsius == nil)
     }
@@ -116,7 +116,7 @@ private func tempSensorReadings(at time: Double) -> SensorReadings {
     )
 }
 
-private func tempWaitUntil(timeout: Double = 1.5, condition: () -> Bool) {
+private func tempWaitUntil(timeout: Double = 10, condition: () -> Bool) {
     let deadline = ContinuousTime.now + timeout
     while !condition(), ContinuousTime.now < deadline {
         Thread.sleep(forTimeInterval: 0.01)

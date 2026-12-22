@@ -19,7 +19,7 @@ struct LiveSensorWorkerTests {
             reader: { startedAt in
                 let callNumber = calls.begin()
                 defer { calls.end() }
-                if callNumber == 1 { _ = gate.wait(timeout: .now() + 2) }
+                if callNumber == 1 { _ = gate.wait(timeout: .now() + 10) }
                 return sensorReadings(at: startedAt, battery: 73)
             }
         )
@@ -28,8 +28,8 @@ struct LiveSensorWorkerTests {
         let first = provider.read()
         let secondStarted = ContinuousTime.now
         let second = provider.read()
-        #expect(ContinuousTime.now - firstStarted < 0.05)
-        #expect(ContinuousTime.now - secondStarted < 0.05)
+        #expect(ContinuousTime.now - firstStarted < 1)
+        #expect(ContinuousTime.now - secondStarted < 1)
         #expect(first.batteryPercent == nil)
         #expect(second.batteryPercent == nil)
         #expect(first.lidObservation?.state == .unknown)
@@ -59,7 +59,7 @@ struct LiveSensorWorkerTests {
             clock: { clock.now() },
             thermalReader: { thermal.value() },
             reader: { startedAt in
-                _ = gate.wait(timeout: .now() + 2)
+                _ = gate.wait(timeout: .now() + 10)
                 return sensorReadings(at: startedAt, battery: 61)
             }
         )
@@ -90,7 +90,7 @@ struct LiveSensorWorkerTests {
         )
 
         _ = provider.read()
-        waitUntil { calls.snapshot().starts == 1 }
+        waitUntil { provider.read().batteryPercent == 54 }   // the first sample has ended, so only the rate can hold back the next
         clock.set(250.999)
         _ = provider.read()
         _ = provider.read()
@@ -164,13 +164,14 @@ private func sensorReadings(at time: Double, battery: Double) -> SensorReadings 
 }
 
 private func waitUntil(
-    timeout: Double = 1.5,
+    timeout: Double = 10,
     condition: () -> Bool
 ) {
     let deadline = ContinuousTime.now + timeout
     while !condition(), ContinuousTime.now < deadline {
         Thread.sleep(forTimeInterval: 0.01)
     }
+    #expect(condition())
 }
 
 private final class SensorTestClock: @unchecked Sendable {

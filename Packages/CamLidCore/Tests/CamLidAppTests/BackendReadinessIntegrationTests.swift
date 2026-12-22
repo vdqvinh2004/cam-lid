@@ -20,9 +20,10 @@ struct BackendReadinessIntegrationTests {
             healthReader: { try! HealthSnapshot(batteryPercent: 80, powerSource: .ac, thermalPressure: .nominal, lidState: .open) },
             helperController: HelperController(status: { .notInstalled }, keepAwakeApps: { [] }),
             holdTransportFactory: { NeverTransport() }, closedLidSupportRow: { nil }, systemIdentity: { (nil, nil) })
+        app.useTestBudgets()
         app.startControlService()
         defer { app.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-        let channel = LocalControlChannel(directory: control)
+        let channel = LocalControlChannel(directory: control, replyTimeout: 30)
 
         func cli(_ arguments: [String]) async -> CLIResult {
             await Task.detached {

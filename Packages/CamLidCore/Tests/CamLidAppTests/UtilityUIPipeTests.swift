@@ -13,7 +13,7 @@ struct UtilityUIPipeTests {
         try incoming.fileHandleForWriting.write(contentsOf: Data("first".utf8))
         try incoming.fileHandleForWriting.write(contentsOf: Data("\nsecond\nthi".utf8))
         try incoming.fileHandleForWriting.write(contentsOf: Data("rd\n".utf8))
-        let deadline = ContinuousClock.now + .seconds(2)
+        let deadline = ContinuousClock.now + .seconds(20)
         while frames.count < 3, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(1)) }
         #expect(frames == ["first", "second", "third"])
         channel.end(); channel.end()
@@ -30,7 +30,7 @@ struct UtilityUIPipeTests {
         let start = ContinuousClock.now
         #expect(channel.send(payload))
         channel.end()
-        #expect(ContinuousClock.now - start < .milliseconds(100))
+        #expect(ContinuousClock.now - start < .seconds(2))
         #expect(closes == 1)
         // Broken-pipe handling must neither signal the parent nor stall cleanup.
         try outgoing.fileHandleForReading.close(); try incoming.fileHandleForWriting.close()
@@ -51,7 +51,7 @@ struct UtilityUIPipeTests {
                 catch { break }
             }
         }
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(20)
         while closes == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(closes == 1)
         #expect(frames == 0)

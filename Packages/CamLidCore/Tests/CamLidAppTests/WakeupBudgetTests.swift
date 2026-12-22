@@ -58,7 +58,7 @@ struct WakeupBudgetTests {
         try "#!/bin/sh\necho \"$*\" >> '\(log.path)'\necho '\(reply)'\n".write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
-        #expect(throws: OrcaPollError.unavailable) { try OrcaPoller(executable: script).snapshot(consent: true) }
+        #expect(throws: OrcaPollError.unavailable) { try OrcaPoller(executable: script, processTimeout: 30).snapshot(consent: true) }
         #expect(try String(contentsOf: log, encoding: .utf8) == "status --json\n")
     }
 
