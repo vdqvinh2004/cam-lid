@@ -203,7 +203,7 @@ extension AppCoordinator {
         let filter = ActivityFilter(query: options.flags["query"] ?? "", sessionPseudonym: nil,
                                     reasonCode: options.flags["reason"], category: category)
         let includeRoutine = options.flags["include-routine"] != nil
-        guard let stored = await history.transitions() else { return CLIReply.refused(command, reason: "storageUnavailable") }
+        guard let stored = await history.transitions(timeout: historyBudget) else { return CLIReply.refused(command, reason: "storageUnavailable") }
         // Newest first. Routine sensor updates are hidden unless asked for, as the Activity window hides them. The search and
         // the filters are the window's own, so the command finds what the window finds.
         var records = stored.reversed().filter(filter.matches)
@@ -237,14 +237,14 @@ extension AppCoordinator {
         }
         var target: String?
         if let pseudonym {
-            guard let stored = await history.transitions() else { return CLIReply.refused(command, reason: "storageUnavailable") }
+            guard let stored = await history.transitions(timeout: historyBudget) else { return CLIReply.refused(command, reason: "storageUnavailable") }
             let salt = activitySalt
             guard let raw = stored.compactMap(\.sessionID).first(where: { ActivityStore.pseudonym(sessionID: $0, salt: salt) == pseudonym }) else {
                 return CLIReply.refused(command, reason: "unknownSession", detail: pseudonym)
             }
             target = raw
         }
-        guard let receipt = await history.delete(sessionID: target) else {
+        guard let receipt = await history.delete(sessionID: target, timeout: historyBudget) else {
             return CLIReply.refused(command, reason: "storageUnavailable",
                 hint: "The deletion is not confirmed. Read `camlid logs list` before you try again.")
         }

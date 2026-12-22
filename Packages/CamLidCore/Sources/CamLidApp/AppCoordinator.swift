@@ -63,6 +63,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     /// Wall-clock budget for one settings write (spec 024). The app keeps 0.7 s; the test fixtures raise it, because a
     /// budget that short fails under CPU load and the tests then report a save that did not happen.
     var settingsWriteBudget: Double = 0.7
+    /// The same for one history read, export or delete behind `camlid logs`.
+    var historyBudget: Double = 0.7
     /// Wall-clock budget for a control reply, which waits on the main actor. The app keeps 0.8 s; the control tests raise
     /// it, because other main-actor work under load can exceed it and the test then reports the service as unavailable.
     var controlAllowance: Double = 0.8
@@ -1709,7 +1711,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         }
     }
 
-    func flushHistory(timeout: Double = 0.7) async -> Bool { await history.flush(timeout: timeout) }
+    /// Only the tests wait on this; 0.7 s fails under CPU load.
+    func flushHistory(timeout: Double = 10) async -> Bool { await history.flush(timeout: timeout) }
 
     func showOnboarding() { showUtility(.onboarding) }
 
@@ -1744,7 +1747,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
                 let processList = NativeProcessList()
                 let snapshot = processList.agentSnapshot()
                 let candidates = ProcessDiscovery(provider: InMemoryProcessList(records: snapshot.records),
-                    patterns: AgentProviderCatalog.processPatterns, maxFallbackEntries: 20).discover()
+                    patterns: AgentProviderCatalog.processPatterns, maxFallbackEntries: NativeProcessList.maximumAgentProcesses).discover()
                 let lifetime = scanLifetimeRules ? processList.lifetimeSnapshot(ruleNames: lifetimeNames) : nil
                 // Anything running inside Orca is Orca's, whichever agent it is, so its presence is not its own provider's.
                 let orcaRunning = candidates.filter { $0.provider != "orca" && NativeProcessList.runsUnderOrca($0.identity.pid) }
@@ -1955,9 +1958,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         let age = uptime() - observedAt
         // A late or incomplete scan is skipped; completion turns uncertain only after 15 s without a good scan.
         guard age.isFinite, age >= 0, age <= 0.2 else { return }
-        processCandidates = Array(candidates.prefix(20))
+        processCandidates = candidates
         lastProcessObservation = observedAt
-        if complete && candidates.count <= 20 { lastProcessSuccess = observedAt }
+        if complete { lastProcessSuccess = observedAt }
     }
 
     // MARK: - Same-user preview control
@@ -1965,7 +1968,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
     func startControlService() {
         do {
             let standardAllowance = controlAllowance
-            try controlServer.start { [weak self] command, payload in
+            try controlServer.start(replyTimeout: max(3, standardAllowance + 1)) { [weak self] command, payload in
                 let allowance = command == .diagnose ? 5.5 : standardAllowance
                 let box = ControlReplyBox(timeout: allowance + 0.1)
                 let deadline = ContinuousTime.now + allowance
@@ -1999,7 +2002,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate, MenuBarActio
         if command == .logsExport {
             _ = try BoundedPayload(payload)
             guard let data = await history.exportRedactedJSON(salt: UUID().uuidString,
-                timeout: max(0, min(0.7, deadline - uptime()))) else { throw IPCError.unavailable }
+                timeout: max(0, min(historyBudget, deadline - uptime()))) else { throw IPCError.unavailable }
             return data
         }
         if command == .operate { return try JSONEncoder().encode(await operate(payload)) }

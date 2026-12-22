@@ -165,6 +165,32 @@ struct AgentBadgeTests {
         #expect(AgentBadgeState.waitingSummary([mixed]) == "No selected agents waiting for user")
     }
 
+    /// 2026-12-22: 20 agent processes at once made every scan incomplete, so Auto never trusted a completion.
+    @Test @MainActor func manyAgentProcessesStillMakeACompleteScan() throws {
+        let fixture = QARefinementSupport(); defer { fixture.cleanup() }
+        let app = fixture.makeCoordinator()
+        let records = try (0..<60).map {
+            try ProcessRecord(identity: ProcessIdentity(pid: Int32(100 + $0), startTime: 1), executableName: "codex",
+                lastSeenMonotonic: ContinuousTime.now)
+        }
+        let candidates = ProcessDiscovery(provider: InMemoryProcessList(records: records),
+            patterns: AgentProviderCatalog.processPatterns, maxFallbackEntries: NativeProcessList.maximumAgentProcesses).discover()
+        app.receiveProcessSnapshot(candidates, complete: true, observedAt: ContinuousTime.now)
+        #expect(app.badgeStates().first { $0.provider == "codex" }?.processCount == 60)
+        #expect(app.utilityUIState().observationReady)
+    }
+
+    /// The CPU sampler kept 64 agents, picked in no order: a working one could be left out and read as finished.
+    @Test func theActivitySamplerKeepsEveryAgent() throws {
+        let sleepers = try (0..<70).map { _ in
+            try Process.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["20"])
+        }
+        defer { sleepers.forEach { $0.terminate() } }
+        // As a local model, which is sampled without a terminal.
+        let sampled = NativeProcessList().activityProcesses(providerByName: ["sleep": "probe"], localModels: ["probe"])
+        #expect(Set(sleepers.map(\.processIdentifier)).isSubset(of: Set(sampled.map(\.pid))))
+    }
+
     /// `badgeStates()` attributes synthetic processes per provider from one snapshot. Only an injected in-memory process
     /// list is used: no observation, refresh, session or real process scan.
     @Test @MainActor func badgeStatesAttributeSyntheticProcessesPerProvider() throws {

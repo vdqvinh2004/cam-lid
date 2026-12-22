@@ -263,7 +263,8 @@ extension NativeProcessList {
                 cpuSeconds: subtreeCPU(pid), underOrca: above.contains(where: { $0.hasPrefix("orca") }), underIDE: editor)
             if localModel { process.readsGPU = true; process.gpuSeconds = subtreeGPU(pid) }
             result.append(process)
-            if result.count >= 64 { break }
+            // Past this the process scan is incomplete too, so a dropped agent cannot read as finished.
+            if result.count >= Self.maximumAgentProcesses { break }
         }
         // An editor's own work, for the agent panels that have no process of their own (Copilot Chat, Cursor's agent…):
         // the CPU of the application and its direct helpers (renderer, GPU, extension host), not of what runs under them,

@@ -7,6 +7,9 @@ import CamLidCore
 struct NativeProcessList: ProcessListProvider {
     static let maximumProcesses = LifetimeProcessSnapshot.maximumProcesses
     static let maximumExecutablePathBytes = 4096
+    /// Agent processes one scan keeps. A scan that reaches it is incomplete, and Auto then never trusts a completion: the
+    /// old 20 was reached by one Mac running agents in parallel (2026-12-22).
+    static let maximumAgentProcesses = 256
     static let executableNames: Set<String> = AgentProviderCatalog.processNames
 
     struct AgentSnapshot: Sendable {
@@ -62,7 +65,7 @@ struct NativeProcessList: ProcessListProvider {
                   let identity = try? ProcessIdentity(pid: pid, startTime: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000),
                   let record = try? ProcessRecord(identity: identity, executableName: name, lastSeenMonotonic: now) else { continue }
             records.append(record)
-            if records.count >= 20 { complete = false; break }
+            if records.count >= Self.maximumAgentProcesses { complete = false; break }
         }
         return AgentSnapshot(records: records, complete: complete)
     }

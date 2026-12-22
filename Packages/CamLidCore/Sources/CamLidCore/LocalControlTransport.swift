@@ -7,7 +7,9 @@ import Dispatch
 public struct LocalControlChannel: IPCChannel {
     public let directory: URL
     public static var defaultDirectory: URL { URL(fileURLWithPath: "/tmp/camlid-\(getuid())", isDirectory: true) }
-    public init(directory: URL) { self.directory = directory }
+    /// Seconds to wait for a reply (6 at least for a diagnosis). The control tests raise it: a loaded Mac exceeds 3 s.
+    private let replyTimeout: Double
+    public init(directory: URL, replyTimeout: Double = 3) { self.directory = directory; self.replyTimeout = replyTimeout }
 
     public func send(command: AllowlistedCommand, payload: Data) throws -> Data {
         _ = try BoundedPayload(payload)
@@ -18,7 +20,7 @@ public struct LocalControlChannel: IPCChannel {
         let request = try JSONEncoder().encode(ControlWireRequest(command: command, payload: payload))
         try LocalSocket.writeFrame(request, fd: fd)
         let response = try JSONDecoder().decode(ControlWireResponse.self,
-            from: LocalSocket.readFrame(fd: fd, timeout: command == .diagnose ? 6 : 3,
+            from: LocalSocket.readFrame(fd: fd, timeout: command == .diagnose ? max(6, replyTimeout) : replyTimeout,
                 maximum: command == .diagnose ? PolicyLimits.maxEventBytes : (ActivityStore.defaultMaxBytes + 2) / 3 * 4 + 65_536))
         switch response.error {
         case "unauthorized": throw IPCError.unauthorized
@@ -63,7 +65,8 @@ public final class LocalControlServer: @unchecked Sendable {
     public init(directory: URL) { self.directory = directory }
     deinit { stop() }
 
-    public func start(handler: @escaping @Sendable (AllowlistedCommand, Data) throws -> Data) throws {
+    /// `replyTimeout` bounds each phase of one connection: its request, its handler and its reply.
+    public func start(replyTimeout: Double = 3, handler: @escaping @Sendable (AllowlistedCommand, Data) throws -> Data) throws {
         lock.lock(); defer { lock.unlock() }
         guard descriptor == -1, !stopping else { throw IPCError.policyDenied("alreadyListening") }
         try LocalSocket.validateDirectory(directory, create: true)
@@ -107,7 +110,7 @@ public final class LocalControlServer: @unchecked Sendable {
         let stopped = DispatchSemaphore(value: 0)
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: acceptQueue)
         source.setEventHandler { [weak self] in
-            self?.acceptReady(fd: fd, generation: token, handler: handler)
+            self?.acceptReady(fd: fd, generation: token, replyTimeout: replyTimeout, handler: handler)
         }
         source.setCancelHandler {
             Darwin.close(fd)
@@ -144,6 +147,7 @@ public final class LocalControlServer: @unchecked Sendable {
     private func acceptReady(
         fd: Int32,
         generation token: UInt64,
+        replyTimeout: Double,
         handler: @escaping @Sendable (AllowlistedCommand, Data) throws -> Data
     ) {
         // Yield to frame/read/timer callbacks even under a continuous accept flood.
@@ -184,7 +188,7 @@ public final class LocalControlServer: @unchecked Sendable {
                   clients.count < Self.maxConnections else {
                 lock.unlock(); Darwin.close(client); continue
             }
-            let connection = ControlConnection(fd: client, queue: acceptQueue,
+            let connection = ControlConnection(fd: client, queue: acceptQueue, replyTimeout: replyTimeout,
                 onRequest: { [weak self] connection, request in
                     self?.dispatch(request, connection: connection, listener: fd, generation: token, handler: handler)
                 }, onClose: { [weak self] id in self?.removeConnection(id) })
@@ -320,15 +324,17 @@ private final class ControlConnection: @unchecked Sendable {
     var isPreemptible: Bool {
         isReading || (writeSource != nil && isReadOnly)
     }
-    private var deadline = ContinuousTime.now + 3
+    private let replyTimeout: Double
+    private var deadline: Double
     private var incoming = Data()
     private var expected: Int?
     private var outgoing = Data()
     private var written = 0
 
-    init(fd: Int32, queue: DispatchQueue,
+    init(fd: Int32, queue: DispatchQueue, replyTimeout: Double,
          onRequest: @escaping @Sendable (ControlConnection, ControlWireRequest) -> Void,
          onClose: @escaping @Sendable (UUID) -> Void) {
+        self.replyTimeout = replyTimeout; deadline = ContinuousTime.now + replyTimeout
         self.fd = fd; self.queue = queue; self.onRequest = onRequest; self.onClose = onClose
     }
 
@@ -367,7 +373,7 @@ private final class ControlConnection: @unchecked Sendable {
                     command = request.command
                     incoming = Data()
                     stopReading()
-                    deadline = ContinuousTime.now + (request.command == .diagnose ? 6 : 3)
+                    deadline = ContinuousTime.now + (request.command == .diagnose ? max(6, replyTimeout) : replyTimeout)
                     onRequest(self, request)
                 } catch { replyError("invalidInput") }
                 return
@@ -403,7 +409,7 @@ private final class ControlConnection: @unchecked Sendable {
         guard !finished, writeSource == nil else { return }
         stopReading()
         incoming = Data()
-        deadline = ContinuousTime.now + 3
+        deadline = ContinuousTime.now + replyTimeout
         var size = UInt32(bytes.count).bigEndian
         outgoing = withUnsafeBytes(of: &size) { Data($0) }
         outgoing.append(bytes)

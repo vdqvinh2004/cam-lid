@@ -99,7 +99,7 @@ public struct AgentBadgeState: Codable, Equatable, Identifiable, Sendable {
     public init(provider: String, enabled: Bool, tasks: [AgentTask], evidenceAgeSeconds: Double? = nil, processCount: Int = 0, cliDetected: Bool? = nil, appDetected: Bool = false, observationKnown: Bool = true) {
         self.provider = provider; detectionEnabled = enabled
         self.evidenceAgeSeconds = evidenceAgeSeconds
-        self.processCount = min(20, max(0, processCount))
+        self.processCount = max(0, processCount)
         self.cliDetected = cliDetected
         self.appDetected = appDetected
         // Caller scopes rows using the normalized provider tuple.

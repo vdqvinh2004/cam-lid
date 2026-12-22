@@ -37,7 +37,11 @@ public enum OrcaPollError: Error, Sendable {
 public struct OrcaPoller: Sendable {
     public static let bundledExecutable = URL(fileURLWithPath: "/Applications/Orca.app/Contents/Resources/bin/orca")
     public let executable: URL
-    public init(executable: URL = Self.bundledExecutable) { self.executable = executable }
+    /// Seconds one CLI call may take; the tests raise it, because a loaded Mac exceeds 2 s.
+    private let processTimeout: Double
+    public init(executable: URL = Self.bundledExecutable, processTimeout: Double = 2) {
+        self.executable = executable; self.processTimeout = processTimeout
+    }
     /// `worktree ps` lists whole workspaces (about 4 KB each with Orca 1.4.312), so a busy Orca passes the old 64 KB and
     /// 20-row caps. A truncated page is still refused: a pane past it would read as gone. Orca keeps settled (`done`)
     /// panes listed, so they pile up: 2026-12-22 one Mac had 63 workspaces and 65 panes (58 done), past the old 64.
@@ -52,16 +56,16 @@ public struct OrcaPoller: Sendable {
         guard consent else { throw IPCError.policyDenied("orcaMetadataConsentRequired") }
         // A recent `status` reply already proved a reachable local runtime; its id is checked against this reply's below.
         if let cached {
-            return (cached, try Self.run(executable: executable, arguments: Self.worktreeArguments, maximumBytes: Self.maximumWorktreeBytes))
+            return (cached, try Self.run(executable: executable, arguments: Self.worktreeArguments, timeout: processTimeout, maximumBytes: Self.maximumWorktreeBytes))
         }
         // No version pin: a missing or reshaped CLI fails below as unavailable/invalid.
-        let status = try Self.run(executable: executable, arguments: ["status", "--json"])
+        let status = try Self.run(executable: executable, arguments: ["status", "--json"], timeout: processTimeout)
         // A closed Orca lists no worktrees and its reply is rejected as unavailable: skip the second process.
         if let state = try? JSONDecoder().decode(StatusEnvelope.self, from: status), state.ok,
            state.result.target.kind == "local", !state.result.runtime.reachable {
             throw OrcaPollError.unavailable
         }
-        let worktrees = try Self.run(executable: executable, arguments: Self.worktreeArguments, maximumBytes: Self.maximumWorktreeBytes)
+        let worktrees = try Self.run(executable: executable, arguments: Self.worktreeArguments, timeout: processTimeout, maximumBytes: Self.maximumWorktreeBytes)
         return (status, worktrees)
     }
     /// `reusingStatus`: a `status` reply from an earlier poll (the coordinator keeps one for a minute). Each `status` call
@@ -175,7 +179,7 @@ public struct OrcaPoller: Sendable {
             throw OrcaPollError.timeout
         }
         // A descendant retaining stdout must not strand the collector.
-        guard eof.wait(timeout: .now() + 0.2) == .success else { throw OrcaPollError.timeout }
+        guard eof.wait(timeout: .now() + max(0.2, timeout / 10)) == .success else { throw OrcaPollError.timeout }
         guard process.terminationStatus == 0 else { throw OrcaPollError.unavailable }
         return try output.value()
     }
